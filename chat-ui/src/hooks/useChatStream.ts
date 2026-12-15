@@ -3,20 +3,21 @@ import { streamChat } from '@/api/chat'
 import type { Stage } from '@/api/types'
 import { buildChatHistory } from '@/lib/chatHistory'
 import { applyStreamEvent, failureOutcome, newTurn, type ChatMessage } from '@/lib/chatMessage'
+import { loadChat, saveChat } from '@/lib/chatStorage'
 
 // messagesRef mirrors the messages state so send and retry can read the latest
 // list synchronously. Reading state there would give a stale list, because
 // several updates can happen before React re-renders.
 export function useChatStream() {
-  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [messages, setMessages] = useState<ChatMessage[]>(loadChat)
   const [streaming, setStreaming] = useState(false)
   const [stage, setStage] = useState<Stage | null>(null)
 
-  const messagesRef = useRef<ChatMessage[]>([])
+  const messagesRef = useRef<ChatMessage[]>(messages)
   const streamingRef = useRef(false)
   const controllerRef = useRef<AbortController | null>(null)
   const session = useRef(0)
-  const nextId = useRef(1)
+  const nextId = useRef(messages.reduce((max, m) => Math.max(max, m.id + 1), 1))
 
   const update = useCallback((next: (prev: ChatMessage[]) => ChatMessage[]) => {
     messagesRef.current = next(messagesRef.current)
@@ -30,6 +31,8 @@ export function useChatStream() {
   )
 
   useEffect(() => () => controllerRef.current?.abort(), [])
+
+  useEffect(() => saveChat(messages), [messages])
 
   const send = useCallback(
     async (input: string) => {

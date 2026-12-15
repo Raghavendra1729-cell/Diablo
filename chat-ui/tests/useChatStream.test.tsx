@@ -8,6 +8,7 @@ import { frame, mockFetch, sseBody } from './helpers'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  sessionStorage.clear()
 })
 
 const doneData = { response: 'Final answer', ui: null, booking_confirmed: false, booking_details: null }
@@ -184,5 +185,31 @@ describe('useChatStream', () => {
     await act(() => pending)
     expect(result.current.messages).toEqual([])
     expect(result.current.streaming).toBe(false)
+  })
+
+  it('keeps the conversation across a remount in the same tab, and New chat clears it', async () => {
+    mockFetch(sseBody([frame('token', { text: 'Final answer' }), frame('sources', []), frame('done', doneData)]))
+    const first = renderHook(() => useChatStream())
+    await act(() => first.result.current.send('hello'))
+    first.unmount()
+
+    const second = renderHook(() => useChatStream())
+    expect(second.result.current.messages.map((m) => m.content)).toEqual(['hello', 'Final answer'])
+    act(() => second.result.current.reset())
+    second.unmount()
+
+    expect(renderHook(() => useChatStream()).result.current.messages).toEqual([])
+  })
+
+  it('gives new messages ids after the restored ones', async () => {
+    mockFetch(sseBody([frame('done', doneData)]))
+    const first = renderHook(() => useChatStream())
+    await act(() => first.result.current.send('one'))
+    first.unmount()
+    mockFetch(sseBody([frame('done', doneData)]))
+    const second = renderHook(() => useChatStream())
+    await act(() => second.result.current.send('two'))
+    const ids = second.result.current.messages.map((m) => m.id)
+    expect(new Set(ids).size).toBe(ids.length)
   })
 })
