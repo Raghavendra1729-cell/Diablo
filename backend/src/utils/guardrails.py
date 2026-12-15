@@ -106,7 +106,7 @@ def fingerprint(text: str) -> str:
 
 def normalise(text: str) -> str:
     folded = unicodedata.normalize("NFKC", text).casefold()
-    bare = "".join(c for c in unicodedata.normalize("NFKD", folded) if unicodedata.category(c) != "Mn")
+    bare = "".join(c for c in unicodedata.normalize("NFKD", folded) if unicodedata.category(c) not in ("Mn", "Cf"))
     return " ".join(bare.split())
 
 
@@ -118,7 +118,7 @@ def detect_jailbreak(text: str) -> bool:
 
 
 def detect_off_topic(text: str) -> bool:
-    if any(p.search(text) for p in COMPILED_OFF_TOPIC):
+    if any(p.search(normalise(text)) for p in COMPILED_OFF_TOPIC):
         logger.info("off-topic pattern matched (length %d, sha256 %s)", len(text), fingerprint(text))
         return True
     return False
