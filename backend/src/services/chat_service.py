@@ -16,6 +16,7 @@ from src.llm.reply_stream import ReplyStream
 from src.llm.schemas import ToolCallSchema
 from src.prompts.prompt_templates import build_messages
 from src.retrieval.code_reader import with_code
+from src.retrieval.names import repos_named_in
 from src.retrieval.query import rewrite
 from src.retrieval.retriever import RetrievedChunk, repo_names, search_for_answer
 from src.schemas import ChatRequest, ChatResponse, Message
@@ -130,6 +131,15 @@ def _source(c: RetrievedChunk) -> dict:
         "kind": c.kind,
         "origin": c.origin,
     }
+
+
+def _backing(chunks: list[RetrievedChunk], answer: str) -> list[RetrievedChunk]:
+    """The chunks shown under an answer: his notes and the repos the answer names, or only his notes when it
+    names no repo. Everything when that would leave nothing."""
+    own = [c.repo for c in chunks if c.short_repo.lower() != c.repo.split("/")[0].lower()]
+    named = set(repos_named_in(answer, sorted(set(own))))
+    kept = [c for c in chunks if c.kind == "profile" or c.repo in named]
+    return kept or chunks
 
 
 def _sources(chunks: list[RetrievedChunk]) -> list[dict]:
@@ -325,5 +335,5 @@ async def answer(
     response = await _converse(prep, ctx, _Speaker(on_token), clock)
 
     clock.ms["total"] = clock.elapsed()
-    shown = [] if is_refusal(response.response) else prep.chunks
+    shown = [] if is_refusal(response.response) else _backing(prep.chunks, response.response)
     return ChatOutcome(response=response, sources=_sources(shown), context=prep.chunks, timings=clock.ms)

@@ -9,6 +9,7 @@ import pytest
 from src.config import settings
 from src.llm.llm_client import CallContext
 from src.llm.schemas import BookMeetingCall
+from src.retrieval.retriever import RetrievedChunk
 from src.schemas import ChatRequest
 from src.services import chat_service
 from src.utils.guardrails import GUARDRAIL_RESPONSE
@@ -701,3 +702,24 @@ class Stall(httpx.AsyncByteStream):
 
 
 SSE = {"content-type": "text/event-stream"}
+
+
+def _chunk(repo: str, kind: str = "doc") -> RetrievedChunk:
+    return RetrievedChunk(f"Raghavendra1729-cell/{repo}", "README.md", "a" * 40, 1, 9, kind, "", 0.5, 1)
+
+
+NOTE = _chunk("Diablo", "profile")
+SERVER = _chunk("Multithreaded-Http-Server")
+OTHER = _chunk("Lost-n-Found")
+PROFILE_README = _chunk("Raghavendra1729-cell")
+
+
+def test_shown_sources_are_his_notes_and_the_repos_the_answer_names():
+    chunks = [NOTE, SERVER, OTHER, PROFILE_README]
+    assert chat_service._backing(chunks, "The Multithreaded HTTP Server has 54 tests.") == [NOTE, SERVER]
+    assert chat_service._backing(chunks, "His email is in his notes.") == [NOTE]
+    assert chat_service._backing(chunks, "See github.com/Raghavendra1729-cell for more.") == [NOTE]
+
+
+def test_all_sources_are_shown_when_the_filter_would_leave_none():
+    assert chat_service._backing([SERVER, OTHER], "It uses a thread pool.") == [SERVER, OTHER]
