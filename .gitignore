@@ -1,28 +1,37 @@
-node_modules/
+# Python
 venv/
+.venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+chat-ui/dist/
+
+# Secrets and machine-local config
 .env
-.DS_Store
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Logs and local data
 *.log
+*.dump
+*.sqlite
+*.db
+backend/VERSION
 
-# Backend data — large generated/cached files
-backend/data/projects/
-backend/data/models/
-backend/data/repos/
-backend/models/
-backend/logs/
-backend/test-env/
-
-# Tests output
-backend/tests/results*.json
-**/.pytest_cache/
-
-# HuggingFace trigger
-.trigger_build
-
-# Scripts not meant for repo
-backend/scripts/run_evals.py
-scaler_eval_report.md
-loom_script.md
-scripts/
+# OS and editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*~

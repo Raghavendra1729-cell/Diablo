@@ -1,12 +1,10 @@
-"""Configuration loader — merges config.yaml with .env secrets.
-
-Validates critical environment variables at startup and logs warnings
-if required secrets are missing.
-"""
-import os
 import logging
-import yaml
+import os
+import subprocess
+from dataclasses import dataclass, field
 from pathlib import Path
+
+import yaml
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -14,93 +12,129 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-CONFIG_PATH = BASE_DIR / "config.yaml"
+DEFAULT_SALT = "local-dev-salt"
 
-with open(CONFIG_PATH) as f:
-    _yaml = yaml.safe_load(f)
 
-# Embedding
-EMBED_MODEL = _yaml["embedding"]["model"]
+def _env(name: str, default: str = "") -> str:
+    return os.getenv(name) or default
 
-# Chunking
-CHUNK_SIZE = _yaml["chunking"]["chunk_size"]
-CHUNK_OVERLAP = _yaml["chunking"]["overlap"]
 
-# Vector DB
-VECTORDB_COLLECTION = _yaml["vectordb"]["collection"]
-RETRIEVAL_TOP_K = _yaml["retrieval"]["top_k"]
+def _version() -> str:
+    if sha := os.getenv("GIT_SHA"):
+        return sha
+    version_file = BASE_DIR / "VERSION"
+    if version_file.exists():
+        return version_file.read_text().strip()
+    try:
+        out = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=BASE_DIR, capture_output=True, text=True, timeout=5
+        )
+        return out.stdout.strip() or "dev"
+    except (OSError, subprocess.SubprocessError):
+        return "dev"
 
-# Qdrant connection (from .env for secrets, config.yaml for collection name)
-QDRANT_URL = os.getenv("QDRANT_URL", "")
-QDRANT_API_KEY = os.getenv("QDRANT_API_KEY", "")
-QDRANT_HOST = os.getenv("QDRANT_HOST", "localhost")
-QDRANT_PORT = int(os.getenv("QDRANT_PORT", "6333"))
 
-# LLM
-LLM_MODEL = _yaml["llm"]["model"]
-LLM_BASE_URL = _yaml["llm"]["base_url"]
-LLM_MAX_TOKENS = _yaml["llm"]["max_tokens"]
-LLM_MAX_TOKENS_VOICE = _yaml["llm"].get("max_tokens_voice", 400)
-LLM_TEMPERATURE = _yaml["llm"]["temperature"]
-LLM_TEMPERATURE_VOICE = _yaml["llm"].get("temperature_voice", 0.5)
-LLM_TOP_P = _yaml["llm"]["top_p"]
-LLM_MAX_SEARCH_TURNS = _yaml["llm"].get("max_search_turns", 3)
-LLM_HISTORY_LIMIT = _yaml["llm"].get("history_limit", 10)  # max msg pairs sent to LLM
-HF_TOKEN = os.getenv("HF_TOKEN", "")
+def _top_k(default: int) -> int:
+    raw = os.getenv("RETRIEVAL_TOP_K")
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        value = 0
+    if not 1 <= value <= 20:
+        raise ValueError(f"RETRIEVAL_TOP_K must be an integer from 1 to 20, got {raw!r}")
+    return value
 
-# Calendar
-CAL_API_KEY = os.getenv("CAL_API_KEY", "")
-CAL_EVENT_TYPE_ID = os.getenv("CAL_EVENT_TYPE_ID", "")
-CAL_BASE_URL = _yaml["calendar"]["calcom_base_url"]
 
-# Persona
-DATA_DIR = BASE_DIR / _yaml["persona"]["data_dir"]
+def _load_yaml() -> dict:
+    with open(BASE_DIR / "config.yaml") as f:
+        return yaml.safe_load(f)
 
-# Server
-SERVER_HOST = _yaml["server"]["host"]
-SERVER_PORT = int(os.getenv("PORT", str(_yaml["server"]["port"])))
 
-# Admin key for protected endpoints (e.g. POST /v1/ingest)
-INGEST_ADMIN_KEY = os.getenv("INGEST_ADMIN_KEY", "")
+@dataclass
+class Settings:
+    embed_model: str
+    chunk_size: int
+    chunk_overlap: int
+    collection: str
+    top_k: int
+    direct_models: dict[str, str]
+    max_tokens: int
+    max_tokens_voice: int
+    temperature: float
+    temperature_voice: float
+    top_p: float
+    history_limit: int
+    cal_base_url: str
+
+    gateway_url: str = field(default_factory=lambda: _env("GATEWAY_URL", "http://localhost:8100/v1"))
+    gateway_key: str = field(default_factory=lambda: _env("GATEWAY_KEY"))
+    gateway_connect_timeout_s: float = field(default_factory=lambda: float(_env("GATEWAY_CONNECT_TIMEOUT_S", "3")))
+    gateway_first_token_timeout_s: float = field(
+        default_factory=lambda: float(_env("GATEWAY_FIRST_TOKEN_TIMEOUT_S", "30"))
+    )
+    direct_llm_url: str = field(default_factory=lambda: _env("DIRECT_LLM_URL", "https://router.huggingface.co/v1"))
+    hf_token: str = field(default_factory=lambda: _env("HF_TOKEN"))
+    fallback_max_per_minute: int = field(default_factory=lambda: int(_env("FALLBACK_MAX_PER_MINUTE", "20")))
+    model_busy_retry_after_s: int = field(default_factory=lambda: int(_env("MODEL_BUSY_RETRY_AFTER_S", "20")))
+    voice_turn_deadline_s: float = field(default_factory=lambda: float(_env("VOICE_TURN_DEADLINE_S", "20")))
+    visitor_id_salt: str = field(default_factory=lambda: _env("VISITOR_ID_SALT", DEFAULT_SALT))
+    trust_proxy: bool = field(default_factory=lambda: _env("TRUST_PROXY", "false").lower() == "true")
+    vapi_secret: str = field(default_factory=lambda: _env("VAPI_SECRET"))
+    voice_number: str = field(default_factory=lambda: _env("VOICE_NUMBER"))
+    port: int = field(default_factory=lambda: int(_env("PORT", "8200")))
+    cal_api_key: str = field(default_factory=lambda: _env("CAL_API_KEY"))
+    cal_event_type_id: str = field(default_factory=lambda: _env("CAL_EVENT_TYPE_ID"))
+    qdrant_url: str = field(default_factory=lambda: _env("QDRANT_URL", "http://localhost:6335"))
+    qdrant_api_key: str = field(default_factory=lambda: _env("QDRANT_API_KEY"))
+    database_url: str = field(
+        default_factory=lambda: _env("DATABASE_URL", "postgresql://diablo:diablo@localhost:5434/diablo")
+    )
+    github_token: str = field(default_factory=lambda: _env("GITHUB_TOKEN"))
+    github_webhook_secret: str = field(default_factory=lambda: _env("GITHUB_WEBHOOK_SECRET"))
+    admin_key: str = field(default_factory=lambda: _env("ADMIN_KEY"))
+    worker_enabled: bool = field(default_factory=lambda: _env("WORKER_ENABLED", "true").lower() != "false")
+    worker_poll_s: float = field(default_factory=lambda: float(_env("WORKER_POLL_S", "5")))
+    index_max_attempts: int = field(default_factory=lambda: int(_env("INDEX_MAX_ATTEMPTS", "5")))
+    git_sha: str = field(default_factory=_version)
+    log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
+
+
+def load_settings() -> Settings:
+    y = _load_yaml()
+    llm = y["llm"]
+    return Settings(
+        embed_model=y["embedding"]["model"],
+        chunk_size=y["chunking"]["chunk_size"],
+        chunk_overlap=y["chunking"]["overlap"],
+        collection=_env("QDRANT_COLLECTION", y["vectordb"]["collection"]),
+        top_k=_top_k(y["retrieval"]["top_k"]),
+        direct_models=dict(llm["direct_models"]),
+        max_tokens=llm["max_tokens"],
+        max_tokens_voice=llm["max_tokens_voice"],
+        temperature=llm["temperature"],
+        temperature_voice=llm["temperature_voice"],
+        top_p=llm["top_p"],
+        history_limit=llm["history_limit"],
+        cal_base_url=y["calendar"]["calcom_base_url"],
+    )
+
+
+settings = load_settings()
 
 
 def validate_env() -> None:
-    """Log warnings for missing critical environment variables at startup."""
-    warnings = []
-
-    if not HF_TOKEN:
-        warnings.append("HF_TOKEN is not set — LLM calls will fail (HuggingFace auth required).")
-
-    if not QDRANT_URL and QDRANT_HOST == "localhost":
-        warnings.append(
-            "QDRANT_URL is not set and QDRANT_HOST=localhost — "
-            "connecting to local Qdrant. Set QDRANT_URL + QDRANT_API_KEY for Qdrant Cloud."
-        )
-
-    if QDRANT_URL and not QDRANT_API_KEY:
-        warnings.append(
-            "QDRANT_URL is set but QDRANT_API_KEY is empty — "
-            "Qdrant Cloud connections will likely fail."
-        )
-
-    if not INGEST_ADMIN_KEY:
-        warnings.append(
-            "INGEST_ADMIN_KEY is not set — POST /v1/ingest endpoint is DISABLED. "
-            "Set INGEST_ADMIN_KEY to enable remote re-ingestion."
-        )
-
-    if not CAL_API_KEY:
-        if os.getenv("ALLOW_MOCK_CALENDAR", "false").lower() != "true":
-            raise RuntimeError(
-                "CAL_API_KEY is not set. Calendar booking is disabled. "
-                "Set ALLOW_MOCK_CALENDAR=true to run without a real calendar."
-            )
-        else:
-            warnings.append("CAL_API_KEY is not set — running with MOCK calendar data.")
-
-    for w in warnings:
-        logger.warning("[config] %s", w)
-
-
-# validate_env() moved to main.py lifespan startup handler
-# to avoid cluttering test output and allow deferred validation for testing.
+    """Only logs which optional features are off; it never raises."""
+    if not settings.cal_api_key:
+        logger.warning("CAL_API_KEY is not set: booking is off")
+    if not settings.hf_token:
+        logger.warning("HF_TOKEN is not set: no direct model fallback when the gateway is down")
+    if not settings.gateway_key:
+        logger.warning("GATEWAY_KEY is not set: gateway calls go out without a key")
+    if not settings.github_webhook_secret:
+        logger.warning("GITHUB_WEBHOOK_SECRET is not set: GitHub webhooks are off")
+    if not settings.admin_key:
+        logger.warning("ADMIN_KEY is not set: admin endpoints are off")
+    if settings.visitor_id_salt == DEFAULT_SALT and settings.git_sha != "dev":
+        logger.warning("VISITOR_ID_SALT is the default value; set your own")
