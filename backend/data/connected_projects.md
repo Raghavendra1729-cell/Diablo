@@ -1,6 +1,6 @@
 # Sasta Ollama, the LLM gateway and Diablo
 
-These three projects of his work together. The calls go in one direction, one hop at a time:
+These three projects of his work together. The order is Diablo, then the LLM gateway, then Sasta Ollama. The calls go in one direction, one hop at a time:
 
 1. Diablo calls the LLM gateway.
 2. The LLM gateway calls Sasta Ollama.
@@ -32,9 +32,9 @@ Every model call in his projects goes through his LLM gateway. It takes OpenAI-s
 - Usage: one row per request in Postgres with tokens, provider, status and timings, written through a bounded queue.
 - Dashboard: today's numbers, one lane per provider, keys and budgets, the request log, provider events and refused requests.
 
-## Endpoints
+## Sasta Ollama endpoints
 
-Sasta Ollama (base URL `http://127.0.0.1:8000`):
+The endpoints of Sasta Ollama (base URL `http://127.0.0.1:8000`):
 - `POST /v1/chat/completions`: chat completions in the OpenAI format, streaming or not.
 - `GET /v1/models`: the loaded model.
 - `GET /v1/stats`: live batch and cache numbers for the UI and the load test.
@@ -42,7 +42,9 @@ Sasta Ollama (base URL `http://127.0.0.1:8000`):
 - `GET /health`: liveness; it never waits for the GPU.
 - `GET /metrics`: Prometheus metrics.
 
-LLM gateway (base URL `http://localhost:8100`):
+## LLM gateway endpoints
+
+The endpoints of the LLM gateway (base URL `http://localhost:8100`):
 - `POST /v1/chat/completions`: chat completions with a `gw_` key; `model` is an alias such as `main` or `small`.
 - `GET /v1/models`: the aliases.
 - `GET /v1/status`: the public provider list.
