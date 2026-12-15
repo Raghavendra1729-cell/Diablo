@@ -35,7 +35,7 @@ cd chat-ui && npm install && npm run dev    # http://localhost:5175
 
 ## Connected mode (real gateway)
 
-Only config changes. The gateway runs on the host at 8100 and maps the aliases `main` (answers) and `small` (the spoken-email fallback) to real models. Get a key for Diablo from the gateway first.
+Only config changes. The gateway runs on the host at 8100 and maps the aliases `main` (answers) and `small` (the spoken-email fallback) to real models. Get a key for Diablo from the gateway first (the `seed_key` command in the README; it prints the key, which starts with `gw_`, once). In the gateway `main` is the Hugging Face router first and then Sasta Ollama, and `small` is Sasta Ollama first and then the Hugging Face router.
 
 Everything in Docker (the UI is served by the API on 8200):
 
@@ -45,14 +45,14 @@ GIT_SHA=$(git rev-parse --short HEAD) docker compose -f docker-compose.yml -f do
 docker compose -f docker-compose.yml -f docker-compose.connected.yml exec api python -m src.indexing.cli index-corpus eval/corpus.yaml   # first time only
 ```
 
-This points `GATEWAY_URL` at `http://host.docker.internal:8100/v1`, and compose refuses to start if `GATEWAY_KEY` is empty. `--build` matters: without it compose reuses an old `diablo:local` image. To run it next to another copy, give it another project name and ports, for example `-p diablo-check` with `DIABLO_PORT=8210 DIABLO_PG_PORT=5444 DIABLO_QDRANT_PORT=6345 DIABLO_MOCK_PORT=8310`. The mock model container also starts in this mode; nothing calls it.
+This points `GATEWAY_URL` at `http://host.docker.internal:8100/v1`, and compose refuses to start if `GATEWAY_KEY` is empty. `--build` matters: without it compose reuses an old `diablo:local` image. To run it next to another copy, give it another project name and ports, for example `-p diablo-check` with `DIABLO_PORT=8210 DIABLO_PG_PORT=5444 DIABLO_QDRANT_PORT=6345 DIABLO_MOCK_PORT=8310`. The mock model container also starts in this mode; nothing calls it. The gateway publishes 8100 on 127.0.0.1 by default (`GATEWAY_BIND` in its compose file). Docker Desktop on macOS reaches that through `host.docker.internal`; on Linux a container cannot reach a port published only on 127.0.0.1, so the gateway would need `GATEWAY_BIND=0.0.0.0` there.
 
 Without Docker for the API and UI, with Postgres on 5434 and Qdrant on 6335 already running:
 
 ```
 cd backend
 GATEWAY_URL=http://localhost:8100/v1 GATEWAY_KEY=<diablo key> .venv/bin/uvicorn main:app --port 8200
-cd chat-ui && npm run dev    # http://localhost:5175, proxied to 8200
+cd ../chat-ui && npm run dev    # in a second terminal; http://localhost:5175, proxied to 8200
 ```
 
 Add `QDRANT_COLLECTION=diablo_eval` to the uvicorn line to answer from the eval collection. Check the wiring at http://localhost:5175/status: the gateway shows `up` with its provider list. If `HF_TOKEN` is also set, Diablo calls the HF router directly when the gateway is down (`direct_models` in `backend/config.yaml`).
@@ -78,6 +78,7 @@ All read in `backend/src/config.py`. Everything has a local default except the s
 | `CAL_API_KEY`, `CAL_EVENT_TYPE_ID` | Booking; it is on only when the key is set and the event type id is a number (the log says which is missing) | Cal.com |
 | `QDRANT_URL`, `QDRANT_API_KEY` | Vector store | Qdrant Cloud |
 | `QDRANT_COLLECTION` | Collection name | Default `diablo_index_v2` from `config.yaml` |
+| `RETRIEVAL_TOP_K` | Chunks retrieved per question, 1 to 20 | Default 6 from `config.yaml` |
 | `DATABASE_URL` | Postgres | Hosted Postgres |
 | `GITHUB_TOKEN` | GitHub API (5000 requests an hour instead of 60) | Fine-grained token, public repo read only |
 | `GITHUB_WEBHOOK_SECRET` | Webhook signature; empty turns webhooks off | Same value as in the GitHub webhook settings |
@@ -97,7 +98,7 @@ Add it to `backend/repos.yaml` and run `rebuild`, or at runtime:
 curl -X POST localhost:8200/admin/repos -H "X-Admin-Key: $ADMIN_KEY" -H 'content-type: application/json' -d '{"full_name":"owner/name"}'
 ```
 
-Adding or enabling a repo queues one full index. Use `third_party_paths` for files that speak as or copy other people, and `own_work: true` for a fork that is my own project.
+Adding or enabling a repo queues one full index. To index one repo in this process instead, `python -m src.indexing.cli index-repo OWNER/NAME` indexes it at the head of its default branch and writes its row in Postgres, and `record-indexed` writes the rows of repos in `repos.yaml` that are in Qdrant but have none. The five repos that are in `repos.yaml` and not in `eval/corpus.yaml` (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER) are indexed by `rebuild` or `index-repo`, never by `index-corpus`. Use `third_party_paths` for files that speak as or copy other people, and `own_work: true` for a fork that is my own project.
 
 Then create the webhook. `scripts/register_webhooks.py` creates the push webhook on every repo in `repos.yaml`, or updates an existing one with the current secret (GitHub never shows a stored secret, so this is also how to rotate it), pings it and prints GitHub's last response code. A ping that GitHub did not get a 2xx for counts as failed, and the script exits 1. `--check` creates and changes nothing. It needs `GITHUB_TOKEN` (here a token that may manage webhooks, not the read-only one the server uses), `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`:
 
@@ -176,7 +177,9 @@ Qdrant tests use their own `diablo_test_*` collections. See incidents.md for why
 
 1. Settings, Environments: create `production`. Add the secret `HF_TOKEN` there (not as a repo secret), and add yourself as a required reviewer if you want to approve each deploy.
 2. Settings, Variables: add `HF_SPACE` (for example `raghav-1729/diablo-ai-agent`).
-3. On the Space, set the secrets from the table above.
+3. On the Space, set the secrets from the table above. The gateway is not hosted, so set `GATEWAY_URL` empty and `HF_TOKEN` (unset, `GATEWAY_URL` means `localhost:8100`); set `VISITOR_ID_SALT`, `TRUST_PROXY=true`, and `QDRANT_URL`, `QDRANT_API_KEY` and `DATABASE_URL` for a hosted Qdrant and Postgres. Fill that Qdrant before the first deploy (`rebuild --now` with the same `QDRANT_URL` and `DATABASE_URL`): the deploy checks `/ready`, which fails on an empty collection.
 4. After the first deploy, check the client address once. Diablo does not log it; it sends a hash of it to the gateway as the `user` field. Send two chat requests from a known IP and one from another network, then look at the visitor ids in the gateway: the first two must match and the third must differ. The Space proxy chain decides what `X-Forwarded-For` holds, and `TRUST_PROXY=true` is only right if its rightmost public address is the visitor's.
+
+`.github/workflows/keep-alive.yml` requests the Space's `/health` once a day.
 
 This workflow has not been run yet, so this version is not deployed.

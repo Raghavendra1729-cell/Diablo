@@ -16,7 +16,7 @@ Request:
 
 `message` 1 to 2000 characters, `history` at most 20 turns, roles `user` and `assistant` only (a user turn up to 2000 characters, an assistant turn up to 12000). The channel is always web here. Visitor text is not HTML-stripped; the UI renders markdown without raw HTML.
 
-The history comes from the client, so nothing in it is trusted. A user turn that the guardrails would refuse is left out of what the model sees, together with the replies after it, whatever they say. An assistant turn that tries to change the rules is left out. Only the message itself can get a request refused, never the history. The API serves no CORS headers unless `ALLOWED_ORIGINS` lists the site.
+The history comes from the client, so nothing in it is trusted. A user turn that the guardrails would refuse is left out of what the model sees, together with the replies after it, whatever they say. An assistant turn that tries to change the rules is left out. Only the message itself can get a request refused, never the history. The API serves no CORS headers unless `ALLOWED_ORIGINS` lists the site; for a listed origin it allows GET and POST with a `Content-Type` header, no credentials, and exposes `X-Request-Id` and `Retry-After`.
 
 Events, in order:
 
@@ -34,11 +34,13 @@ Events, in order:
   - `answer`: an answer, including one that says which detail his notes leave out.
   - `private`: the refusal for private matters (pay, age, religion, politics, health, relationship status, exact address, gender, orientation, nationality, family contact details), sent without calling the model, or the model's own reply with that sentence.
   - `not_covered`: the reply is the not-covered sentence ("His notes here don't cover that."), alone or followed only by the next step ("You could ask him directly."). One sentence from the model that only says it has nothing on the question counts too. A reply that gives facts and then names what is missing is an `answer`.
-  - `off_topic`: the guardrail reply to an off-topic request or an attempt to change the rules, sent without calling the model. `ui` is `{"type": "calendar"}`, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_details` is `{booking_id, date, time, email, meet_url}` after a booking. `truncated` is true when the model hit its token cap. `latency_ms` is `{retrieve, first_token, total}`.
+  - `off_topic`: the guardrail reply to an off-topic request or an attempt to change the rules, sent without calling the model.
+
+  `ui` is `{"type": "calendar"}`, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_confirmed` is true after a booking was made, and `booking_details` is then `{booking_id, date, time, email, meet_url}`. `truncated` is true when the model hit its token cap. `latency_ms` is `{retrieve, first_token, total}`.
 - `error` codes:
   - `rate_limited`: the gateway answered 429. `retry_after` in seconds, `reason` is `rate_limit_exceeded`, `user_rate_limit_exceeded` or `budget_exceeded`. A spent budget is `retryable: false`.
   - `model_busy`: the first token did not arrive in time while the gateway is up and there is no direct fallback. The message says when to retry (`MODEL_BUSY_RETRY_AFTER_S`, default 20).
-  - `model_unavailable`: the gateway or model is down.
+  - `model_unavailable`: the gateway or model is down, the gateway rejected the request, the direct fallback is over its per-minute cap, or `GATEWAY_URL` and `HF_TOKEN` are both empty.
   - `internal`: anything else.
 
 ## Voice
@@ -107,7 +109,7 @@ Public. Fields that have no data yet are `null`. The whole response is cached fo
 
 This shows the shape, not a measured run.
 
-- `index.repos` counts the repos in the vector index, so it is filled after `index-corpus` too. `last_indexed_at` and `push_to_searchable_s` come from Postgres, so they stay empty until the worker has indexed a repo.
+- `index.repos` counts the repos in the vector index, so it is filled after `index-corpus` too. `last_indexed_at` and `push_to_searchable_s` come from Postgres. `index-corpus` writes no repo row, so `last_indexed_at` stays empty until the worker, `index-repo` or `record-indexed` has written one, and `push_to_searchable_s` until a push job has run.
 - `eval` is read from `backend/eval/results/latest.json`, or `null` if that file is missing or has another shape.
 - `latency_ms` covers answers without an error in the last 24 hours; first token is web only.
 - `providers.gateway.state` is `up`, `down`, `unknown`, or `off` when `GATEWAY_URL` is set empty, read from the gateway's `/v1/status` at most every 15 seconds. `providers` is that endpoint's list of `name`, `healthy` and `last_seen`, or `null`. `fallbacks_24h` counts answers that used the direct provider. `errors_24h` counts failed chats in the last 24 hours by code.
@@ -126,7 +128,7 @@ Per-repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error t
 | Route | Meaning |
 |---|---|
 | `GET /health` | The process is up |
-| `GET /ready` | Qdrant has the collection with at least one point and Postgres answers; 503 otherwise. The body has `checks` (`qdrant`, `postgres`, `chunks`) and `features` (`booking`, `model_direct_fallback`; `booking` as on the status page) |
+| `GET /ready` | Qdrant has the collection with at least one point and Postgres answers; 503 otherwise. The body has `ready`, `checks` (`qdrant`, `postgres`, `chunks`) and `features` (`booking`, `model_direct_fallback`; `booking` as on the status page) |
 | `GET /metrics` | Prometheus text: `diablo_llm_calls_total`, `diablo_llm_fallback_total`, `diablo_model_output_total` (outcome `prose`, `tool` or `tool_invalid`), `diablo_webhooks_total`, `diablo_index_jobs_total`, `diablo_push_to_searchable_seconds`, `diablo_index_secret_skips_total`. Needs `X-Admin-Key`; 404 when `ADMIN_KEY` is not set or shorter than 32 characters |
 
 ## Admin
