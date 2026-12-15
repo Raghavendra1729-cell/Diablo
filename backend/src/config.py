@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_SALT = "local-dev-salt"
+MIN_ADMIN_KEY_LENGTH = 32
 
 
 def _env(name: str, default: str = "") -> str:
@@ -111,6 +112,10 @@ class Settings:
     def booking_enabled(self) -> bool:
         return bool(self.cal_api_key) and self.cal_event_type_id.isdigit()
 
+    @property
+    def admin_enabled(self) -> bool:
+        return len(self.admin_key) >= MIN_ADMIN_KEY_LENGTH
+
 
 def load_settings() -> Settings:
     y = _load_yaml()
@@ -153,5 +158,7 @@ def validate_env() -> None:
         logger.warning("GITHUB_WEBHOOK_SECRET is not set: GitHub webhooks are off")
     if not settings.admin_key:
         logger.warning("ADMIN_KEY is not set: admin endpoints are off")
+    elif not settings.admin_enabled:
+        logger.warning("ADMIN_KEY is shorter than %d characters: admin endpoints are off", MIN_ADMIN_KEY_LENGTH)
     if settings.visitor_id_salt == DEFAULT_SALT and settings.git_sha != "dev":
         logger.warning("VISITOR_ID_SALT is the default value; set your own")

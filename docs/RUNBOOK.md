@@ -81,7 +81,7 @@ All read in `backend/src/config.py`. Everything has a local default except the s
 | `DATABASE_URL` | Postgres | Hosted Postgres |
 | `GITHUB_TOKEN` | GitHub API (5000 requests an hour instead of 60) | Fine-grained token, public repo read only |
 | `GITHUB_WEBHOOK_SECRET` | Webhook signature; empty turns webhooks off | Same value as in the GitHub webhook settings |
-| `ADMIN_KEY` | `/admin` routes and `/metrics` | Any long random string; both are off (404) without it |
+| `ADMIN_KEY` | `/admin` routes and `/metrics` | A random string of at least 32 characters (`openssl rand -hex 32`); both are off (404) when it is empty or shorter |
 | `ALLOWED_ORIGINS` | Other sites whose pages may call the API from a browser, comma separated | Leave empty on the Space: the backend serves the built UI itself, so the browser calls its own origin, and the dev UI goes through the Vite proxy. Set it only if the UI is hosted on another host, to that page's origin exactly as the browser sends it: scheme and host, a port if it is not the default, no path, for example `https://chat.example.com`. A trailing slash is dropped. Do not use `*` |
 | `GIT_SHA` | Version on the status page | Set by the deploy or the compose command; `dev` otherwise |
 | `PORT`, `LOG_LEVEL` | Server port and log level | Defaults 8200 and INFO |

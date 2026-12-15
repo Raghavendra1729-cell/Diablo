@@ -8,7 +8,7 @@ from src.services import admin_service
 
 
 def require_admin(x_admin_key: str = Header("")) -> None:
-    if not settings.admin_key:
+    if not settings.admin_enabled:
         raise HTTPException(404, "Not Found")
     if not hmac.compare_digest(x_admin_key.encode(), settings.admin_key.encode()):
         raise HTTPException(401, "Wrong admin key")

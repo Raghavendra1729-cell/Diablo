@@ -6,6 +6,8 @@ import pytest
 from src.config import settings
 from src.services import status_service, webhook_service
 
+ADMIN_KEY = "k" * 32
+
 
 OK_BODY = {
     "providers": [
@@ -51,7 +53,7 @@ def test_admin_is_404_without_a_key_configured(client, monkeypatch):
 
 
 def test_admin_rejects_a_wrong_key(client, monkeypatch):
-    monkeypatch.setattr(settings, "admin_key", "right")
+    monkeypatch.setattr(settings, "admin_key", ADMIN_KEY)
     assert client.get("/admin/jobs").status_code == 401
     assert client.get("/admin/jobs", headers={"X-Admin-Key": "wrong"}).status_code == 401
 
@@ -160,9 +162,9 @@ def test_gateway_state_is_unknown_when_it_cannot_be_decided(client, monkeypatch)
 
 
 def test_metrics_lists_the_webhook_counter_after_a_rejected_delivery(client, monkeypatch):
-    monkeypatch.setattr(settings, "admin_key", "adminkey")
+    monkeypatch.setattr(settings, "admin_key", ADMIN_KEY)
     client.post("/webhooks/github", content=b"{}", headers={"X-GitHub-Event": "push"})
-    metrics = client.get("/metrics", headers={"X-Admin-Key": "adminkey"}).text
+    metrics = client.get("/metrics", headers={"X-Admin-Key": ADMIN_KEY}).text
     assert 'diablo_webhooks_total{result="rejected"}' in metrics
 
 

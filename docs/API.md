@@ -127,11 +127,11 @@ Per-repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error t
 |---|---|
 | `GET /health` | The process is up |
 | `GET /ready` | Qdrant has the collection with at least one point and Postgres answers; 503 otherwise. The body has `checks` (`qdrant`, `postgres`, `chunks`) and `features` (`booking`, `model_direct_fallback`; `booking` as on the status page) |
-| `GET /metrics` | Prometheus text: `diablo_llm_calls_total`, `diablo_llm_fallback_total`, `diablo_model_output_total` (outcome `prose`, `tool` or `tool_invalid`), `diablo_webhooks_total`, `diablo_index_jobs_total`, `diablo_push_to_searchable_seconds`, `diablo_index_secret_skips_total`. Needs `X-Admin-Key`; 404 when `ADMIN_KEY` is not set |
+| `GET /metrics` | Prometheus text: `diablo_llm_calls_total`, `diablo_llm_fallback_total`, `diablo_model_output_total` (outcome `prose`, `tool` or `tool_invalid`), `diablo_webhooks_total`, `diablo_index_jobs_total`, `diablo_push_to_searchable_seconds`, `diablo_index_secret_skips_total`. Needs `X-Admin-Key`; 404 when `ADMIN_KEY` is not set or shorter than 32 characters |
 
 ## Admin
 
-All under `/admin`, header `X-Admin-Key`. With no `ADMIN_KEY` set the routes return 404; a wrong key is 401. None of them calls GitHub.
+All under `/admin`, header `X-Admin-Key`. With no `ADMIN_KEY` set, or one shorter than 32 characters, the routes return 404; a wrong key is 401. None of them calls GitHub.
 
 | Route | Body | What it does |
 |---|---|---|

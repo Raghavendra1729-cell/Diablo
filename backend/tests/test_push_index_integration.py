@@ -27,6 +27,7 @@ from tests import pg as pgdb
 pytestmark = pytest.mark.integration
 
 SECRET = "whsecret"
+ADMIN_KEY = "k" * 32
 BEFORE, AFTER, HEAD = "b" * 40, "a" * 40, "h" * 40
 
 
@@ -98,7 +99,7 @@ def gh():
 @pytest.fixture
 def app(pg, monkeypatch):
     monkeypatch.setattr(settings, "github_webhook_secret", SECRET)
-    monkeypatch.setattr(settings, "admin_key", "adminkey")
+    monkeypatch.setattr(settings, "admin_key", ADMIN_KEY)
     monkeypatch.setattr(settings, "worker_enabled", False)
     monkeypatch.setattr(embedder, "get_embedder", lambda: None)
     monkeypatch.setattr(embedder, "get_sparse_embedder", lambda: None)
@@ -904,7 +905,7 @@ def test_admin_is_404_without_an_admin_key(app, monkeypatch):
     assert app.post("/admin/repos", json={"full_name": "me/demo"}).status_code == 404
 
 
-ADMIN = {"X-Admin-Key": "adminkey"}
+ADMIN = {"X-Admin-Key": ADMIN_KEY}
 
 
 def test_admin_adds_and_updates_a_repo(app, store):

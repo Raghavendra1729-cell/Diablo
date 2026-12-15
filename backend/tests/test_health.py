@@ -3,6 +3,8 @@ import pytest
 from src.api import health
 from src.config import settings
 
+ADMIN_KEY = "k" * 32
+
 
 @pytest.fixture
 def postgres(monkeypatch):
@@ -70,11 +72,29 @@ def test_metrics_is_off_without_an_admin_key(client, monkeypatch):
 
 
 def test_metrics_needs_the_admin_key_when_one_is_set(client, monkeypatch):
-    monkeypatch.setattr(settings, "admin_key", "adminkey")
+    monkeypatch.setattr(settings, "admin_key", ADMIN_KEY)
     assert client.get("/metrics").status_code == 401
     assert client.get("/metrics", headers={"X-Admin-Key": "wrong"}).status_code == 401
-    ok = client.get("/metrics", headers={"X-Admin-Key": "adminkey"})
+    ok = client.get("/metrics", headers={"X-Admin-Key": ADMIN_KEY})
     assert ok.status_code == 200 and "diablo_llm_fallback_total" in ok.text
+
+
+@pytest.mark.parametrize("key", ["short", "k" * 31])
+def test_a_short_admin_key_turns_admin_and_metrics_off(client, monkeypatch, key):
+    monkeypatch.setattr(settings, "admin_key", key)
+    assert client.get("/metrics", headers={"X-Admin-Key": key}).status_code == 404
+    assert client.get("/admin/jobs", headers={"X-Admin-Key": key}).status_code == 404
+
+
+def test_a_short_admin_key_is_warned_about_once(monkeypatch, caplog):
+    from src.config import validate_env
+
+    monkeypatch.setattr(settings, "admin_key", "short")
+    with caplog.at_level("WARNING"):
+        validate_env()
+    assert [r.getMessage() for r in caplog.records if "ADMIN_KEY" in r.getMessage()] == [
+        "ADMIN_KEY is shorter than 32 characters: admin endpoints are off"
+    ]
 
 
 def test_validate_env_never_raises(monkeypatch):
