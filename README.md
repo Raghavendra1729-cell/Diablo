@@ -11,7 +11,7 @@ pinned: false
 
 Diablo answers questions about my resume and my GitHub repos, in a web chat or on a phone call, and books an interview on my calendar when someone asks. In the web chat an answer lists the files it was built from, linked to the commit that was indexed.
 
-![The LeetCode question answered, with the notes files it came from listed under it](docs/images/answer.png)
+![The LeetCode question answered, with the notes files it came from listed under it, and a question about pay marked Private below](docs/images/answer.png)
 
 I built it because a recruiter does not have time to read twenty repos, and a resume line like "built a multithreaded HTTP server" says nothing about how well. This version has not been deployed. Everything below runs on my laptop.
 
@@ -47,17 +47,17 @@ Ports can be moved with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` an
 
 ## What it looks like
 
-These screenshots are from the running app on my laptop, connected to the gateway. A time shown in a screenshot is one request, not a measurement; the measured numbers are under "Measured results". There is no automated browser test.
+These screenshots are from the running app on my laptop, connected to the gateway; the answers in them were written by the hosted model the gateway routes to, not the local 3B model the measured latency numbers are for. A time shown in a screenshot is one request, not a measurement; the measured numbers are under "Measured results". There is no automated browser test.
 
 | | |
 |---|---|
 | ![Welcome screen](docs/images/welcome.png) | The welcome screen: four starting questions, and the repos in the index on the right. |
-| ![A project answer](docs/images/project-answer.png) | The answer to a question about one project's caching. The next screenshot shows what that answer was built from. |
-| ![A private question](docs/images/private-question.png) | A question about salary is not answered and lists no sources; the next question is answered as usual. |
-| ![How this was answered](docs/images/how-answered.png) | "How this was answered" for that answer: the time each step took and the passages the model was given (my notes, README chunks and two code windows). |
+| ![A project answer](docs/images/project-answer.png) | The end of an answer about one project's caching, with its sources: my notes, the repo and a code window from `routes.py`. |
+| ![A private question](docs/images/private-question.png) | A question about salary is not answered: it is marked Private, lists no sources and offers questions that are answered. |
+| ![How this was answered](docs/images/how-answered.png) | "How this was answered" for an earlier answer to the same caching question: the time each step took and the passages the model was given (my notes, README chunks and two code windows). |
 | ![Status page](docs/images/status.png) | The top of the status page: version, how fresh the index is and the holdout eval numbers. Answer latency and the gateway's providers are further down the page. |
 | ![Phone width](docs/images/phone.png) | The same chat at phone width. |
-| ![Dark mode](docs/images/dark.png) | Dark mode follows the system setting. This is one message with several questions in it. |
+| ![Dark mode](docs/images/dark.png) | Dark mode follows the system setting. Here a question my notes do not cover and an off-topic request each get their own label and next step. |
 
 The project in the second screenshot is in my live index but not in the pinned eval corpus, so a fresh `index-corpus` run does not have it ([docs/DECISIONS.md](docs/DECISIONS.md), "The live index has repos the eval corpus does not").
 
