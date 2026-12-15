@@ -46,6 +46,12 @@ Each entry is one choice I made, what I turned down, and why.
 - **Measured:** With the system prompt fixed and the context in the last user message, the median time to first word was 4.72 s on new questions and 4.16 s on repeats with top 6, and 2.92 s and 2.87 s with top 4 ([latency-top6.json](../backend/eval/results/latency-top6.json), [latency-top4.json](../backend/eval/results/latency-top4.json)).
 - **Why:** A smaller context is faster, but on the tune questions top 4 found the right file less often than top 6 (hit rate 0.62 against 0.71 on the run of 2026-12-14, "what I tried" in [experiments.md](../backend/eval/experiments.md)). A wrong answer costs a recruiter more than the 1.8 s I would save.
 
+## A message with several questions is searched one question at a time
+
+- **Choice:** When a message holds three or more questions ("1) ... 2) ... 3) ..." or "...? ...? ...?"), `search_for_answer` searches each one alone and takes the best result of each in turn, then the second best, up to 8 chunks (6 for a single question). A lead-in like "Quick screen:" is dropped.
+- **Why:** A recruiter asked six things in one message, and one search over all of it returned chunks for only some of them. The resume's education lines were not among them, so the answer said the CGPA was not known, although a one-line question gets it right.
+- **Not in the eval:** The eval scores `retrieve`, one search per golden question, so these numbers do not move. One or two questions in a message are still one search.
+
 ## Other people inside my repos are labelled, not trusted
 
 - **Problem:** Persona-Ai has prompt files written in the voice of real Scaler mentors, and WebCloner has pages copied from other sites. A question about how I practise DSA pulled in a mentor's prompt, and an answer credited someone else (incidents.md). A prompt sentence asking the model to tell them apart did not work on the 3B model.
@@ -206,7 +212,7 @@ Each entry is one choice I made, what I turned down, and why.
 
 - **Choice:** A private matter gets "That's not something I discuss about him." plus what Diablo can talk about. A question my notes and repos do not answer gets "His notes here don't cover that." plus "You could ask him directly" (and "or book a call with him" when booking is on). When the context covers the thing asked but not the detail ("is he open to a paid internship?"), the answer gives what is known and says which detail is missing. A repo that my notes know only by its GitHub description gets that description, a plain "he has not written more about it here" and the repo link, which `project_index.md` gives for each such repo.
 - **Rejected:** One sentence for both, which is what Diablo had. A recruiter could not tell "he keeps that private" from "nobody wrote it down", and "is he open to a paid internship?" was refused although my notes say what internship I am looking for.
-- **Both sentences count as refusals** in `is_refusal`, so they show no sources and the eval counts them.
+- **Both sentences count as refusals** in `is_refusal`, so they show no sources and the eval counts them. Only a short answer (up to 250 characters) counts: a six-part answer with one part declined used to count as a refusal and showed "No source files were used".
 
 ## Frontend in TypeScript
 

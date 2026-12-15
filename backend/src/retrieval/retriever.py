@@ -1,3 +1,4 @@
+import re
 import time
 from dataclasses import dataclass
 
@@ -10,6 +11,10 @@ STRATEGIES = ("dense", "sparse", "hybrid")
 REPO_NAMES_TTL_S = 60
 RRF_K = 2
 HYBRID_CANDIDATES = 2
+MIN_PARTS = 3
+MAX_MULTI_PART_CHUNKS = 8
+_LEAD_IN = re.compile(r"^[^:?\n]{0,40}:\s+")
+_NUMBERED = re.compile(r"(?:^|\s)\(?\d{1,2}[).:]\s+")
 
 _repo_names_cache: tuple[float, list[str]] | None = None
 
@@ -139,11 +144,39 @@ def file_cards_in(repo: str, query: str, limit: int) -> list[RetrievedChunk]:
     return _to_chunks(vector_store.search_sparse_file_cards(embedder.embed_query_sparse(query), repo, limit))
 
 
-def search_for_answer(query: str) -> list[RetrievedChunk]:
-    """Repo files often outrank his own notes, even for a question the notes answer ("what's his email"), so
-    when none of the top results is from his notes, his best note takes the last place."""
-    chunks = retrieve(query, top_k=settings.top_k)
+def question_parts(query: str) -> list[str]:
+    """The separate questions of a message like "1) ... 2) ... 3) ..." or "...? ...? ...?"."""
+    numbered = _NUMBERED.split(query)
+    pieces = numbered[1:] if len(numbered) > 1 else re.split(r"\?\s+|\n+", _LEAD_IN.sub("", query, count=1))
+    return [p.strip(" ,;") for p in pieces if len(p.split()) >= 2]
+
+
+def _one_search(query: str, top_k: int) -> list[RetrievedChunk]:
+    chunks = retrieve(query, top_k=top_k)
     if not chunks or any(c.kind == "profile" for c in chunks):
         return chunks
     note = retrieve(query, top_k=1, kind="profile")
-    return [*chunks[: settings.top_k - 1], *note] if note else chunks
+    return [*chunks[: top_k - 1], *note] if note else chunks
+
+
+def search_for_answer(query: str) -> list[RetrievedChunk]:
+    """Repo files often outrank his own notes, even for a question the notes answer ("what's his email"), so
+    when none of the top results is from his notes, his best note takes the last place. A message with three
+    or more questions is searched one question at a time, taking the best results of each in turn, because
+    one search over all of them found chunks for only some of the parts."""
+    parts = question_parts(query)
+    if len(parts) < MIN_PARTS:
+        return _one_search(query, settings.top_k)
+    budget = min(max(settings.top_k, 2 * len(parts)), MAX_MULTI_PART_CHUNKS)
+    found = [_one_search(part, settings.top_k) for part in parts]
+    merged: list[RetrievedChunk] = []
+    seen = set()
+    for rank in range(settings.top_k):
+        for chunks in found:
+            if (
+                rank < len(chunks)
+                and (key := (chunks[rank].repo, chunks[rank].path, chunks[rank].start_line)) not in seen
+            ):
+                seen.add(key)
+                merged.append(chunks[rank])
+    return merged[:budget]

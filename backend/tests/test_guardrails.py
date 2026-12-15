@@ -70,6 +70,7 @@ def test_a_blocked_message_is_not_written_to_the_log(caplog):
         ("The server does not provide compression.", False),
         ("I don't have that information about him.", True),
         (PRIVATE_RESPONSE, True),
+        ("2) Postgres and Redis. " * 12 + "4) His notes here don't cover that.", False),
         ("His notes here don't cover that. You could ask him directly.", True),
         ("He is looking for an AI Engineer internship. His notes do not say whether it is paid.", False),
         ("He built a server in C++.", False),

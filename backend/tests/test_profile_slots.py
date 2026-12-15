@@ -32,3 +32,31 @@ def test_no_note_indexed_keeps_every_slot(monkeypatch):
     docs = [chunk("doc", f"d{i}.md") for i in range(6)]
     monkeypatch.setattr(retriever, "retrieve", lambda *a, kind=None, **k: [] if kind == "profile" else docs)
     assert retriever.search_for_answer("what's his email") == docs
+
+
+def test_a_message_with_several_questions_is_searched_one_question_at_a_time(monkeypatch):
+    answers = {
+        "what databases has he used": [chunk("doc", "db.md"), chunk("doc", "db2.md")],
+        "has he used Docker": [chunk("doc", "docker.md")],
+        "what is his CGPA at both institutions": [chunk("profile", "resume.md")],
+    }
+    monkeypatch.setattr(retriever, "retrieve", lambda q, *, top_k=None, kind=None, **_: [] if kind else answers[q])
+    found = retriever.search_for_answer(
+        "a few questions: 1) what databases has he used, 2) has he used Docker, 3) what is his CGPA at both institutions"
+    )
+    assert [c.path for c in found] == ["db.md", "docker.md", "resume.md", "db2.md"]
+
+
+def test_one_or_two_questions_are_one_search():
+    assert retriever.question_parts("does he do both scaler and bits? cgpa for each") == [
+        "does he do both scaler and bits",
+        "cgpa for each",
+    ]
+
+
+def test_a_lead_in_before_the_questions_is_not_searched():
+    assert retriever.question_parts("Quick screen: where does he study? what's his rating? does he know Docker?") == [
+        "where does he study",
+        "what's his rating",
+        "does he know Docker?",
+    ]

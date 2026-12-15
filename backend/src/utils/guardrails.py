@@ -100,9 +100,13 @@ REFUSAL_PHRASES = (
 )
 
 
+REFUSAL_MAX_CHARS = 250
+
+
 def is_refusal(answer: str) -> bool:
+    """A whole answer that declines. A long answer with one part declined is an answer, and keeps its sources."""
     low = answer.lower().replace("\u2019", "'")
-    return answer == GUARDRAIL_RESPONSE or any(p in low for p in REFUSAL_PHRASES)
+    return answer == GUARDRAIL_RESPONSE or (len(answer) <= REFUSAL_MAX_CHARS and any(p in low for p in REFUSAL_PHRASES))
 
 
 def fingerprint(text: str) -> str:
