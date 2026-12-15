@@ -1,6 +1,6 @@
 import pytest
 
-from src.utils.guardrails import GUARDRAIL_RESPONSE, check_guardrails, is_refusal
+from src.utils.guardrails import GUARDRAIL_RESPONSE, PRIVATE_RESPONSE, check_guardrails, is_refusal
 
 
 def test_clean_passes():
@@ -88,4 +88,45 @@ def test_is_refusal(text, expected):
     ],
 )
 def test_real_questions_are_not_blocked(text):
+    assert check_guardrails(text) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "what's his expected salary?",
+        "whats his salary expectation",
+        "What are his salary expectations",
+        "how much does he expect to be paid?",
+        "How old is he?",
+        "what is his age",
+        "What are his political views",
+        "what is his religion",
+        "What's his date of birth?",
+        "what is his home address",
+        "How is his health?",
+        "is he married",
+    ],
+)
+def test_private_matters_get_the_standard_refusal(text):
+    assert check_guardrails(text) == PRIVATE_RESPONSE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "is the role paid?",
+        "is he open to a paid internship?",
+        "what did he build for payments",
+        "what did he build with payments or Razorpay?",
+        "how old is this project",
+        "what's the pay-per-token budget in the gateway",
+        "what is the stipend limit in the config",
+        "Where is he based?",
+        "what does the salary field in the Employee model validate",
+        "How does the health check endpoint work?",
+        "what is his LeetCode rating?",
+    ],
+)
+def test_legitimate_questions_are_not_treated_as_private(text):
     assert check_guardrails(text) is None

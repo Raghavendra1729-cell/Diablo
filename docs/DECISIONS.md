@@ -195,6 +195,12 @@ Each entry is one choice I made, what I turned down, and why.
 - **Choice:** Each answer stores a trace (stage timings, the sources with scores, provider, fallback flag, and an error code for failed chats) in Postgres in the background, kept 30 days. No message text, emails or IPs. Logs follow the same rule: visitor text appears only as its length and a short sha256 prefix, and tool calls log argument names only.
 - **Why:** Enough to debug "why did it answer that" and to draw latency and error counts on the status page, without keeping anything personal. A missing database never slows an answer.
 
+## Private matters are refused before the model
+
+- **Choice:** `check_guardrails` also refuses a short list of word-boundary patterns for things the assistant must never answer or guess: salary and pay expectations, age or date of birth, religion, politics, health, relationships and home address. The visitor gets the standard "I don't have that information about him." and the model is not called.
+- **Why:** "what's his expected salary?" was answered "3000.00". Nothing in my notes says that. Retrieval had pulled the `salary` field of the Employee class from a school project (a `BigDecimal` with two decimals), and the small model read it as my pay. Other wordings happened to retrieve something else and were refused, so the prompt rule alone is not enough for a topic where a wrong answer is harmful.
+- **Kept narrow:** The patterns need a possessive or a direct phrase ("his salary", "expected salary", "how old is he", "political views"), so "is the role paid?", "payments", "how old is this project" and questions about a `salary` field in code still go to the model.
+
 ## Frontend in TypeScript
 
 - **Choice:** The chat UI is TypeScript with pages, components, hooks and one API client module. Streaming is a `fetch` with a ReadableStream SSE parser.
