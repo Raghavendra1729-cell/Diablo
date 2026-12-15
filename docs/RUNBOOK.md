@@ -173,13 +173,4 @@ Qdrant tests use their own `diablo_test_*` collections. See incidents.md for why
 
 ## Deploy
 
-`.github/workflows/deploy.yml` pushes to the Hugging Face Space on manual dispatch, or after CI passes on a push to this repo's `main` (never for pull requests). It writes the short sha to `backend/VERSION`, waits until `/v1/status` reports that version, checks `/ready`, and pushes the previous version back if not. One-time setup on GitHub:
-
-1. Settings, Environments: create `production`. Add the secret `HF_TOKEN` there (not as a repo secret), and add yourself as a required reviewer if you want to approve each deploy.
-2. Settings, Variables: add `HF_SPACE` (for example `raghav-1729/diablo-ai-agent`).
-3. On the Space, set the secrets from the table above. The gateway is not hosted, so set `GATEWAY_URL` empty and `HF_TOKEN` (unset, `GATEWAY_URL` means `localhost:8100`); set `VISITOR_ID_SALT`, `TRUST_PROXY=true`, and `QDRANT_URL`, `QDRANT_API_KEY` and `DATABASE_URL` for a hosted Qdrant and Postgres. Fill that Qdrant before the first deploy (`rebuild --now` with the same `QDRANT_URL` and `DATABASE_URL`): the deploy checks `/ready`, which fails on an empty collection.
-4. After the first deploy, check the client address once. Diablo does not log it; it sends a hash of it to the gateway as the `user` field. Send two chat requests from a known IP and one from another network, then look at the visitor ids in the gateway: the first two must match and the third must differ. The Space proxy chain decides what `X-Forwarded-For` holds, and `TRUST_PROXY=true` is only right if its rightmost public address is the visitor's.
-
-`.github/workflows/keep-alive.yml` requests the Space's `/health` once a day.
-
-This workflow has not been run yet, so this version is not deployed.
+See [DEPLOY.md](DEPLOY.md).
