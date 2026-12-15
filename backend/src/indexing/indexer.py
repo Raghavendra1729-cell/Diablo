@@ -46,6 +46,7 @@ class _Run:
     description: str | None
     local: bool
     result: IndexResult
+    created_at: str | None = None
 
     @property
     def short_repo(self) -> str:
@@ -155,19 +156,21 @@ async def delete_file(repo: str, path: str) -> int:
     return await asyncio.to_thread(vector_store.delete_by_file, repo, path)
 
 
-async def _github_facts(repo: str) -> tuple[str | None, bool]:
+async def _github_facts(repo: str) -> tuple[str | None, bool, str | None]:
     info = (await github.owner_repos(repo.split("/")[0])).get(repo.lower())
     if info is None:
         logger.info("%s is not in its owner's repo list; asking GitHub for it", repo)
         info = await github.repo_facts(repo)
-    return info["description"], info["fork"]
+    return info["description"], info["fork"], info.get("created_at")
 
 
 async def _start(
     repo: str, sha: str, include_paths: list[str] | None, third_party_paths: list[str] | None, own_work: bool
 ) -> _Run:
-    description, is_fork = await _github_facts(repo)
-    return _Run(repo, sha, include_paths, third_party_paths, own_work, is_fork, description, False, IndexResult())
+    description, is_fork, created_at = await _github_facts(repo)
+    return _Run(
+        repo, sha, include_paths, third_party_paths, own_work, is_fork, description, False, IndexResult(), created_at
+    )
 
 
 async def _commit_date(run: _Run) -> str | None:
@@ -188,7 +191,14 @@ async def _refresh_repo_card(run: _Run) -> None:
         await asyncio.to_thread(vector_store.delete_by_file, run.repo, "")
         return
     text = cards.repo_card_text(
-        run.repo, payloads, run.description, run.is_fork, run.own_work, run.sha, await _commit_date(run)
+        run.repo,
+        payloads,
+        run.description,
+        run.is_fork,
+        run.own_work,
+        run.sha,
+        await _commit_date(run),
+        run.created_at,
     )
     stored = await asyncio.to_thread(vector_store.stored_file, run.repo, "")
     if stored and stored["text"] == text:
@@ -282,11 +292,22 @@ async def _local_run(
     repo: str, include_paths: list[str] | None, third_party_paths: list[str] | None, own_work: bool
 ) -> _Run:
     try:
-        description, is_fork = await _github_facts(repo)
+        description, is_fork, created_at = await _github_facts(repo)
     except Exception as e:
         logger.warning("no GitHub facts for %s: %s", repo, e)
-        description, is_fork = None, False
-    return _Run(repo, LOCAL_SHA, include_paths, third_party_paths, own_work, is_fork, description, True, IndexResult())
+        description, is_fork, created_at = None, False, None
+    return _Run(
+        repo,
+        LOCAL_SHA,
+        include_paths,
+        third_party_paths,
+        own_work,
+        is_fork,
+        description,
+        True,
+        IndexResult(),
+        created_at,
+    )
 
 
 async def index_local_full(

@@ -274,7 +274,7 @@ def test_code_and_text_files_get_one_file_card_and_none_of_the_body_is_stored(em
 
 
 def test_repo_card_is_rebuilt_from_the_stored_points_and_github_facts(embed, files, facts):
-    facts["me/demo"] = {"description": "A demo app.", "fork": False}
+    facts["me/demo"] = {"description": "A demo app.", "fork": False, "created_at": "2025-09-23T08:00:00Z"}
     files["README.md"] = "# Demo\n"
     files["src/app.py"] = "def run():\n    pass\n"
     apply([change("README.md"), change("src/app.py")], sha="cdce5720ef")
@@ -286,7 +286,7 @@ def test_repo_card_is_rebuilt_from_the_stored_points_and_github_facts(embed, fil
         "Languages: Python 100%.",
         "Top level: src/, README.md",
         "Notable files: README.md, src/app.py",
-        "2 files. Last commit 2026-03-21 (cdce572).",
+        "2 files. Repository created on GitHub on 2025-09-23. Last commit 2026-03-21 (cdce572).",
     ]
     files["src/more.py"] = "x = 1\n"
     apply([change("src/more.py")], sha="cdce5720ef")

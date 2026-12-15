@@ -246,6 +246,7 @@ def repo_card_text(
     own_work: bool,
     sha: str,
     commit_date: str | None,
+    created_at: str | None = None,
 ) -> str:
     short_repo = repo.rsplit("/", 1)[-1]
     files = {p["path"]: p for p in payloads if p["path"]}
@@ -265,6 +266,8 @@ def repo_card_text(
     if notable := _notable(sorted(own)):
         lines.append(f"Notable files: {notable}")
     summary = f"{len(own)} file{'s' if len(own) != 1 else ''}."
+    if created_at:
+        summary += f" Repository created on GitHub on {created_at[:10]}."
     if commit_date:
         summary += f" Last commit {commit_date[:10]} ({sha[:7]})."
     lines.append(summary)

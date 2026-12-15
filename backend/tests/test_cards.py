@@ -182,7 +182,14 @@ PAYLOADS = [
 
 def test_repo_card_text():
     text = cards.repo_card_text(
-        "me/Lost-n-Found", PAYLOADS, "Lost and found.", False, False, "cdce5720ef", "2026-03-21T10:00:00Z"
+        "me/Lost-n-Found",
+        PAYLOADS,
+        "Lost and found.",
+        False,
+        False,
+        "cdce5720ef",
+        "2026-03-21T10:00:00Z",
+        "2025-09-23T08:00:00Z",
     )
     assert text.splitlines() == [
         "Repository Lost-n-Found, one of his own projects. https://github.com/me/Lost-n-Found",
@@ -191,7 +198,7 @@ def test_repo_card_text():
         "Dependencies: react, express.",
         "Top level: client/, server/, README.md",
         "Notable files: README.md, client/package.json, server/index.js, server/package.json, client/src/App.jsx",
-        "6 files. Last commit 2026-03-21 (cdce572).",
+        "6 files. Repository created on GitHub on 2025-09-23. Last commit 2026-03-21 (cdce572).",
     ]
 
 

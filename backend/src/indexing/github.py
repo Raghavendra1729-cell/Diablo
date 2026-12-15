@@ -98,7 +98,12 @@ async def commit(repo: str, ref: str) -> tuple[str, str]:
 
 
 def _facts(data: dict) -> dict:
-    return {"description": data.get("description"), "fork": bool(data["fork"]), "pushed_at": data.get("pushed_at")}
+    return {
+        "description": data.get("description"),
+        "fork": bool(data["fork"]),
+        "pushed_at": data.get("pushed_at"),
+        "created_at": data.get("created_at"),
+    }
 
 
 async def repo_facts(repo: str) -> dict:

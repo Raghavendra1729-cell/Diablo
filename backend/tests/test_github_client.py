@@ -158,22 +158,43 @@ def test_commit_returns_sha_and_committer_date(http_mock):
 
 def test_repo_facts_asks_for_one_repo(http_mock):
     http_mock.get(f"{API}/repos/me/x").respond(
-        json={"description": "d", "fork": True, "pushed_at": "2026-01-01T00:00:00Z"}
+        json={
+            "description": "d",
+            "fork": True,
+            "pushed_at": "2026-01-01T00:00:00Z",
+            "created_at": "2025-09-23T08:00:00Z",
+        }
     )
-    assert run(github.repo_facts("me/x")) == {"description": "d", "fork": True, "pushed_at": "2026-01-01T00:00:00Z"}
+    assert run(github.repo_facts("me/x")) == {
+        "description": "d",
+        "fork": True,
+        "pushed_at": "2026-01-01T00:00:00Z",
+        "created_at": "2025-09-23T08:00:00Z",
+    }
 
 
 def test_owner_repos_gives_description_and_fork_flag_in_one_call(http_mock, fresh_owner_cache):
     route = http_mock.get(f"{API}/users/me/repos", params={"per_page": "100", "type": "owner"}).respond(
         json=[
-            {"full_name": "me/One", "description": "first", "fork": False, "pushed_at": "2026-03-21T10:00:00Z"},
+            {
+                "full_name": "me/One",
+                "description": "first",
+                "fork": False,
+                "pushed_at": "2026-03-21T10:00:00Z",
+                "created_at": "2025-09-23T08:00:00Z",
+            },
             {"full_name": "me/Two", "description": None, "fork": True, "pushed_at": None},
         ]
     )
     repos = run(github.owner_repos("me"))
     assert repos == {
-        "me/one": {"description": "first", "fork": False, "pushed_at": "2026-03-21T10:00:00Z"},
-        "me/two": {"description": None, "fork": True, "pushed_at": None},
+        "me/one": {
+            "description": "first",
+            "fork": False,
+            "pushed_at": "2026-03-21T10:00:00Z",
+            "created_at": "2025-09-23T08:00:00Z",
+        },
+        "me/two": {"description": None, "fork": True, "pushed_at": None, "created_at": None},
     }
     assert run(github.owner_repos("me")) is repos
     assert route.call_count == 1
