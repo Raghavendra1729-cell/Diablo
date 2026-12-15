@@ -174,6 +174,17 @@ async def _gateway(alias, messages, ctx, max_tokens, temperature) -> AsyncIterat
     CALLS.labels("gateway", "ok").inc()
 
 
+def _reason(error: Exception) -> str:
+    if isinstance(error, APIStatusError):
+        body = error.body if isinstance(error.body, dict) else {}
+        inner = body.get("error") if isinstance(body.get("error"), dict) else body
+        message = inner.get("message") if isinstance(inner.get("message"), str) else ""
+        return f"http {error.status_code} {message}".strip()[:200]
+    if isinstance(error, ModelUnavailable):
+        return str(error)
+    return type(error).__name__
+
+
 async def _direct(alias, messages, ctx, max_tokens, temperature) -> AsyncIterator[str]:
     if not _fallback_allowed():
         raise ModelUnavailable("fallback limit reached")
@@ -194,6 +205,7 @@ async def _direct(alias, messages, ctx, max_tokens, temperature) -> AsyncIterato
             yield delta
     except Exception as e:
         CALLS.labels("direct", "error").inc()
+        logger.warning("direct provider failed", extra={"reason": _reason(e)})
         raise ModelUnavailable("direct provider failed") from e
     CALLS.labels("direct", "ok").inc()
 

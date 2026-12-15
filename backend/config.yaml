@@ -13,7 +13,7 @@ retrieval:
 
 llm:
   direct_models:
-    main: "MiniMaxAI/MiniMax-M3:novita"
+    main: "MiniMaxAI/MiniMax-M3"
     small: "meta-llama/Llama-3.1-8B-Instruct"
   max_tokens: 600
   max_tokens_voice: 400

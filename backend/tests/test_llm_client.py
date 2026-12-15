@@ -198,6 +198,16 @@ def test_direct_stream_with_no_text_is_unavailable(model, direct_model):
         ask()
 
 
+def test_direct_failure_is_logged_with_its_status_and_message(model, direct_model, caplog):
+    model.route.mock(side_effect=httpx.ConnectError("refused"))
+    direct_model.route.mock(return_value=httpx.Response(400, json={"error": {"message": "model_not_supported"}}))
+    with caplog.at_level("WARNING"), pytest.raises(ModelUnavailable):
+        ask()
+    record = next(r for r in caplog.records if r.getMessage() == "direct provider failed")
+    assert record.reason == "http 400 model_not_supported"
+    assert "hf_test_token" not in caplog.text + record.reason
+
+
 def test_no_first_chunk_in_time_without_a_fallback_is_busy_not_unavailable(model, monkeypatch):
     monkeypatch.setattr(settings, "gateway_first_token_timeout_s", 0.3)
     monkeypatch.setattr(settings, "model_busy_retry_after_s", 25)
