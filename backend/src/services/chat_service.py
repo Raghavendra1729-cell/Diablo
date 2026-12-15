@@ -16,7 +16,7 @@ from src.llm.reply_stream import ReplyStream
 from src.llm.schemas import ToolCallSchema
 from src.prompts.prompt_templates import build_messages, tool_result_message
 from src.retrieval.code_reader import with_code
-from src.retrieval.names import repos_named_in
+from src.retrieval.names import repos_mentioned_in
 from src.retrieval.query import rewrite
 from src.retrieval.retriever import RetrievedChunk, repo_names, search_for_answer
 from src.schemas import ChatRequest, ChatResponse, Message
@@ -134,11 +134,19 @@ def _source(c: RetrievedChunk) -> dict:
     }
 
 
+def _cites_file(answer: str, path: str) -> bool:
+    name = path.rsplit("/", 1)[-1].lower()
+    generic = name.startswith(("readme", "index.", "__init__", "main."))
+    return "." in name and len(name) >= 6 and not generic and name in answer.lower()
+
+
 def _backing(chunks: list[RetrievedChunk], answer: str) -> list[RetrievedChunk]:
-    """The chunks shown under an answer: his notes and the repos the answer names, or only his notes when it
-    names no repo. Everything when that would leave nothing."""
-    own = [c.repo for c in chunks if c.short_repo.lower() != c.repo.split("/")[0].lower()]
-    named = set(repos_named_in(answer, sorted(set(own))))
+    """The chunks shown under an answer: his notes, and every chunk of a repo the answer names (in any case,
+    or by a shorter spoken form like "HTTP server") or whose file it cites by name ("server.py"). Only his
+    notes when it does neither. Everything when that would leave nothing."""
+    repos = sorted({c.repo for c in chunks if c.short_repo.lower() != c.repo.split("/")[0].lower()})
+    named = set(repos_mentioned_in(answer, repos))
+    named |= {c.repo for c in chunks if c.kind != "profile" and _cites_file(answer, c.path)}
     kept = [c for c in chunks if c.kind == "profile" or c.repo in named]
     return kept or chunks
 

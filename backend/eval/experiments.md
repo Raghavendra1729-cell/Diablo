@@ -60,3 +60,16 @@ I judged "before" and "after" on two separate runs of the same questions against
 ### headings in prose chunks (2026-12-15)
 
 Each prose chunk now starts with the headings it sits under, so a chunk from the middle of a section still says which section it is from. I rebuilt the eval collection's doc and profile chunks from the pinned corpus and ran the eval again. Holdout hit rate stayed 0.72 and MRR went from 0.50 to 0.505 (one question moved up a place). Tune hit rate went from 0.71 to 0.67, MRR stayed 0.49. The groups are small and one question is about 0.02 of tune hit rate, so I read this as no clear change and kept the headings, because they help a reader of the sources. The corpus did not change; the five repos added to the live index are not in it.
+
+### which sources to show, second try (2026-12-15)
+
+Two answers showed too little under the first rule. "How does the HTTP server pick a worker thread?" used the README and `server.py` but listed only one notes file, because the answer says "the server" and never the repo's full name. A FastAPI answer was reported to name four repos and show one. The new rule keeps, besides my notes, every chunk of a repo the answer names in any case or by a shorter form (the last two or more words of the name, "and" for a lone "n": "HTTP server", "Lost and Found", "notebook LM"), or whose file it names (`server.py`; not README, index, main or `__init__`). Search still uses only full names, so ranking does not change.
+
+The earlier 15 questions were not written down, so I wrote 15 of the same kinds (email; study and CGPA; LeetCode; skills; SastaNotebookLm; the web automation agent; the HTTP server and its tests; Lost-n-Found; the gateway; Sasta Ollama; how the three connect; TA work; RAG projects; Persona-Ai; payments and Razorpay) plus the two above ("How does the HTTP server pick a worker thread?", "which of his projects use FastAPI?"). I asked each once against the hosted model on `diablo_v3`, kept the answer and every chunk that went into the prompt, and applied both rules to the same answers. I judged each chip against the answer by hand: it backs the answer when it holds a fact the answer states.
+
+| rule | chips shown | do not back the answer | backing chips dropped |
+|---|---|---|---|
+| notes + repos named in full | 93 | 34 | 5 |
+| notes + repos named in any form or by a file | 100 | 36 | 0 |
+
+The only answer that changed is the HTTP-server one: it now shows the README chunks, the repo card and `server.py` (5 back it) and also `testing/client.py` and the security part of the README (2 do not). The FastAPI answer named six repos this time, and the context held chunks of only two of them (the Diablo repo card and the razor_pay-hackathon README) plus notes; both rules showed all six of its chips, so I could not reproduce "four named, one shown". Most chips that do not back an answer are notes chunks, which both rules always keep (for example the resume's header under the CGPA answer). Kept the new rule.

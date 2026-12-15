@@ -826,5 +826,22 @@ def test_shown_sources_are_his_notes_and_the_repos_the_answer_names():
     assert chat_service._backing(chunks, "See github.com/Raghavendra1729-cell for more.") == [NOTE]
 
 
+def test_a_repo_said_in_a_shorter_form_or_in_another_case_keeps_its_sources():
+    chunks = [NOTE, SERVER, OTHER]
+    assert chat_service._backing(chunks, "The HTTP server uses a thread pool.") == [NOTE, SERVER]
+    assert chat_service._backing(chunks, "LOST AND FOUND has chat.") == [NOTE, OTHER]
+
+
+def test_a_file_the_answer_cites_keeps_its_repo():
+    code = RetrievedChunk(SERVER.repo, "server.py", "a" * 40, 1, 80, "code", "", 0.5, 1)
+    chunks = [NOTE, SERVER, code, OTHER]
+    assert chat_service._backing(chunks, "In server.py a ThreadPoolExecutor takes each connection.") == [
+        NOTE,
+        SERVER,
+        code,
+    ]
+    assert chat_service._backing(chunks, "See the README.md for more.") == [NOTE]
+
+
 def test_all_sources_are_shown_when_the_filter_would_leave_none():
     assert chat_service._backing([SERVER, OTHER], "It uses a thread pool.") == [SERVER, OTHER]
