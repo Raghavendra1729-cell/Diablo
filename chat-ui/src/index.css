@@ -1,330 +1,173 @@
-/* ═══════════════════════════════════════════════════
-   Diablo — Pure Neobrutalism Design System
-   High contrast, bold black borders, hard offset shadows, zero gradients
-   ═══════════════════════════════════════════════════ */
 @import "tailwindcss";
-@import "tw-animate-css";
 
 @theme {
-  --color-canvas: #fbf9f4;
-  --color-surface: #ffffff;
-  --color-ink: #09090b;
-  --color-ink-muted: #52525b;
-  
-  /* Neobrutalist Pop Accents */
-  --color-neo-yellow: #ffde59;
-  --color-neo-orange: #ff5c00;
-  --color-neo-mint: #4ade80;
-  --color-neo-cyan: #38bdf8;
-  --color-neo-pink: #ff66c4;
+  --color-paper: #F4F5F2;
+  --color-surface: #FFFFFF;
+  --color-sunken: #ECEEEA;
+  --color-ink: #23272B;
+  --color-muted: #5B636B;
+  --color-line: #D9DDD7;
+  --color-accent: #2B4ACB;
+  --color-accent-ink: #FFFFFF;
+  --color-accent-wash: #E8ECFB;
+  --color-ok: #2E7A4E;
+  --color-warn: #8A5A00;
+  --color-warn-bg: #FFF4D6;
+  --color-danger: #A3362A;
+  --color-danger-bg: #FBECE9;
 
-  --font-display: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-body: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Geist Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif: "Source Serif 4 Variable", Georgia, serif;
 
-  --animate-message-in: message-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) both;
-  --animate-fade-in: fade-in 0.18s ease-out both;
-  --animate-pop-in: pop-in 0.22s cubic-bezier(0.16, 1, 0.3, 1) both;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-prose: 1.0625rem;
+  --text-prose--line-height: 1.75rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.75rem;
+  --text-xl--line-height: 2.125rem;
+
+  --radius-control: 6px;
+  --radius-box: 12px;
+
+  --shadow-sheet: 0 8px 32px rgb(0 0 0 / 0.12);
+
+  --animate-receipt-in: receipt-in 160ms ease-out both;
+  --animate-sheet-in: sheet-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-backdrop-in: backdrop-in 120ms ease-out both;
 }
 
 :root {
-  color-scheme: light;
-  --background: #fbf9f4;
-  --foreground: #09090b;
-  --card: #ffffff;
-  --card-foreground: #09090b;
-  --border: #000000;
-  --input: #000000;
-  --ring: #000000;
-  --radius: 0.75rem;
+  color-scheme: light dark;
 }
 
-/* ─── Base ─── */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-paper: #15171A;
+    --color-surface: #1D2024;
+    --color-sunken: #111316;
+    --color-ink: #E7E9E4;
+    --color-muted: #9BA3AB;
+    --color-line: #2D3237;
+    --color-accent: #8EA4FF;
+    --color-accent-ink: #0E1430;
+    --color-accent-wash: #1E2647;
+    --color-ok: #6FCB94;
+    --color-warn: #F2C46B;
+    --color-warn-bg: #2B2310;
+    --color-danger: #F29B8E;
+    --color-danger-bg: #2E1714;
+    --shadow-sheet: 0 8px 32px rgb(0 0 0 / 0.5);
+  }
+}
+
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
-}
-*::-webkit-scrollbar { width: 6px; height: 6px; }
-*::-webkit-scrollbar-track { background: transparent; }
-*::-webkit-scrollbar-thumb { 
-  background: #000000; 
-  border-radius: 9999px; 
+  scrollbar-color: var(--color-line) transparent;
 }
 
-html, body, #root { 
-  height: 100%; 
-  margin: 0; 
-  background-color: #fbf9f4;
-  color: #09090b;
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--color-paper);
+  color: var(--color-ink);
 }
 
 body {
-  font-family: var(--font-body);
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 
-::selection { 
-  background: #ffde59; 
-  color: #000000; 
+::selection {
+  background: var(--color-accent-wash);
+  color: var(--color-ink);
 }
 
-/* ─── Neobrutalist Core Utilities ─── */
-.neo-card {
-  background: #ffffff;
-  border: 2px solid #000000;
-  box-shadow: 4px 4px 0px 0px #000000;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
-.neo-card-sm {
-  background: #ffffff;
-  border: 2px solid #000000;
-  box-shadow: 3px 3px 0px 0px #000000;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+@keyframes caret-blink {
+  50% { opacity: 0; }
+}
+@keyframes receipt-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes sheet-in {
+  from { transform: translateX(16px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+@keyframes backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-.neo-btn {
-  background: #ffffff;
-  border: 2px solid #000000;
-  box-shadow: 3px 3px 0px 0px #000000;
-  color: #000000;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-.neo-btn:hover {
-  background: #ffde59;
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0px 0px #000000;
-}
-.neo-btn:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0px 0px #000000;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+  .answer[data-streaming] > :last-child::after { animation: none; }
 }
 
-.neo-btn-primary {
-  background: #ff5c00;
-  border: 2px solid #000000;
-  box-shadow: 3px 3px 0px 0px #000000;
-  color: #000000;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.12s ease;
-}
-.neo-btn-primary:hover {
-  background: #ff7830;
-  transform: translate(-1px, -1px);
-  box-shadow: 4px 4px 0px 0px #000000;
-}
-.neo-btn-primary:active {
-  transform: translate(2px, 2px);
-  box-shadow: 1px 1px 0px 0px #000000;
-}
-
-.neo-input {
-  background: #ffffff;
-  border: 2px solid #000000;
-  box-shadow: 3px 3px 0px 0px #000000;
-  color: #000000;
-}
-.neo-input:focus {
-  outline: none;
-  background: #fffdf5;
-  box-shadow: 4px 4px 0px 0px #000000;
-}
-
-/* ─── Suggestion Cards ─── */
-.suggestion-card {
-  background: #ffffff;
-  border: 2px solid #000000;
-  border-radius: 14px;
-  box-shadow: 4px 4px 0px 0px #000000;
-  padding: 14px 16px;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-  cursor: pointer;
-  text-align: left;
-}
-.suggestion-card:hover {
-  background: #fffdf7;
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 6px 0px 0px #000000;
-}
-.suggestion-card:active {
-  transform: translate(2px, 2px);
-  box-shadow: 2px 2px 0px 0px #000000;
-}
-
-/* ─── Composer Input Wrap ─── */
-.composer-wrap {
-  background: #ffffff;
-  border: 2.5px solid #000000;
-  border-radius: 16px;
-  box-shadow: 4px 4px 0px 0px #000000;
-  transition: all 0.15s ease;
-}
-.composer-wrap:focus-within {
-  box-shadow: 6px 6px 0px 0px #000000;
-  transform: translate(-1px, -1px);
-}
-
-/* ─── Keyframe Animations ─── */
-@keyframes message-in {
-  0% { opacity: 0; transform: translateY(6px); }
-  100% { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes fade-in {
-  0% { opacity: 0; }
-  100% { opacity: 1; }
-}
-
-@keyframes pop-in {
-  0% { opacity: 0; transform: scale(0.97); }
-  100% { opacity: 1; transform: scale(1); }
-}
-
-/* ─── Prose / Markdown Rendering ─── */
-.chat-prose {
-  max-width: none;
-  font-size: 0.9375rem;
-  line-height: 1.65;
-  color: #09090b;
-}
-.chat-prose p { margin: 6px 0; }
-.chat-prose p + p { margin-top: 14px; }
-.chat-prose strong { color: #000000; font-weight: 700; }
-.chat-prose a { 
-  color: #000000; 
-  font-weight: 600;
-  text-decoration: underline; 
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px; 
-  transition: background-color 0.12s ease;
-}
-.chat-prose a:hover { 
-  background-color: #ffde59; 
-}
-
-/* Inline Code */
-.chat-prose code {
-  background: #ffde59;
-  color: #000000;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 0.85em;
-  font-weight: 600;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  border: 1.5px solid #000000;
-}
-
-/* Code Blocks */
-.chat-prose pre {
-  background: #18181b;
-  color: #f4f4f5;
-  border: 2px solid #000000;
-  border-radius: 12px;
-  box-shadow: 3px 3px 0px 0px #000000;
-  padding: 14px 16px;
-  margin: 14px 0;
-  overflow-x: auto;
-}
-.chat-prose pre code { 
-  background: none; 
-  border: none; 
-  color: inherit; 
-  padding: 0; 
-  font-size: 0.85em; 
-  font-weight: 400;
-}
-
-/* Lists */
-.chat-prose ul, .chat-prose ol { 
-  margin: 12px 0; 
-  padding-left: 1.4rem; 
-}
-.chat-prose ul li {
-  list-style-type: disc;
-  margin: 6px 0;
-  padding-left: 4px;
-}
-.chat-prose ul li::marker {
-  color: #000000;
-}
-.chat-prose ol li {
-  list-style-type: decimal;
-  margin: 6px 0;
-  padding-left: 4px;
-}
-.chat-prose ol li::marker {
-  color: #000000;
-  font-weight: 700;
-}
-
-/* Headings */
-.chat-prose h1, .chat-prose h2, .chat-prose h3, .chat-prose h4 {
-  color: #000000;
-  margin-top: 18px; 
-  margin-bottom: 8px;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.3;
-}
-.chat-prose h1 { font-size: 1.35rem; }
-.chat-prose h2 { 
-  font-size: 1.15rem; 
-  border-bottom: 2px solid #000000; 
-  padding-bottom: 4px; 
-}
-.chat-prose h3 { font-size: 1.05rem; }
-.chat-prose h4 { font-size: 0.95rem; }
-
-/* Blockquotes */
-.chat-prose blockquote {
-  color: #27272a;
-  border-left: 4px solid #000000;
-  background: #fef08a;
-  padding: 10px 14px;
-  border-radius: 0 8px 8px 0;
-  border-top: 2px solid #000000;
-  border-right: 2px solid #000000;
-  border-bottom: 2px solid #000000;
-  font-style: normal;
-  font-weight: 500;
-  margin: 14px 0;
-  box-shadow: 2px 2px 0px 0px #000000;
-}
-
-/* Tables */
-.chat-prose table { 
-  width: 100%; 
-  border-collapse: separate; 
-  border-spacing: 0;
-  margin: 14px 0; 
-  font-size: 0.875rem; 
-  border-radius: 10px;
-  overflow: hidden;
-  border: 2px solid #000000;
-  box-shadow: 3px 3px 0px 0px #000000;
-}
-.chat-prose thead {
-  background: #ffde59;
-}
-.chat-prose th, .chat-prose td { 
-  border-bottom: 1.5px solid #000000; 
-  border-right: 1.5px solid #000000;
-  padding: 10px 14px; 
-  text-align: left; 
-}
-.chat-prose th:last-child, .chat-prose td:last-child {
-  border-right: none;
-}
-.chat-prose th { 
-  font-weight: 700; 
-  color: #000000; 
-}
-.chat-prose tr:last-child td {
-  border-bottom: none;
-}
-.chat-prose tbody tr:hover {
-  background: #fef9c3;
+@layer components {
+  .answer > * + * { margin-top: 0.75em; }
+  .answer a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+  .answer strong { font-weight: 600; }
+  .answer ul { list-style: disc; padding-left: 1.5em; }
+  .answer ol { list-style: decimal; padding-left: 1.5em; }
+  .answer li + li { margin-top: 0.25em; }
+  .answer li::marker { color: var(--color-muted); }
+  .answer h1, .answer h2, .answer h3 {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+  }
+  .answer :not(pre) > code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    background: var(--color-sunken);
+    border-radius: 4px;
+    padding: 0.1em 0.3em;
+  }
+  .answer blockquote {
+    border-left: 2px solid var(--color-line);
+    color: var(--color-muted);
+    padding-left: 12px;
+  }
+  .answer table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+  .answer th, .answer td { border: 1px solid var(--color-line); padding: 4px 8px; text-align: left; }
+  .answer th { background: var(--color-sunken); font-weight: 600; }
+  .answer[data-streaming] > :last-child::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    background: var(--color-accent);
+    animation: caret-blink 1s step-end infinite;
+  }
 }
