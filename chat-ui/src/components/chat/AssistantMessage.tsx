@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react'
-import { RotateCcw } from 'lucide-react'
+import { Compass, Lock, RotateCcw, SearchX, type LucideIcon } from 'lucide-react'
 import type { ReplyKind, Stage } from '@/api/types'
 import { isNonAnswer, stageText, type ChatMessage } from '@/lib/chatMessage'
 import type { Suggestion } from '@/lib/suggestions'
@@ -9,10 +9,36 @@ import { Markdown } from './Markdown'
 import { MessageActions } from './MessageActions'
 import { SourceList } from './SourceList'
 
-const NON_ANSWER_NOTE: Record<Exclude<ReplyKind, 'answer'>, string> = {
-  private: 'A private matter, so it is not answered here and no sources are listed.',
-  not_covered: 'Not answered from his notes or repositories, so no sources are listed.',
-  off_topic: 'Outside what this assistant answers, so no sources are listed.',
+const NON_ANSWER: Record<Exclude<ReplyKind, 'answer'>, { label: string; icon: LucideIcon; note: string }> = {
+  private: {
+    label: 'Private',
+    icon: Lock,
+    note: 'A private matter, so it is not answered here and no sources are listed. Questions about his work, projects and studies are answered.',
+  },
+  not_covered: {
+    label: 'Not in his notes',
+    icon: SearchX,
+    note: 'Not answered from his notes or repositories, so no sources are listed. Try naming a project, or ask him directly.',
+  },
+  off_topic: {
+    label: 'Off topic',
+    icon: Compass,
+    note: 'Outside what this assistant answers, so no sources are listed. It answers questions about him and his work.',
+  },
+}
+
+function NonAnswer({ kind, children }: { kind: Exclude<ReplyKind, 'answer'>; children: ReactNode }) {
+  const { label, icon: Icon, note } = NON_ANSWER[kind]
+  return (
+    <div data-kind={kind} className="flex flex-col gap-3 rounded-box border border-dashed border-line px-4 py-3">
+      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
+        <Icon aria-hidden="true" className="size-3.5" />
+        {label}
+      </p>
+      <div className="answer font-serif text-prose text-ink">{children}</div>
+      <p className="text-xs text-muted">{note}</p>
+    </div>
+  )
 }
 
 interface Props {
@@ -106,12 +132,9 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
       {state === 'streaming' && !msg.content ? (
         <Waiting stage={stage} />
       ) : nonAnswer ? (
-        <div className="flex flex-col gap-3 rounded-box border border-dashed border-line px-4 py-3">
-          <div className="answer font-serif text-prose text-ink">
-            <Markdown text={msg.content} />
-          </div>
-          <p className="text-xs text-muted">{NON_ANSWER_NOTE[msg.kind as Exclude<ReplyKind, 'answer'>]}</p>
-        </div>
+        <NonAnswer kind={msg.kind as Exclude<ReplyKind, 'answer'>}>
+          <Markdown text={msg.content} />
+        </NonAnswer>
       ) : (
         <div className="answer max-w-[68ch] font-serif text-prose text-ink" data-streaming={state === 'streaming' ? '' : undefined}>
           <Markdown text={msg.content} />
