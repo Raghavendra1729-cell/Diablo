@@ -49,7 +49,22 @@ describe('SourceList', () => {
     render(<SourceList sources={[card]} />)
     const link = screen.getByRole('link')
     expect(link.textContent).not.toContain('lines')
-    expect(link.textContent?.match(/proj/g)).toHaveLength(2)
+    expect(link.textContent?.match(/proj/g)).toHaveLength(1)
+    expect(link.textContent).toContain('Repository')
+  })
+
+  it('says what each source is and keeps the file name of a long path', () => {
+    const notes: Source = { ...src('Diablo', 'backend/data/resume.md', 1, 5), sha: 'HEAD', kind: 'profile' }
+    const file: Source = { ...src('Server', 'src/main/java/com/example/server/pool/WorkerPool.java'), kind: 'code' }
+    render(<SourceList sources={[notes, file]} />)
+    const [first, second] = screen.getAllByRole('link')
+    expect(first?.textContent).toContain('His notes, lines 1-5')
+    expect(first?.textContent).toContain('resume.md')
+    expect(first?.textContent).not.toContain('backend/data/')
+    expect(first?.textContent).not.toContain('HEAD')
+    expect(second?.textContent).toContain('Code, lines 12-40, commit abcdef1')
+    expect(screen.getByText('WorkerPool.java').className).toContain('shrink-0')
+    expect(second?.getAttribute('rel')).toBe('noopener noreferrer')
   })
 
   it('shows no source area for an empty array', () => {
@@ -57,10 +72,4 @@ describe('SourceList', () => {
     expect(container.innerHTML).toBe('')
   })
 
-  it('says nothing for a greeting and speaks only after a search', () => {
-    const { rerender } = render(<SourceList sources={[]} />)
-    expect(screen.queryByText(/No source files/)).toBeNull()
-    rerender(<SourceList sources={[]} searched />)
-    expect(screen.getByText('No source files were used for this answer.')).toBeTruthy()
-  })
 })

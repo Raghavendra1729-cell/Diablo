@@ -94,6 +94,10 @@ body {
   outline-offset: 2px;
 }
 
+@keyframes waiting {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
 @keyframes caret-blink {
   50% { opacity: 0; }
 }
@@ -117,10 +121,14 @@ body {
     transition-duration: 0.01ms !important;
   }
   .answer[data-streaming] > :last-child::after { animation: none; }
+  .waiting-dot { animation: none; opacity: 1; }
 }
 
 @layer components {
+  .waiting-dot { animation: waiting 1.2s ease-in-out infinite; }
+  .answer { overflow-wrap: anywhere; min-width: 0; }
   .answer > * + * { margin-top: 0.75em; }
+  .answer li > ul, .answer li > ol { margin-top: 0.25em; }
   .answer a {
     color: var(--color-accent);
     text-decoration: underline;
@@ -152,7 +160,9 @@ body {
   }
   .answer table {
     display: block;
+    max-width: 100%;
     overflow-x: auto;
+    overflow-wrap: normal;
     border-collapse: collapse;
     font-family: var(--font-sans);
     font-size: 0.875rem;

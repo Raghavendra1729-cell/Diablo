@@ -18,6 +18,8 @@ export function rateLimitMessage(retryAfter: number | null, reason?: string): st
 }
 
 export const MODEL_UNAVAILABLE = 'The model is unavailable right now. Please try again.'
+export const OFFLINE = 'You are offline. Your question is kept here; retry once the connection is back.'
+export const UNREACHABLE = 'Diablo could not be reached. Check the connection and retry.'
 export const GENERIC_FAILURE = 'Diablo could not complete that request. Your message was not lost.'
 
 export function streamErrorMessage(error: StreamError): string {

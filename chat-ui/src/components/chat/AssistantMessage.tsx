@@ -1,7 +1,8 @@
-import { memo } from 'react'
+import { memo, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
 import type { Stage } from '@/api/types'
-import { stageText, type ChatMessage } from '@/lib/chatMessage'
+import { isNonAnswer, stageText, type ChatMessage } from '@/lib/chatMessage'
+import type { Suggestion } from '@/lib/suggestions'
 import { BookingForm } from '../widgets/BookingForm'
 import { BookingReceipt } from '../widgets/BookingReceipt'
 import { Markdown } from './Markdown'
@@ -15,60 +16,115 @@ interface Props {
   onSend: (text: string) => void
   onRetry: () => void
   onTrace: (requestId: string) => void
+  // Offered under a reply the notes could not back, on the latest reply only.
+  nextQuestions?: Suggestion[]
 }
 
-function RetryButton({ onRetry, disabled }: { onRetry: () => void; disabled: boolean }) {
+function RetryButton({ onRetry, disabled, label = 'Retry' }: { onRetry: () => void; disabled: boolean; label?: string }) {
   return (
     <button
       type="button"
       onClick={onRetry}
       disabled={disabled}
-      className="inline-flex cursor-pointer items-center gap-1 rounded-control border border-current px-3 py-1 text-sm disabled:cursor-not-allowed disabled:opacity-40"
+      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-control border border-current px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
     >
-      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-      Retry
+      <RotateCcw className="size-3.5" aria-hidden="true" />
+      {label}
     </button>
   )
 }
 
-export const AssistantMessage = memo(function AssistantMessage({ msg, stage, disabled, onSend, onRetry, onTrace }: Props) {
+function Waiting({ stage }: { stage: Stage | null }) {
+  return (
+    <p className="flex h-7 items-center gap-2.5 text-sm text-muted">
+      <span className="waiting-dot size-1.5 rounded-full bg-accent" aria-hidden="true" />
+      {stageText(stage)}
+    </p>
+  )
+}
+
+function EndNote({ children, action }: { children: string; action?: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-dashed border-line pt-2 text-sm text-muted">
+      <p>{children}</p>
+      {action}
+    </div>
+  )
+}
+
+function NextQuestions({ items, onSend, disabled }: { items: Suggestion[]; onSend: (text: string) => void; disabled: boolean }) {
+  if (items.length === 0) return null
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-sm text-muted">Try one of these instead:</p>
+      <ul className="flex flex-col items-start gap-1.5">
+        {items.map((s) => (
+          <li key={s.text}>
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => onSend(s.text)}
+              className="min-h-9 cursor-pointer rounded-control border border-line bg-surface px-3 py-1.5 text-left text-sm text-ink hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {s.text}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+export const AssistantMessage = memo(function AssistantMessage({ msg, stage, disabled, onSend, onRetry, onTrace, nextQuestions }: Props) {
   const { state } = msg
-  const retry = msg.retryText ? <RetryButton onRetry={onRetry} disabled={disabled} /> : null
+  const canRetry = Boolean(msg.retryText)
 
   if (state === 'notice' || state === 'error') {
     const colours = state === 'notice' ? 'bg-warn-bg text-warn' : 'bg-danger-bg text-danger'
     return (
-      <div className={`flex flex-col items-start gap-3 rounded-box px-4 py-3 text-sm ${colours}`}>
+      <div role={state === 'error' ? 'alert' : undefined} className={`flex flex-col items-start gap-3 rounded-box px-4 py-3 text-sm ${colours}`}>
         <p>{msg.content}</p>
-        {retry}
+        {canRetry && <RetryButton onRetry={onRetry} disabled={disabled} />}
       </div>
     )
   }
 
   const finished = state === 'done' || state === 'cutoff' || state === 'stopped'
   const booking = msg.ui?.type === 'booking' ? msg.ui : null
+  const nonAnswer = isNonAnswer(msg)
 
   return (
-    <div className="flex flex-col gap-3">
+    <article aria-label="Answer" className="flex flex-col gap-4">
       {state === 'streaming' && !msg.content ? (
-        <p className="text-sm text-muted">{stageText(stage)}</p>
+        <Waiting stage={stage} />
+      ) : nonAnswer ? (
+        <div className="flex flex-col gap-3 rounded-box border border-dashed border-line px-4 py-3">
+          <div className="answer font-serif text-prose text-ink">
+            <Markdown text={msg.content} />
+          </div>
+          <p className="text-xs text-muted">Not answered from his notes or repositories, so no sources are listed.</p>
+        </div>
       ) : (
         <div className="answer max-w-[68ch] font-serif text-prose text-ink" data-streaming={state === 'streaming' ? '' : undefined}>
           <Markdown text={msg.content} />
         </div>
       )}
       {state === 'cutoff' && (
-        <div className="flex flex-col items-start gap-2 text-xs text-muted">
-          <p>{msg.note ?? 'The answer was cut off.'}</p>
-          {retry}
-        </div>
+        <EndNote action={canRetry ? <RetryButton onRetry={onRetry} disabled={disabled} /> : undefined}>
+          {msg.note ?? 'The answer was cut off here.'}
+        </EndNote>
       )}
-      {state === 'stopped' && <p className="text-xs text-muted">Stopped.</p>}
+      {state === 'stopped' && (
+        <EndNote action={canRetry ? <RetryButton onRetry={onRetry} disabled={disabled} label="Ask again" /> : undefined}>
+          Stopped. The answer above is incomplete.
+        </EndNote>
+      )}
       {booking && <BookingForm date={booking.date} slots={booking.slots} onConfirm={onSend} disabled={disabled} />}
       {msg.ui?.type === 'calendar' && <BookingForm onConfirm={onSend} disabled={disabled} />}
       {msg.bookingConfirmed && msg.bookingDetails && <BookingReceipt details={msg.bookingDetails} />}
-      {finished && <SourceList sources={msg.sources} searched={msg.searched} />}
+      {nonAnswer && nextQuestions && <NextQuestions items={nextQuestions} onSend={onSend} disabled={disabled} />}
+      {finished && <SourceList sources={msg.sources} />}
       {finished && <MessageActions content={msg.content} requestId={msg.requestId} onTrace={onTrace} />}
-    </div>
+    </article>
   )
 })

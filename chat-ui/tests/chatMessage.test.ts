@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
+import { OFFLINE, UNREACHABLE } from '@/lib/chatErrors'
 import type { ChatMessage } from '@/lib/chatMessage'
 import type { ChatResult, StreamError, StreamEvent } from '@/api/types'
 import { announcementFor, applyStreamEvent, failureOutcome, isTooLongAnswer, newTurn } from '@/lib/chatMessage'
@@ -89,7 +90,7 @@ describe('failureOutcome', () => {
   const abort = new DOMException('stopped', 'AbortError')
 
   it('abort with text is stopped', () => {
-    expect(failureOutcome(abort, 'some', 'q')).toEqual({ state: 'stopped' })
+    expect(failureOutcome(abort, 'some', 'q')).toEqual({ state: 'stopped', retryText: 'q' })
   })
 
   it('abort without text removes the reply', () => {
@@ -101,11 +102,18 @@ describe('failureOutcome', () => {
   })
 
   it('failure before text is an error with the generic message', () => {
-    expect(failureOutcome(new TypeError('network'), '', 'q')).toMatchObject({
+    expect(failureOutcome(new Error('odd'), '', 'q')).toMatchObject({
       state: 'error',
       content: 'Diablo could not complete that request. Your message was not lost.',
       retryText: 'q',
     })
+  })
+
+  it('a network failure says Diablo could not be reached, or that the visitor is offline', () => {
+    expect(failureOutcome(new TypeError('network'), '', 'q')).toMatchObject({ state: 'error', content: UNREACHABLE })
+    vi.stubGlobal('navigator', { onLine: false })
+    expect(failureOutcome(new TypeError('network'), '', 'q')).toMatchObject({ state: 'error', content: OFFLINE })
+    vi.unstubAllGlobals()
   })
 
   it('503 says the model is unavailable', () => {
@@ -125,8 +133,8 @@ describe('announcementFor', () => {
   })
 
   it('announces the stage while waiting', () => {
-    expect(announcementFor(reply('streaming'), 'writing')).toBe('Writing')
-    expect(announcementFor(reply('streaming'), 'retrieving')).toBe("Searching Linga's repositories")
+    expect(announcementFor(reply('streaming'), 'writing')).toBe('Writing the answer')
+    expect(announcementFor(reply('streaming'), 'retrieving')).toBe('Searching his notes and repositories')
   })
 
   it('announces the outcome of the last reply', () => {

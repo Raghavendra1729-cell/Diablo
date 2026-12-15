@@ -17,12 +17,12 @@ function show(msg: Partial<ChatMessage>, stage: 'retrieving' | 'writing' | null 
 describe('AssistantMessage', () => {
   it('shows the stage line before the first token', () => {
     const { container, rerender } = show({ state: 'streaming' })
-    expect(screen.getByText("Searching Linga's repositories")).toBeTruthy()
+    expect(screen.getByText('Searching his notes and repositories')).toBeTruthy()
     expect(container.querySelector('.answer')).toBeNull()
     rerender(
       <AssistantMessage msg={{ id: 2, role: 'assistant', content: '', createdAt: 0, state: 'streaming' }} stage="writing" disabled={false} onSend={() => {}} onRetry={() => {}} onTrace={() => {}} />,
     )
-    expect(screen.getByText('Writing')).toBeTruthy()
+    expect(screen.getByText('Writing the answer')).toBeTruthy()
   })
 
   it('marks the answer as streaming only while streaming', () => {
@@ -76,16 +76,41 @@ describe('AssistantMessage', () => {
 
   it('explains a cut off answer and a stopped one', () => {
     show({ state: 'cutoff', content: 'Partial', retryText: 'q' })
-    expect(screen.getByText('The answer was cut off.')).toBeTruthy()
+    expect(screen.getByText('The answer was cut off here.')).toBeTruthy()
     cleanup()
-    show({ state: 'stopped', content: 'Partial' })
-    expect(screen.getByText('Stopped.')).toBeTruthy()
+    const onRetry = vi.fn()
+    show({ state: 'stopped', content: 'Partial', retryText: 'q' }, null, onRetry)
+    expect(screen.getByText('Stopped. The answer above is incomplete.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
   })
 
   it('offers trace and copy after the answer, with no sources for a greeting', () => {
     show({ content: 'Hi', requestId: 'req_1' })
     expect(screen.getByText('How this was answered')).toBeTruthy()
     expect(screen.getByText('Copy')).toBeTruthy()
-    expect(screen.queryByText(/No source files/)).toBeNull()
+    expect(screen.queryByText(/no sources are listed/)).toBeNull()
+  })
+
+  it('sets a searched reply with no sources apart and offers next questions', () => {
+    const onSend = vi.fn()
+    const full: ChatMessage = { id: 2, role: 'assistant', content: "His notes here don't cover that.", createdAt: 0, state: 'done', searched: true, sources: [] }
+    render(
+      <AssistantMessage msg={full} stage={null} disabled={false} onSend={onSend} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'What is his LeetCode rating?', from: 'notes' }]} />,
+    )
+    expect(screen.getByText(/no sources are listed/)).toBeTruthy()
+    expect(screen.queryByText('Sources')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'What is his LeetCode rating?' }))
+    expect(onSend).toHaveBeenCalledWith('What is his LeetCode rating?')
+  })
+
+  it('treats a reply with sources as an answer, and keeps next questions to non-answers', () => {
+    const src = { repo: 'o/r', path: 'a.md', sha: 'HEAD', start_line: 1, end_line: 2, url: 'https://github.com/o/r', score: 1, kind: 'profile' as const }
+    const full: ChatMessage = { id: 2, role: 'assistant', content: '1844', createdAt: 0, state: 'done', searched: true, sources: [src] }
+    render(
+      <AssistantMessage msg={full} stage={null} disabled={false} onSend={() => {}} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'Q?', from: 'notes' }]} />,
+    )
+    expect(screen.queryByText(/no sources are listed/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Q?' })).toBeNull()
   })
 })

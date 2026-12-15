@@ -3,6 +3,8 @@ import type { BookingDetails, ChatResult, ChatUi, Source, Stage, StreamEvent } f
 import { ANSWER_CUT_OFF,
   GENERIC_FAILURE,
   MODEL_UNAVAILABLE,
+  OFFLINE,
+  UNREACHABLE,
   rateLimitMessage,
   streamErrorMessage,
 } from '@/lib/chatErrors'
@@ -59,13 +61,30 @@ export function announcementFor(last: ChatMessage | undefined, stage: Stage | nu
   }
 }
 
-export const stageText = (stage: Stage | null) => (stage === 'writing' ? 'Writing' : "Searching Linga's repositories")
+export const stageText = (stage: Stage | null) =>
+  stage === 'writing' ? 'Writing the answer' : 'Searching his notes and repositories'
+
+// The backend sends an empty source list exactly when it treats the reply as a refusal
+// or an "I don't know" (docs/API.md). A reply that never searched (a greeting) is not one.
+export function isNonAnswer(m: ChatMessage): boolean {
+  return (
+    m.role === 'assistant' &&
+    m.state === 'done' &&
+    m.searched === true &&
+    Array.isArray(m.sources) &&
+    m.sources.length === 0 &&
+    !m.ui &&
+    !m.bookingConfirmed
+  )
+}
 
 export function isTooLongAnswer(result: ChatResult): boolean {
   return result.truncated
 }
 
 function messageForFailure(err: unknown): string {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return OFFLINE
+  if (err instanceof TypeError) return UNREACHABLE
   if (err instanceof ApiError) {
     if (err.status === 429) return rateLimitMessage(err.retryAfter, err.reason)
     if (err.status === 503) return MODEL_UNAVAILABLE
@@ -110,7 +129,7 @@ export function failureOutcome(
   streamed: string,
   message: string,
 ): Partial<ChatMessage> | null {
-  if (isAbort(err)) return streamed ? { state: 'stopped' } : null
+  if (isAbort(err)) return streamed ? { state: 'stopped', retryText: message } : null
   if (streamed) return { state: 'cutoff', retryText: message }
   const state = err instanceof ApiError && err.status === 429 ? 'notice' : 'error'
   return { content: messageForFailure(err), state, retryText: message }
