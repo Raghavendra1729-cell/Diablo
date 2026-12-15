@@ -44,7 +44,7 @@ export function KnowledgePanel({ data, unavailable, voiceNumber, showHeading = t
 
   return (
     <section className="space-y-3">
-      {showHeading && <h2 className="text-sm font-semibold text-ink">What Diablo knows</h2>}
+      {showHeading && <h2 className="text-sm font-semibold text-ink">What I know</h2>}
       {!data ? (
         <p className="text-sm text-muted">{unavailable ? 'Not available right now.' : 'Loading'}</p>
       ) : (

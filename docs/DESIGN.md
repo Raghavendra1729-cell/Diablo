@@ -35,7 +35,7 @@ flowchart LR
 - Below that: `retrieval/` (`retriever.py`, `query.py` for follow-ups, `code_reader.py`), `vectordb/vector_store.py`, `llm/` (`llm_client.py`, `reply_stream.py`, `output_parser.py`), `indexing/` (`github.py`, `cards.py`, `chunker.py`, `indexer.py`, `worker.py`), `db/*.py` (plain SQL), `tools/`.
 - Inside `src/`, `config.py` is the only place that reads the environment and `config.yaml`. The scripts in `backend/scripts/` read their own variables.
 
-The frontend has the same idea: `pages/` (chat, status), `components/`, `hooks/` (`useChatStream`, `useStatusReport`, `useReadiness`, `useIndexStatus`, `useCalendar`, `useCopy`), `lib/` for pure code (the SSE parser, the chat message model and how each stream event changes a message, validation of the server's payloads), and `api/` as the only code that calls `fetch`. `useChatStream` only does IO, abort and session handling; what each event does to the message is in `lib/chatMessage.ts`, which is unit tested on its own. The look is described in `chat-ui/README.md`.
+The frontend has the same idea: `pages/` (chat, status), `components/`, `hooks/` (`useChatStream`, `useStatusReport`, `useReadiness`, `useIndexStatus`, `useCalendar`, `useCopy`, `useDocumentTitle`), `lib/` for pure code (the SSE parser, the chat message model and how each stream event changes a message, keeping the chat in `sessionStorage`, validation of the server's payloads), and `api/` as the only code that calls `fetch`. `useChatStream` only does IO, abort and session handling; what each event does to the message is in `lib/chatMessage.ts`, which is unit tested on its own. The look is described in `chat-ui/README.md`.
 
 ## What is in the index
 

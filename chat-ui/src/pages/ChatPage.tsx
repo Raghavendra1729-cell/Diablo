@@ -158,20 +158,20 @@ export default function ChatPage() {
                   </button>
                 )}
                 <button type="button" onClick={() => setPanelOpen(true)} className={`${footerButton} lg:hidden`}>
-                  What Diablo knows
+                  What I know
                 </button>
               </>
             }
           />
         </div>
 
-        <aside aria-label="What Diablo knows" className="hidden lg:block lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:p-6">
+        <aside aria-label="What I know" className="hidden lg:block lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:p-6">
           <KnowledgePanel data={index.data} unavailable={index.failed} voiceNumber={voiceNumber} />
         </aside>
       </div>
 
       {panelOpen && (
-        <Sheet title="What Diablo knows" onClose={() => setPanelOpen(false)}>
+        <Sheet title="What I know" onClose={() => setPanelOpen(false)}>
           <KnowledgePanel data={index.data} unavailable={index.failed} voiceNumber={voiceNumber} showHeading={false} />
         </Sheet>
       )}
