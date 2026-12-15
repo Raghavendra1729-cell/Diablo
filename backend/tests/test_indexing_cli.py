@@ -1,5 +1,6 @@
 import asyncio
 
+import pytest
 import yaml
 
 from src.indexing import cli, github
@@ -103,3 +104,48 @@ def test_index_corpus_sends_local_entries_to_the_disk_indexer(tmp_path, monkeypa
     assert github_calls == [("a/one", "s1")]
     assert local_calls == [("a/me", cli.REPO_ROOT, ["backend/data/"])]
     assert (cli.REPO_ROOT / "backend").is_dir()
+
+
+def _repos_yaml(tmp_path, monkeypatch, entries):
+    path = tmp_path / "repos.yaml"
+    path.write_text(yaml.safe_dump({"repos": entries}))
+    monkeypatch.setattr(cli, "REPOS_YAML", path)
+
+
+@pytest.mark.integration
+def test_index_repo_writes_the_repos_row_the_status_page_reads(pg, tmp_path, monkeypatch):
+    _repos_yaml(tmp_path, monkeypatch, [{"repo": "a/one", "own_work": True}])
+    seen = []
+
+    async def fake_index(repo, sha, include, third_party, own_work):
+        seen.append((repo, sha, own_work))
+        return IndexResult()
+
+    monkeypatch.setattr(cli, "index_repo_full", fake_index)
+    asyncio.run(cli.index_and_record("a/one", "s1", None))
+    asyncio.run(cli.index_and_record("a/one", "s2", None))
+
+    assert seen == [("a/one", "s1", True), ("a/one", "s2", True)]
+    rows = pg.query("select full_name, indexed_sha, status, own_work, indexed_at from repos")
+    assert [(r["full_name"], r["indexed_sha"], r["status"], r["own_work"]) for r in rows] == [
+        ("a/one", "s2", "ok", True)
+    ]
+    assert rows[0]["indexed_at"] is not None
+    assert pg.query("select count(*) as n from index_jobs")[0]["n"] == 0
+
+
+@pytest.mark.integration
+def test_record_indexed_adds_rows_only_for_indexed_repos_without_one(pg, tmp_path, monkeypatch):
+    _repos_yaml(tmp_path, monkeypatch, [{"repo": "a/known"}, {"repo": "a/new"}, {"repo": "a/not-indexed"}])
+    monkeypatch.setattr(cli, "index_repo_full", lambda *a: asyncio.sleep(0, IndexResult()))
+    asyncio.run(cli.index_and_record("a/known", "old", None))
+    cards = {"a/known": {"sha": "newer"}, "a/new": {"sha": "s9"}}
+    monkeypatch.setattr(cli.vector_store, "stored_file", lambda repo, path: cards.get(repo))
+
+    assert asyncio.run(cli.record_indexed()) == ["a/new"]
+    rows = pg.query("select full_name, indexed_sha, status from repos order by full_name")
+    assert [(r["full_name"], r["indexed_sha"], r["status"]) for r in rows] == [
+        ("a/known", "old", "ok"),
+        ("a/new", "s9", "ok"),
+    ]
+    assert pg.query("select count(*) as n from index_jobs")[0]["n"] == 0
