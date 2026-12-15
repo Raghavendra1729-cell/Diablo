@@ -1,0 +1,53 @@
+repos:
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+    sha: 0f5bf0160becf8282488d2215a3465b44210e641
+  - repo: Raghavendra1729-cell/SastaNotebookLm
+    sha: ed0673109a48c256c9bae8b5eccf8e7eddbdaec5
+  - repo: Raghavendra1729-cell/WebCloner
+    sha: f8991e511b1b90b85323f74a41db2c65fafc8124
+    # Pages cloned from other sites.
+    third_party_paths: [huggingface_clone/, scaler-clone/]
+  - repo: Raghavendra1729-cell/SGA-2
+    sha: 0600c45418b9aca1a6d064e2ca9558c3bc6ac30d
+  - repo: Raghavendra1729-cell/prompt-wars
+    sha: cb0c912e90dc85842324f2c1d7b9775af2db7c96
+  - repo: Raghavendra1729-cell/Persona-Ai
+    sha: 6a8aa3fc28b205dcfb155968b64ce3110ca9fb68
+    # They speak as real people.
+    third_party_paths: [prompts.md, "persona ai backend/prompts.py", "persona ai frontend/src/data/personas.ts"]
+  - repo: Raghavendra1729-cell/devops-incident-responder
+    sha: 3f02287c02038937fd9e85ed129d8173b010abfc
+  - repo: Raghavendra1729-cell/Portfolio
+    sha: f419f82935168e6eab843687849cc73574a56289
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    sha: c0e55121d9733b307f2fabecf6ce00df01abf5dc
+  - repo: Raghavendra1729-cell/Lost-n-Found
+    sha: cdce5720ef25a35f92c323e2ed0046cce1b67371
+  - repo: Raghavendra1729-cell/Raghavendra1729-cell
+    sha: af88c4bc73ebb8d9a420e318ba6f1ffb87b744ea
+  - repo: Raghavendra1729-cell/ecommerce
+    sha: 9336b44b29def344c960276d569f34e08c572c1b
+  - repo: Raghavendra1729-cell/Saathi-App
+    sha: 31d90be22e27edf624f3e23b871ea170d5a8ab7f
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    sha: 0a531bd516ef7675ac6e3fe5de871de1d1dac9e6
+  - repo: Raghavendra1729-cell/mlnotes
+    sha: 6fbca698fd447afb2b4e6ec7dc1e7811d6dd8b0b
+  - repo: Raghavendra1729-cell/MiniJournal-DailyJournal
+    sha: e455a0d41944b99dd82e32263b33a29360e94ce0
+  - repo: Raghavendra1729-cell/HostelHub
+    sha: e73086bf4fdf4d2e93593678cbbb32f957cc6cd7
+    # A fork of a teammate's repo for a hackathon team project that is on the resume.
+    own_work: true
+  - repo: Raghavendra1729-cell/SmartMenuApp
+    sha: 079f374569c2bf6592cb80f1624b85bbf13c3f52
+  - repo: Raghavendra1729-cell/OtakuNexus
+    sha: 124a84117051d620c7fbd81f8f5a71838211a05f
+  - repo: Raghavendra1729-cell/ExpenseTracker
+    sha: 9a536b56294ef312ad997bbb9fd5ab45ced3bcaf
+  - repo: Raghavendra1729-cell/Typing-Speed
+    sha: 7571b913ac4ceda9d40edbc9e29c55806bf87e62
+  - repo: Raghavendra1729-cell/Diablo
+    # Read from this checkout so unpushed edits to the knowledge files are indexed.
+    local: true
+    include_paths: [backend/data/]

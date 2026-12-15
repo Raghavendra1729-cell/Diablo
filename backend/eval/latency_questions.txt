@@ -1,0 +1,6 @@
+What projects has he built that use retrieval or language models?
+What is SastaNotebookLm and what stack does it use?
+What is his rating on Codeforces?
+Where did he study and what did he study?
+How does the HTTP server he wrote handle incoming connections?
+What does the web automation agent do?

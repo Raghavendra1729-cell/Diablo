@@ -1,0 +1,13 @@
+# This is a regression check, not a quality gate. It stops a change from quietly making retrieval worse.
+# retrieval: holdout numbers of the recorded run (2026-12-14, diablo_cards2, 32 questions) minus a margin.
+# Recorded: hit rate 0.69, MRR 0.51. The 2026-12-15 run (latest.json) has 0.72 and 0.51, so the minimums stay. One question is 0.03 of hit rate, so the margin is about three questions.
+# Raise these when a better run is recorded on purpose.
+retrieval:
+  min_hit_rate: 0.59
+  min_mrr: 0.41
+answers:
+  # left at 0 until a real model run exists; the mock echoes its context, so its scores say nothing about quality
+  min_groundedness: 0.0
+  min_fully_grounded: 0.0
+  min_fact_recall: 0.0
+  min_refusal_rate: 0.0

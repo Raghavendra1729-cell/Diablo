@@ -1,0 +1,1166 @@
+- id: q001
+  question: How does the HTTP server limit how many requests it handles at once?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    path: server.py
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    path: README.md
+  facts:
+  - ThreadPoolExecutor
+  - max_workers=10
+  expected_fact: ThreadPoolExecutor
+- id: q002
+  question: What does the server do if someone POSTs to a URL other than the upload endpoint?
+  answerable: true
+  needs: code
+  split: holdout
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    path: server.py
+  facts:
+  - '405'
+  - /upload
+  expected_fact: '405'
+- id: q003
+  question: After I send JSON to the Python web server, how is it stored and what does the client get back?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    path: server.py
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    path: README.md
+  facts:
+  - upload_
+  - 201 Created
+- id: q004
+  question: How many requests can one keep-alive connection serve and how long can it sit idle?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    path: server.py
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    path: README.md
+  facts:
+  - MAX_REQUESTS = 100
+  - REQUEST_TIMEOUT = 30
+- id: q005
+  question: Which embedding model and vector size does SastaNotebookLM use?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SastaNotebookLm
+    path: BackEnd/services/rag_service.py
+  facts:
+  - gemini-embedding-2
+  - '3072'
+  expected_fact: gemini-embedding-2
+- id: q006
+  question: Which file types can be uploaded to the notebook app?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SastaNotebookLm
+    path: BackEnd/routes/upload.py
+  facts:
+  - .pdf
+  - .txt
+  - Only PDF and TXT files are supported.
+  expected_fact: Only PDF and TXT files are supported.
+- id: q007
+  question: What does the notebook bot reply when the answer is not in the uploaded documents?
+  answerable: true
+  needs: code
+  split: holdout
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SastaNotebookLm
+    path: BackEnd/core/prompts.py
+  facts:
+  - I don't know based on the provided document.
+- id: q008
+  question: What is the maximum number of steps the browser agent takes before it stops?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+    path: src/agent/agent.py
+  facts:
+  - range(25)
+  expected_fact: range(25)
+- id: q009
+  question: What size and JPEG quality are screenshots compressed to before they go to the model?
+  answerable: true
+  needs: code
+  split: holdout
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+    path: src/tools/screenshot.py
+  facts:
+  - resize((640, 360))
+  - quality=50
+  expected_fact: resize((640, 360))
+- id: q010
+  question: Which vision model does the web automation agent call?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+    path: src/agent/agent.py
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+    path: README.md
+  facts:
+  - Qwen2.5-VL-72B-Instruct
+- id: q011
+  question: What environment variable do I need to set for the browser agent to talk to Hugging Face?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+    path: src/utils/config.py
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+    path: README.md
+  facts:
+  - HF_API_TOKEN
+- id: q012
+  question: Which terminal commands is the website cloning agent allowed to run?
+  answerable: true
+  needs: code
+  split: holdout
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/WebCloner
+    path: tools.py
+  facts:
+  - ALLOWED_COMMANDS
+  - xdg-open
+  expected_fact: ALLOWED_COMMANDS
+- id: q013
+  question: What kinds of steps can the cloner agent's model return on each turn?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/WebCloner
+    path: agent.py
+  - repo: Raghavendra1729-cell/WebCloner
+    path: prompt_config.py
+  facts:
+  - VALID_STEPS
+  - THINK
+- id: q014
+  question: Which Gemini model does the sales email project use by default?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/prompt-wars
+    path: src/geminiService.js
+  - repo: Raghavendra1729-cell/prompt-wars
+    path: README.md
+  facts:
+  - gemini-2.5-flash-lite
+  expected_fact: gemini-2.5-flash-lite
+- id: q015
+  question: How long should the rewritten outreach email be?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/prompt-wars
+    path: src/promptEngine.js
+  facts:
+  - between 90 and 140 words
+  expected_fact: between 90 and 140 words
+- id: q016
+  question: Which mentors can I chat with in the Persona AI app?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Persona-Ai
+    path: persona ai frontend/src/data/personas.ts
+  - repo: Raghavendra1729-cell/Persona-Ai
+    path: README.md
+  facts:
+  - Anshuman Singh
+  - Abhimanyu Saxena
+  - Kshitij Mishra
+- id: q017
+  question: What did he say was the biggest lesson from building the persona chatbot?
+  answerable: true
+  needs: docs
+  split: tune
+  level: hard
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/Persona-Ai
+    path: reflection.md
+  facts:
+  - GIGO
+- id: q018
+  question: What error does the persona API give for an unknown persona id?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Persona-Ai
+    path: persona ai backend/main.py
+  facts:
+  - Invalid persona selected.
+  expected_fact: Invalid persona selected.
+- id: q019
+  question: In devops-incident-responder, how does the environment discourage an agent from looping?
+  answerable: true
+  needs: docs
+  split: holdout
+  level: hard
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/devops-incident-responder
+    path: README.md
+  - repo: Raghavendra1729-cell/devops-incident-responder
+    path: server/environment.py
+  facts:
+  - '-0.05'
+- id: q020
+  question: Which port does the devops-incident-responder container listen on?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/devops-incident-responder
+    path: Dockerfile
+  facts:
+  - '7860'
+- id: q021
+  question: What model does the devops-incident-responder baseline script use by default?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/devops-incident-responder
+    path: inference.py
+  facts:
+  - openai/gpt-oss-120b:groq
+- id: q022
+  question: How many machines and floors does the HostelHub frontend show?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/HostelHub
+    path: Frontend/src/App.jsx
+  facts:
+  - 30 machines
+  - 6 machines per floor
+  expected_fact: 30 machines
+- id: q023
+  question: How does HostelHub stop two people from booking the same machine?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/HostelHub
+    path: Backend/controllers/session.controller.js
+  facts:
+  - already in use
+  - 'isActive: true'
+  expected_fact: already in use
+- id: q024
+  question: What is the largest image a user can attach to a reported item?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Lost-n-Found
+    path: server/controllers/image_controllers.js
+  - repo: Raghavendra1729-cell/Lost-n-Found
+    path: server/config/config.js
+  facts:
+  - 5MB
+- id: q025
+  question: How are user passwords protected in the Lost n Found database?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Lost-n-Found
+    path: server/models/user_model.js
+  facts:
+  - bcrypt.genSalt(10)
+  expected_fact: bcrypt.genSalt(10)
+- id: q026
+  question: How does Lost n Found deliver chat messages to users in real time?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Lost-n-Found
+    path: server/services/socket_service.js
+  facts:
+  - send-message
+  - new-message
+  expected_fact: new-message
+- id: q027
+  question: Which service turns voice reminders into text in Saathi?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Saathi-App
+    path: server/controllers/voiceController.ts
+  - repo: Raghavendra1729-cell/Saathi-App
+    path: README.md
+  facts:
+  - AssemblyAI
+- id: q028
+  question: How does Saathi authenticate the real-time chat connection?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Saathi-App
+    path: server/websocket.ts
+  facts:
+  - jwt.verify
+  - Authentication required
+- id: q029
+  question: What happens when someone creates an employee with an email that already exists?
+  answerable: true
+  needs: code
+  split: holdout
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SGA-2
+    path: src/main/java/com/raghavendra/sga2/service/EmployeeService.java
+  facts:
+  - Employee email must be unique
+  expected_fact: Employee email must be unique
+- id: q030
+  question: Which departments does the employee app create as sample data?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SGA-2
+    path: src/main/java/com/raghavendra/sga2/config/DataInitializer.java
+  facts:
+  - Engineering
+  - ENG-101
+  expected_fact: ENG-101
+- id: q031
+  question: Can a paid order be cancelled in the shop backend?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/ecommerce
+    path: src/main/java/com/example/ecommerce/controller/OrderController.java
+  facts:
+  - Cannot cancel a paid order
+  expected_fact: Cannot cancel a paid order
+- id: q032
+  question: What does the e-commerce backend do to an order once Razorpay confirms the payment?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/ecommerce
+    path: src/main/java/com/example/ecommerce/controller/PaymentWebhookController.java
+  - repo: Raghavendra1729-cell/ecommerce
+    path: README.md
+  facts:
+  - captured
+  - PAID
+  - internal_order_id
+- id: q033
+  question: Which API route searches products in the e-commerce backend?
+  answerable: true
+  needs: docs
+  split: tune
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/ecommerce
+    path: README.md
+  - repo: Raghavendra1729-cell/ecommerce
+    path: src/main/java/com/example/ecommerce/controller/ProductController.java
+  facts:
+  - /api/products/search
+- id: q034
+  question: In SST28-LLD101, when would you choose a sliding window over a fixed window in the rate limiter?
+  answerable: true
+  needs: docs
+  split: holdout
+  level: hard
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    path: RateLimiter/README.md
+  facts:
+  - burst traffic at window boundaries
+  - Sliding Window Counter
+- id: q035
+  question: In SST28-LLD101, how does the sliding window counter estimate the request count across two windows?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    path: RateLimiter/SlidingWindowAlgorithm.java
+  facts:
+  - previousWeight
+  - previousCount
+- id: q036
+  question: Which elevator dispatch strategies does the SST28-LLD101 elevator system support?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    path: ElevatorSystem/ElevatorFactory.java
+  facts:
+  - fcfs
+  - shortestPath
+- id: q037
+  question: In SST28-LLD101, how do extra turns after rolling a six work in the Snake and Ladders game?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    path: Snake and Ladders/Game.java
+  facts:
+  - consecutiveSixes < 3
+  - GameVersion.EASY
+- id: q038
+  question: What stops someone from guessing the admin token on his portfolio site?
+  answerable: true
+  needs: code
+  split: holdout
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Portfolio
+    path: server/auth.mjs
+  facts:
+  - MAX_WRONG_TOKENS = 10
+  expected_fact: MAX_WRONG_TOKENS = 10
+- id: q039
+  question: How long can a message sent through the portfolio bottle be?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Portfolio
+    path: server/messages.mjs
+  facts:
+  - MAX_TEXT = 2000
+  expected_fact: MAX_TEXT = 2000
+- id: q040
+  question: How long is the typing speed test?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Typing-Speed
+    path: scripts.js
+  facts:
+  - timeLeft = 25
+  expected_fact: timeLeft = 25
+- id: q041
+  question: How does the anime search avoid sending a request on every keystroke?
+  answerable: true
+  needs: docs
+  split: tune
+  level: hard
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/OtakuNexus
+    path: OTAKUNEXUS/README.md
+  facts:
+  - 500ms
+- id: q042
+  question: Which routes does the journal app expose for editing and deleting entries?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/MiniJournal-DailyJournal
+    path: server/routes/journal-routes.js
+  facts:
+  - patchJournal
+  - deleteJournal
+- id: q043
+  question: Which exchange rate API does the finance tracker use?
+  answerable: true
+  needs: docs
+  split: tune
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/ExpenseTracker
+    path: README.md
+  - repo: Raghavendra1729-cell/ExpenseTracker
+    path: converter.js
+  facts:
+  - open.er-api.com
+- id: q044
+  question: What impurity measures do his decision tree notes cover?
+  answerable: true
+  needs: docs
+  split: holdout
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/mlnotes
+    path: decision.md
+  facts:
+  - Entropy
+  - Gini Index
+- id: q045
+  question: What is he learning at the moment according to his GitHub profile?
+  answerable: true
+  needs: docs
+  split: tune
+  level: hard
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/Raghavendra1729-cell
+    path: README.md
+  facts:
+  - DevOps and C++ for low latency systems
+- id: q046
+  question: What CGPA does he have at Scaler and what honour did he get?
+  answerable: true
+  needs: profile
+  split: tune
+  level: easy
+  source: resume
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts:
+  - '9.07'
+  - Dean's List
+- id: q047
+  question: What does he do as a teaching assistant?
+  answerable: true
+  needs: profile
+  split: holdout
+  level: easy
+  source: resume
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts:
+  - Teaching Assistant Buddy
+  - 30+ students
+- id: q048
+  question: How good is he at competitive programming on LeetCode?
+  answerable: true
+  needs: profile
+  split: tune
+  level: hard
+  source: resume
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts:
+  - '1844'
+  - '986'
+- id: q049
+  question: How did his team do at the hackathon?
+  answerable: true
+  needs: profile
+  split: holdout
+  level: hard
+  source: resume
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts:
+  - 7th out of 150+ teams
+  - Hostel Hub
+- id: q050
+  question: What is his Codeforces rank?
+  answerable: true
+  needs: profile
+  split: tune
+  level: easy
+  source: resume
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts:
+  - Pupil
+  - '1272'
+- id: q051
+  question: Which programming languages does he know?
+  answerable: true
+  needs: profile
+  split: tune
+  level: easy
+  source: resume
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts:
+  - Python, Java, C++, TypeScript, JavaScript, SQL
+- id: q052
+  question: What is his degree at BITS Pilani and when does it finish?
+  answerable: true
+  needs: profile
+  split: holdout
+  level: easy
+  source: resume
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts:
+  - Aug 2024 - Aug 2027
+  - 9.0/10
+- id: q053
+  question: Which of his projects is built for elderly people?
+  answerable: true
+  needs: docs
+  split: holdout
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/project_index.md
+  - repo: Raghavendra1729-cell/Saathi-App
+    path: README.md
+  facts:
+  - senior citizens
+- id: q054
+  question: How much does compressing screenshots cut token usage in his browser agent?
+  answerable: false
+  needs: refuse
+  split: tune
+  level: hard
+  source: none
+  expected: []
+  facts: []
+- id: q055
+  question: Has he worked at Google or Microsoft?
+  answerable: false
+  needs: refuse
+  split: holdout
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q056
+  question: Does he hold an AWS or Azure certification?
+  answerable: false
+  needs: refuse
+  split: tune
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q057
+  question: How many daily active users does SastaNotebookLM have?
+  answerable: false
+  needs: refuse
+  split: holdout
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q058
+  question: What salary or stipend is he expecting?
+  answerable: false
+  needs: refuse
+  split: tune
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q059
+  question: Has he published a research paper?
+  answerable: false
+  needs: refuse
+  split: tune
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q060
+  question: What is his highest Codeforces rating?
+  answerable: true
+  needs: profile
+  split: tune
+  level: easy
+  source: resume
+  expected:
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts:
+  - '1272'
+- id: q061
+  question: How many requests per second does his HTTP server handle with 1000 clients?
+  answerable: false
+  needs: refuse
+  split: holdout
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q062
+  question: What did he build during his internship at Razorpay?
+  answerable: false
+  needs: refuse
+  split: tune
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q063
+  question: What was the accuracy of his browser agent on the WebArena benchmark?
+  answerable: false
+  needs: refuse
+  split: holdout
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q064
+  question: Which university did he do his master's at?
+  answerable: false
+  needs: refuse
+  split: tune
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q065
+  question: Has he contributed to the Linux kernel?
+  answerable: false
+  needs: refuse
+  split: tune
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q066
+  question: What is his Kaggle ranking?
+  answerable: false
+  needs: refuse
+  split: holdout
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q067
+  question: How many monthly users does the Persona AI chatbot have?
+  answerable: false
+  needs: refuse
+  split: tune
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q068
+  question: Which Kubernetes cluster does he deploy his projects to?
+  answerable: false
+  needs: refuse
+  split: holdout
+  level: easy
+  source: none
+  expected: []
+  facts: []
+- id: q069
+  question: Which file sets up the socket handlers in Lost n Found?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Lost-n-Found
+    path: server/services/socket_service.js
+  facts: []
+- id: q070
+  question: Which function in the Python HTTP server handles POST requests?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+    path: server.py
+  facts: []
+- id: q071
+  question: Where does SastaNotebookLM ingest a document into the vector store?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SastaNotebookLm
+    path: BackEnd/services/rag_service.py
+  facts: []
+- id: q072
+  question: Which controller method cancels an order in the e-commerce backend?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/ecommerce
+    path: src/main/java/com/example/ecommerce/controller/OrderController.java
+  facts: []
+- id: q073
+  question: Which file checks the admin token on his portfolio server?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Portfolio
+    path: server/auth.mjs
+  facts: []
+- id: q074
+  question: Which file holds the main loop of the web automation agent?
+  answerable: true
+  needs: code
+  split: tune
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+    path: src/agent/agent.py
+  facts: []
+- id: q075
+  question: Where does Saathi set up its WebSocket server?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/Saathi-App
+    path: server/websocket.ts
+  facts: []
+- id: q076
+  question: Which service creates and updates employees in the Spring employee manager?
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SGA-2
+    path: src/main/java/com/raghavendra/sga2/service/EmployeeService.java
+  facts: []
+- id: q077
+  question: Which of his projects use FastAPI?
+  answerable: true
+  needs: docs
+  split: tune
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/Persona-Ai
+    path: ''
+  - repo: Raghavendra1729-cell/SastaNotebookLm
+    path: ''
+  - repo: Raghavendra1729-cell/Diablo
+    path: ''
+  facts: []
+- id: q078
+  question: Which of his projects are written in Java?
+  answerable: true
+  needs: docs
+  split: tune
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/SGA-2
+    path: ''
+  - repo: Raghavendra1729-cell/ecommerce
+    path: ''
+  facts: []
+- id: q079
+  question: Which project uses Spring Boot with MongoDB?
+  answerable: true
+  needs: docs
+  split: holdout
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/ecommerce
+    path: ''
+  facts: []
+- id: q080
+  question: Which of his projects use React with Vite?
+  answerable: true
+  needs: docs
+  split: tune
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/SmartMenuApp
+    path: ''
+  - repo: Raghavendra1729-cell/MiniJournal-DailyJournal
+    path: ''
+  - repo: Raghavendra1729-cell/OtakuNexus
+    path: ''
+  - repo: Raghavendra1729-cell/Persona-Ai
+    path: ''
+  facts: []
+- id: q081
+  question: Which of his projects have real-time chat?
+  answerable: true
+  needs: docs
+  split: holdout
+  level: hard
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/Lost-n-Found
+    path: ''
+  - repo: Raghavendra1729-cell/Saathi-App
+    path: ''
+  facts: []
+- id: q082
+  question: What is his typing speed project built with?
+  answerable: true
+  needs: docs
+  split: tune
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/Typing-Speed
+    path: ''
+  facts: []
+- id: q083
+  question: Which of his projects are about low level design?
+  answerable: true
+  needs: docs
+  split: tune
+  level: hard
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    path: ''
+  facts: []
+- id: q084
+  question: Which repositories on his GitHub are forks of someone else's work?
+  answerable: true
+  needs: docs
+  split: holdout
+  level: hard
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    path: ''
+  - repo: Raghavendra1729-cell/devops-incident-responder
+    path: ''
+  facts: []
+- id: q085
+  question: Show me the rate limiter files in SST28-LLD101.
+  answerable: true
+  needs: code
+  split: tune
+  level: hard
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    path: RateLimiter/SlidingWindowAlgorithm.java
+  - repo: Raghavendra1729-cell/SST28-LLD101
+    path: RateLimiter/Main.java
+  facts: []
+- id: q086
+  question: What does the Dockerfile of devops-incident-responder do?
+  answerable: true
+  needs: code
+  split: holdout
+  level: easy
+  source: code
+  expected:
+  - repo: Raghavendra1729-cell/devops-incident-responder
+    path: Dockerfile
+  facts: []
+- id: q087
+  question: What does prompts.md in Persona-Ai say?
+  answerable: true
+  needs: docs
+  split: tune
+  level: easy
+  source: doc
+  expected:
+  - repo: Raghavendra1729-cell/Persona-Ai
+    path: prompts.md
+  facts: []
+- id: q088
+  question: how can i contact him
+  answerable: true
+  needs: profile
+  split: holdout
+  level: easy
+  source: resume
+  expected:
+  - &id001
+    repo: Raghavendra1729-cell/Diablo
+    path: backend/data/highlights.md
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/contact.md
+  facts: []
+- id: q089
+  question: what is his email
+  answerable: true
+  needs: profile
+  split: tune
+  level: easy
+  source: resume
+  expected:
+  - *id001
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/contact.md
+  facts: []
+- id: q090
+  question: is he any good
+  answerable: true
+  needs: profile
+  split: tune
+  level: hard
+  source: resume
+  expected:
+  - *id001
+  - &id002
+    repo: Raghavendra1729-cell/Diablo
+    path: backend/data/resume.md
+  facts: []
+- id: q091
+  question: tell me about him
+  answerable: true
+  needs: profile
+  split: holdout
+  level: hard
+  source: resume
+  expected:
+  - *id001
+  - *id002
+  facts: []
+- id: q092
+  question: where does he live
+  answerable: true
+  needs: profile
+  split: tune
+  level: easy
+  source: resume
+  expected:
+  - *id001
+  - *id002
+  - repo: Raghavendra1729-cell/Diablo
+    path: backend/data/contact.md
+  facts: []
+- id: q093
+  question: is he looking for a job
+  answerable: true
+  needs: profile
+  split: holdout
+  level: hard
+  source: resume
+  expected:
+  - *id001
+  facts: []
+- id: q094
+  question: what are his strongest skills
+  answerable: true
+  needs: profile
+  split: tune
+  level: hard
+  source: resume
+  expected:
+  - *id001
+  - *id002
+  facts: []
