@@ -61,24 +61,24 @@ def ensure_hook(client: httpx.Client, repo: str, url: str, secret: str, check_on
             if "push" not in events:
                 problems.append("missing push event")
 
-            if problems:
-                if check_only:
-                    return f"failed: {', '.join(problems)}"
+            if check_only and problems:
+                return f"failed: {', '.join(problems)}"
+            if not check_only:
                 patch_events = events if "push" in events else [*events, "push"]
                 patched = client.patch(
                     f"{hooks_url}/{hook_id}",
                     json={"active": True, "events": patch_events, "config": hook_config},
                 )
                 patched.raise_for_status()
-                status = "fixed"
-            else:
-                status = "ok"
+            status = "fixed" if problems else "ok"
 
         ping = client.post(f"{hooks_url}/{hook_id}/pings")
         ping.raise_for_status()
         fetched = client.get(f"{hooks_url}/{hook_id}")
         fetched.raise_for_status()
         code = (fetched.json().get("last_response") or {}).get("code")
+        if code is not None and not 200 <= code < 300:
+            return f"failed: last_response {code}"
         return f"{status} (last_response {code})" if code is not None else status
     except httpx.HTTPError as exc:
         return f"failed: {_error_reason(exc)}"

@@ -97,7 +97,7 @@ def test_creates_missing_hook_and_never_prints_secrets(http_mock, tmp_path, monk
     assert TOKEN not in captured.err
 
 
-def test_existing_correct_hook_is_ok_without_post_or_patch(http_mock, tmp_path, monkeypatch, capsys):
+def test_existing_correct_hook_is_ok_and_gets_the_current_secret(http_mock, tmp_path, monkeypatch, capsys):
     _set_env(monkeypatch)
     repos_file = _write_repos(tmp_path, [{"repo": "owner/ok-repo"}])
     monkeypatch.setattr(rw, "REPOS_YAML", repos_file)
@@ -105,11 +105,14 @@ def test_existing_correct_hook_is_ok_without_post_or_patch(http_mock, tmp_path, 
     other_hook = _hook_payload(hook_id=1, url="https://other.example.com/hook")
     our_hook = _hook_payload(hook_id=7, url=WEBHOOK_URL, last_code=None)
     http_mock.get(f"{API}/repos/owner/ok-repo/hooks").respond(json=[other_hook, our_hook])
+    patch_route = http_mock.patch(f"{API}/repos/owner/ok-repo/hooks/7").respond(json=our_hook)
     ping_route = http_mock.post(f"{API}/repos/owner/ok-repo/hooks/7/pings").respond(204)
     http_mock.get(f"{API}/repos/owner/ok-repo/hooks/7").respond(json=our_hook)
 
     assert rw.main([]) == 0
     assert ping_route.call_count == 1
+    assert patch_route.call_count == 1
+    assert json.loads(patch_route.calls[0].request.content)["config"]["secret"] == SECRET
     assert "owner/ok-repo: ok\n" in capsys.readouterr().out
 
 
@@ -175,6 +178,7 @@ def test_one_404_and_one_ok_continues_and_exits_1(http_mock, tmp_path, monkeypat
 
     http_mock.get(f"{API}/repos/owner/gone/hooks").respond(404, json={"message": "Not Found"})
     http_mock.get(f"{API}/repos/owner/good/hooks").respond(json=[_hook_payload(hook_id=5)])
+    http_mock.patch(f"{API}/repos/owner/good/hooks/5").respond(json=_hook_payload(hook_id=5))
     http_mock.post(f"{API}/repos/owner/good/hooks/5/pings").respond(204)
     http_mock.get(f"{API}/repos/owner/good/hooks/5").respond(json=_hook_payload(hook_id=5, last_code=200))
 
@@ -192,6 +196,7 @@ def test_network_error_marks_repo_failed_and_continues(http_mock, tmp_path, monk
 
     http_mock.get(f"{API}/repos/owner/flaky/hooks").mock(side_effect=httpx.ConnectTimeout("timed out"))
     http_mock.get(f"{API}/repos/owner/good/hooks").respond(json=[_hook_payload(hook_id=5)])
+    http_mock.patch(f"{API}/repos/owner/good/hooks/5").respond(json=_hook_payload(hook_id=5))
     http_mock.post(f"{API}/repos/owner/good/hooks/5/pings").respond(204)
     http_mock.get(f"{API}/repos/owner/good/hooks/5").respond(json=_hook_payload(hook_id=5, last_code=200))
 
@@ -215,6 +220,7 @@ def test_disabled_repo_is_skipped(http_mock, tmp_path, monkeypatch, capsys):
     assert rw.load_repos(repos_file) == ["owner/active"]
 
     http_mock.get(f"{API}/repos/owner/active/hooks").respond(json=[_hook_payload(hook_id=12)])
+    http_mock.patch(f"{API}/repos/owner/active/hooks/12").respond(json=_hook_payload(hook_id=12))
     http_mock.post(f"{API}/repos/owner/active/hooks/12/pings").respond(204)
     http_mock.get(f"{API}/repos/owner/active/hooks/12").respond(json=_hook_payload(hook_id=12, last_code=200))
 
@@ -222,3 +228,27 @@ def test_disabled_repo_is_skipped(http_mock, tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert "owner/skipped" not in out
     assert "owner/active: ok (last_response 200)" in out
+
+
+def test_check_never_patches_a_correct_hook(http_mock, tmp_path, monkeypatch, capsys):
+    _set_env(monkeypatch)
+    monkeypatch.setattr(rw, "REPOS_YAML", _write_repos(tmp_path, [{"repo": "owner/ok-repo"}]))
+    hook = _hook_payload(hook_id=7)
+    http_mock.get(f"{API}/repos/owner/ok-repo/hooks").respond(json=[hook])
+    http_mock.post(f"{API}/repos/owner/ok-repo/hooks/7/pings").respond(204)
+    http_mock.get(f"{API}/repos/owner/ok-repo/hooks/7").respond(json=hook)
+
+    assert rw.main(["--check"]) == 0
+
+
+@pytest.mark.parametrize("code", [401, 500])
+def test_a_failing_last_response_after_the_ping_fails_the_run(http_mock, tmp_path, monkeypatch, capsys, code):
+    _set_env(monkeypatch)
+    monkeypatch.setattr(rw, "REPOS_YAML", _write_repos(tmp_path, [{"repo": "owner/bad"}]))
+    http_mock.get(f"{API}/repos/owner/bad/hooks").respond(json=[_hook_payload(hook_id=5)])
+    http_mock.patch(f"{API}/repos/owner/bad/hooks/5").respond(json=_hook_payload(hook_id=5))
+    http_mock.post(f"{API}/repos/owner/bad/hooks/5/pings").respond(204)
+    http_mock.get(f"{API}/repos/owner/bad/hooks/5").respond(json=_hook_payload(hook_id=5, last_code=code))
+
+    assert rw.main([]) == 1
+    assert f"owner/bad: failed: last_response {code}" in capsys.readouterr().out
