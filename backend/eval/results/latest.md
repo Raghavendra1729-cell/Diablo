@@ -1,4 +1,4 @@
-I ran this on 2026-12-15 against the collection diablo_eval (1145 points), code de4a890 with uncommitted changes.
+I ran this on 2026-12-15 against the collection diablo_eval (1145 points), code 40020f3.
 The search returns the top 6 chunks for each question. Hit rate is the share of questions where an expected file is in what comes back, and the bracket is a Wilson 95% interval. I only changed settings by looking at the tune questions; holdout is for checking afterwards.
 I ran the whole set twice in a row and the rankings were identical.
 
@@ -9,7 +9,7 @@ I ran the whole set twice in a row and the rankings were identical.
 | overall | 0.71 (0.57 to 0.82), MRR 0.49, n=48 |
 | profile | 1.00 (0.70 to 1.00), MRR 0.65, n=9 |
 | docs | 0.82 (0.52 to 0.95), MRR 0.58, n=11 |
-| code | 0.57 (0.39 to 0.73), MRR 0.40, n=28 |
+| code | 0.57 (0.39 to 0.73), MRR 0.41, n=28 |
 
 ### holdout
 
