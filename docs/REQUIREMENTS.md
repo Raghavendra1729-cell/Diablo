@@ -43,7 +43,7 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 |---|---|---|
 | N1 | Push to searchable | p95 under 5 minutes |
 | N2 | Webhook response time | under 500 ms |
-| N3 | Retrieval quality on the holdout questions | hit rate at top 6 at least 0.80 (a first guess; measured 0.72, interval 0.55 to 0.84, see TESTING.md) |
+| N3 | Retrieval quality on the holdout questions | hit rate at top 6 at least 0.80 (a first guess; measured 0.72, interval 0.55 to 0.84, [TESTING.md](TESTING.md)) |
 | N4 | Refusal on unanswerable questions | at least 9 in 10 |
 | N5 | Web chat first token | p50 under 2 s, p95 under 4 s with the hosted model |
 | N6 | Voice reply | no slower than the first version |
@@ -56,7 +56,7 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 
 - Other people's GitHub accounts (would need a GitHub App).
 - Private repos.
-- Rate limiting inside Diablo. The gateway limits per key and per visitor (see DECISIONS.md).
+- Rate limiting inside Diablo. The gateway limits per key and per visitor ([DECISIONS.md](DECISIONS.md)).
 - Login, saved conversations, thumbs up and down.
 - Editing or running code.
 
