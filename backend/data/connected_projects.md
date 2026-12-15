@@ -56,4 +56,4 @@ Token usage comes back in the `usage` field of the chat completion response.
 
 ## How Diablo uses them
 
-Diablo calls the gateway with its own gateway key and sends the alias `main` for chat turns, which the gateway sends to the Hugging Face router first and then to Sasta Ollama on his Mac. When the gateway has no Hugging Face token, `main` reaches Sasta Ollama. When the gateway refuses a request with a 429, Diablo shows the visitor how long to wait.
+Diablo calls the gateway with its own gateway key and sends the alias `main` for chat turns. For `main` the gateway tries the Hugging Face router first and Sasta Ollama on his Mac second. The gateway skips a provider it has no credentials for, so which one answers depends on how the gateway is set up: with a Hugging Face token, Hugging Face answers and Sasta Ollama is tried only if that call fails before any text is sent; without one, Hugging Face is skipped and Sasta Ollama answers. His notes do not say which of the two answers today. When the gateway refuses a request with a 429, Diablo shows the visitor how long to wait.
