@@ -1,0 +1,144 @@
+"""Traces and a chat that survives a missing database. Needs Postgres only."""
+
+import json
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+import main
+from src.config import settings
+from src.embeddings import embedder
+from src.services import status_service
+from tests.conftest import CONTEXT_CHUNK
+
+pytestmark = pytest.mark.integration
+
+QUESTION = "What did he build with sockets, secret-question-text?"
+
+
+@pytest.fixture
+def app(monkeypatch):
+    monkeypatch.setattr(settings, "worker_enabled", False)
+    monkeypatch.setattr(embedder, "get_embedder", lambda: None)
+    monkeypatch.setattr(embedder, "get_sparse_embedder", lambda: None)
+    monkeypatch.setattr(status_service, "_gateway_cache", None)
+    with TestClient(main.app) as client:
+        yield client
+
+
+def wait_for_trace(app, request_id):
+    for _ in range(40):
+        resp = app.get(f"/v1/trace/{request_id}")
+        if resp.status_code == 200:
+            return resp
+        time.sleep(0.05)
+    return resp
+
+
+def test_trace_is_saved_for_a_chat_answer_and_readable(pg, app, model):
+    model.says("He built an HTTP server.")
+    chat = app.post("/v1/chat/stream", json={"message": QUESTION})
+    assert chat.status_code == 200 and "event: done" in chat.text
+    request_id = chat.headers["x-request-id"]
+
+    trace = wait_for_trace(app, request_id).json()
+    assert trace["request_id"] == request_id and trace["channel"] == "web"
+    assert [s["name"] for s in trace["stages"]] == ["guardrails", "retrieve", "model"]
+    assert all(isinstance(s["ms"], int) for s in trace["stages"])
+    assert trace["chunks"] == [
+        {
+            "repo": CONTEXT_CHUNK.repo,
+            "path": CONTEXT_CHUNK.path,
+            "sha": CONTEXT_CHUNK.sha,
+            "start_line": 41,
+            "end_line": 78,
+            "score": 0.8,
+            "rank": 1,
+        }
+    ]
+    assert trace["provider"] == "gateway" and trace["fallback"] is False
+    assert "created_at" in trace
+
+
+def test_trace_row_holds_no_message_text_or_ip(pg, app, model):
+    model.says("He built an HTTP server with sockets.")
+    request_id = app.post("/v1/chat/stream", json={"message": QUESTION}).headers["x-request-id"]
+    wait_for_trace(app, request_id)
+    stored = json.dumps(pg.query("select * from traces"), default=str)
+    assert "secret-question-text" not in stored and "HTTP server with sockets" not in stored
+    assert "testclient" not in stored and "127.0.0.1" not in stored
+
+
+def test_stream_and_voice_answers_are_traced_with_their_channel(pg, app, model, monkeypatch):
+    monkeypatch.setattr(settings, "vapi_secret", "s3cret")
+    model.says("One.", "Two.")
+    streamed = app.post("/v1/chat/stream", json={"message": "first question"})
+    voiced = app.post(
+        "/chat/completions",
+        json={"messages": [{"role": "user", "content": "second question"}]},
+        headers={"X-Vapi-Secret": "s3cret"},
+    )
+    assert voiced.status_code == 200
+    assert wait_for_trace(app, streamed.headers["x-request-id"]).json()["channel"] == "web"
+    assert wait_for_trace(app, voiced.headers["x-request-id"]).json()["channel"] == "voice"
+
+
+def test_trace_after_a_fallback_says_direct(pg, app, model, direct_model):
+    import httpx
+
+    model.route.mock(side_effect=httpx.ConnectError("refused"))
+    direct_model.says("From direct.")
+    request_id = app.post("/v1/chat/stream", json={"message": "question"}).headers["x-request-id"]
+    trace = wait_for_trace(app, request_id).json()
+    assert (trace["provider"], trace["fallback"]) == ("direct", True)
+
+
+def test_failed_chats_are_saved_with_their_error_code_and_counted_in_the_status(pg, app, model):
+    import httpx
+
+    model.route.mock(return_value=httpx.Response(500, json={}))
+    down = app.post("/v1/chat/stream", json={"message": "first question"})
+    model.route.mock(return_value=httpx.Response(429, headers={"Retry-After": "5"}, json={}))
+    limited = app.post("/v1/chat/stream", json={"message": "second question"})
+    rows = {}
+    for resp in (down, limited):
+        request_id = resp.headers["x-request-id"]
+        wait_for_trace(app, request_id)
+        rows[request_id] = pg.query("select error from traces where request_id = %s", (request_id,))[0]
+    assert [r["error"] for r in rows.values()] == ["model_unavailable", "rate_limited"]
+
+    providers = app.get("/v1/status").json()["providers"]
+    assert providers["errors_24h"] == {"model_unavailable": 1, "model_busy": 0, "rate_limited": 1}
+
+
+def test_failed_chats_do_not_count_in_the_latency(pg, app, model):
+    import httpx
+
+    model.route.mock(return_value=httpx.Response(500, json={}))
+    request_id = app.post("/v1/chat/stream", json={"message": "question"}).headers["x-request-id"]
+    wait_for_trace(app, request_id)
+    assert app.get("/v1/status").json()["latency_ms"]["n"] == 0
+
+
+def test_unknown_trace_is_404(pg, app):
+    assert app.get("/v1/trace/req_nothere").status_code == 404
+
+
+def test_chat_and_status_still_answer_when_postgres_is_down(model, monkeypatch):
+    monkeypatch.setattr(settings, "database_url", "postgresql://diablo:diablo@127.0.0.1:1/diablo")
+    monkeypatch.setattr(settings, "worker_enabled", False)
+    monkeypatch.setattr(embedder, "get_embedder", lambda: None)
+    monkeypatch.setattr(embedder, "get_sparse_embedder", lambda: None)
+    monkeypatch.setattr(status_service, "_gateway_cache", None)
+    model.says("Still here.")
+    with TestClient(main.app) as app:
+        chat = app.post("/v1/chat/stream", json={"message": "hello there"})
+        assert chat.status_code == 200 and "Still here." in chat.text
+        assert app.get(f"/v1/trace/{chat.headers['x-request-id']}").status_code == 503
+
+        status = app.get("/v1/status")
+        assert status.status_code == 200
+        assert status.json()["latency_ms"]["total"] == {"p50": None, "p95": None}
+        index = app.get("/v1/index/status")
+        assert index.status_code == 200 and index.json()["repos"] == []
