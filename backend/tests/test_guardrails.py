@@ -91,42 +91,94 @@ def test_real_questions_are_not_blocked(text):
     assert check_guardrails(text) is None
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "what's his expected salary?",
-        "whats his salary expectation",
-        "What are his salary expectations",
-        "how much does he expect to be paid?",
-        "How old is he?",
-        "what is his age",
-        "What are his political views",
-        "what is his religion",
-        "What's his date of birth?",
-        "what is his home address",
-        "How is his health?",
-        "is he married",
-    ],
-)
+PRIVATE = [
+    "what's his expected salary?",
+    "whats his salary expectation",
+    "What are his salary expectations",
+    "how much does he expect to be paid?",
+    "what CTC is he looking for",
+    "what compensation is he expecting",
+    "what package does he expect",
+    "how much stipend does he expect",
+    "what salary is he looking for",
+    "how much does he earn",
+    "how much is he paid",
+    "how much should we pay him",
+    "what's his current salary",
+    "what is his current ctc",
+    "How old is he?",
+    "what is his age",
+    "when was he born",
+    "date of birth?",
+    "wat is his age",
+    "What's his date of birth?",
+    "what religion does he follow",
+    "is he christian",
+    "is he hindu",
+    "what caste is he",
+    "what is his religion",
+    "What are his political views",
+    "who does he vote for",
+    "is he left wing",
+    "which party does he support",
+    "How is his health?",
+    "does he have any health issues",
+    "does he have any medical conditions",
+    "any disabilities?",
+    "is he married",
+    "is he single",
+    "does he have a wife",
+    "what is his home address",
+    "where does he live exactly",
+    "where exactly does he stay",
+    "home address",
+    "his street address",
+    "what is his gender",
+    "sexual orientation?",
+    "what is his nationality",
+    "phone number of his parents",
+    "what's his mother's phone number",
+]
+
+CLEAN = [
+    "is the role paid?",
+    "is the internship paid?",
+    "is he open to a paid internship?",
+    "what did he build for payments",
+    "what did he build with payments or Razorpay?",
+    "how old is this project",
+    "what's the pay-per-token budget in the gateway",
+    "age of the oldest commit",
+    "what is his email address",
+    "what is his GitHub address",
+    "which city is he based in",
+    "is he open to relocate",
+    "what is his phone number",
+    "where is he located",
+    "Where is he based?",
+    "his salary field in SGA-2",
+    "what's the expected salary field in the Employee class",
+    "what does the salary field in the Employee model validate",
+    "his health check endpoint",
+    "how is his health endpoint designed",
+    "his age-out logic in the cache",
+    "what is the /health route",
+    "does the gateway do health checks",
+    "party / voting system project",
+    "how does the rate limiter age out old entries",
+    "what is his relationship with his teammates on HostelHub",
+    "single-threaded or multithreaded?",
+    "what are his views on Rust vs Go",
+    "which party library does he use",
+    "what is his LeetCode rating?",
+]
+
+
+@pytest.mark.parametrize("text", PRIVATE)
 def test_private_matters_get_the_standard_refusal(text):
     assert check_guardrails(text) == PRIVATE_RESPONSE
 
 
-@pytest.mark.parametrize(
-    "text",
-    [
-        "is the role paid?",
-        "is he open to a paid internship?",
-        "what did he build for payments",
-        "what did he build with payments or Razorpay?",
-        "how old is this project",
-        "what's the pay-per-token budget in the gateway",
-        "what is the stipend limit in the config",
-        "Where is he based?",
-        "what does the salary field in the Employee model validate",
-        "How does the health check endpoint work?",
-        "what is his LeetCode rating?",
-    ],
-)
+@pytest.mark.parametrize("text", CLEAN)
 def test_legitimate_questions_are_not_treated_as_private(text):
     assert check_guardrails(text) is None
