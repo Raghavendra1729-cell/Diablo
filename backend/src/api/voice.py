@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from src.api.deps import make_context, vapi_authenticated
 from src.api.errors import SPOKEN_GREETING, SPOKEN_REPEAT, SPOKEN_SLOW, error_code, spoken_error
 from src.config import settings
-from src.llm.output_parser import speakable, strip_voice_markdown
+from src.llm.output_parser import VoiceMarkdownStripper, strip_voice_markdown
 from src.schemas import MAX_ANSWER_CHARS, MAX_QUESTION_CHARS, ChatRequest, Message
 from src.services import trace_service
 from src.services.chat_service import answer
@@ -98,6 +98,7 @@ async def _spoken_turn(chat_req: ChatRequest, ctx) -> AsyncIterator[str]:
 
     task = asyncio.create_task(run())
     deadline = asyncio.get_running_loop().time() + settings.voice_turn_deadline_s
+    stripper = VoiceMarkdownStripper()
     spoken = False
     try:
         while True:
@@ -108,7 +109,7 @@ async def _spoken_turn(chat_req: ChatRequest, ctx) -> AsyncIterator[str]:
                 return
             kind, value = item
             if kind == "token":
-                text = speakable(value)
+                text = stripper.feed(value)
                 spoken = spoken or bool(text.strip())
                 yield text
                 continue
@@ -117,9 +118,9 @@ async def _spoken_turn(chat_req: ChatRequest, ctx) -> AsyncIterator[str]:
                     trace_service.record(ctx, value)
                 except Exception:
                     logger.exception("could not record the voice trace")
-                text = "" if spoken else strip_voice_markdown(value.response.response)
+                text = stripper.finish() if spoken else strip_voice_markdown(value.response.response)
             else:
-                text = _failed(ctx, value) if not spoken else ""
+                text = stripper.finish() + (_failed(ctx, value) if not spoken else "")
             yield text
             return
     finally:
@@ -153,9 +154,15 @@ def _chat_request(messages: list) -> ChatRequest | None:
 
 
 @router.post("/chat/completions")
-async def vapi_chat_completions(req: dict, request: Request):
+async def vapi_chat_completions(request: Request):
     if not vapi_authenticated(request):
         return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    try:
+        req = json.loads(await request.body())
+    except ValueError:
+        req = None
+    if not isinstance(req, dict):
+        return _reply(SPOKEN_GREETING, False)
     stream = bool(req.get("stream", False))
     messages = req.get("messages")
     if not isinstance(messages, list) or not messages:
@@ -170,6 +177,8 @@ async def vapi_chat_completions(req: dict, request: Request):
 
     call = req.get("call")
     call_id = call.get("id") if isinstance(call, dict) else None
+    if not isinstance(call_id, str) or not call_id:
+        call_id = None
     ctx = make_context(request, "voice", call_id=call_id)
     if stream:
         return _stream(_spoken_turn(chat_req, ctx))

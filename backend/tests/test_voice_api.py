@@ -203,6 +203,13 @@ def test_visitor_id_comes_from_the_call_id(client, model):
     assert model.requests[0]["user"] == hash_visitor("call_abc")
 
 
+def test_a_non_string_call_id_is_ignored_not_a_500(client, model):
+    model.says("ok")
+    body = {"messages": [user("Hi there friend")], "call": {"id": 12345}}
+    resp = client.post("/chat/completions", json=body, headers=AUTH)
+    assert resp.status_code == 200
+
+
 def test_wrong_vapi_secret_is_rejected_before_any_model_call(client, model):
     model.says()
     body = {"messages": [user("Hi there friend")], "call": {"id": "call_abc"}}
@@ -220,7 +227,7 @@ def test_without_a_configured_secret_every_request_is_401(client, model, monkeyp
     assert model.calls == 0
 
 
-def test_voice_booking_reply_is_spoken_text_with_booking_id(client, model, cal_bookings):
+def test_voice_booking_reply_is_spoken_text_with_booking_id(client, model, cal_bookings, asked):
     cal_bookings.mock(return_value=httpx.Response(201, json={"data": {"uid": "abc123"}}))
     call = {
         "name": "book_meeting",
@@ -320,8 +327,13 @@ def frame_text(frame: str) -> str:
     return json.loads(frame.removeprefix("data: "))["choices"][0]["delta"].get("content", "")
 
 
-def vapi_request():
+def vapi_request(body: dict):
     from starlette.requests import Request
+
+    payload = json.dumps(body).encode()
+
+    async def receive():
+        return {"type": "http.request", "body": payload, "more_body": False}
 
     return Request(
         {
@@ -330,7 +342,8 @@ def vapi_request():
             "path": "/chat/completions",
             "headers": [(b"x-vapi-secret", SECRET.encode())],
             "client": ("203.0.113.5", 1),
-        }
+        },
+        receive,
     )
 
 
@@ -340,8 +353,9 @@ def test_first_spoken_words_arrive_before_the_model_has_finished(model):
     async def run():
         gate = asyncio.Event()
         slow_model(model, "He builds fast servers and more.", gate)
-        body = {"messages": [user("What does he build?")], "stream": True}
-        response = await voice.vapi_chat_completions(body, vapi_request())
+        response = await voice.vapi_chat_completions(
+            vapi_request({"messages": [user("What does he build?")], "stream": True})
+        )
         frames = response.body_iterator
         role = await asyncio.wait_for(frames.__anext__(), 2)
         first = await asyncio.wait_for(frames.__anext__(), 2)
@@ -611,3 +625,53 @@ def test_a_trace_failure_does_not_break_the_stream(client, model, monkeypatch):
     resp = vapi(client, [user("What does he build?")], stream=True)
     assert spoken_stream(resp) == "He builds servers."
     assert resp.text.endswith("data: [DONE]\n\n")
+
+
+def stream_pieces(pieces):
+    from src.llm.output_parser import VoiceMarkdownStripper
+
+    stripper = VoiceMarkdownStripper()
+    out = [stripper.feed(p) for p in pieces]
+    return out, "".join(out) + stripper.finish()
+
+
+def test_stripper_removes_links_and_markers_split_across_pieces():
+    pieces = ["See [the repo](https://github.com/x/y) and **bo", "ld** text\n## Head", "ing\n* item"]
+    _, spoken = stream_pieces(pieces)
+    for bad in ("[", "](", "http", "**", "##"):
+        assert bad not in spoken
+    assert not any(line.startswith("* ") for line in spoken.splitlines())
+    assert spoken == "See the repo and bold text\nHeading\nitem"
+
+
+def test_stripper_does_not_delay_plain_words():
+    out, _ = stream_pieces(["Hello ", "there ", "friend"])
+    assert out == ["Hello ", "there ", "friend"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "See [the repo](https://example.com/a/b) now.",
+        "**bold** and `code` and __under__ text",
+        "* one\n* two\n## Head\nbody",
+        "2 * 3 = 6 and C# and Ranked #1",
+        "[x] done, [a](b) [c] (d) [e]",
+        "line\n\n### Title\n**a** [l](u)\n",
+        "***triple*** and [**b**](u) end [open",
+    ],
+)
+def test_stripper_matches_whole_text_at_every_split(text):
+    from src.llm.output_parser import strip_voice_markdown
+
+    for i in range(len(text) + 1):
+        for j in range(i, len(text) + 1):
+            _, spoken = stream_pieces([text[:i], text[i:j], text[j:]])
+            assert spoken.strip() == strip_voice_markdown(text), (i, j)
+
+
+def test_streamed_links_and_split_markers_are_spoken_clean(client, model):
+    model.says("See [the repo](https://github.com/x/y) and **bold** text.\n* item one")
+    resp = vapi(client, [user("Where is the code?")], stream=True)
+    spoken = spoken_stream(resp)
+    assert spoken.strip() == "See the repo and bold text.\nitem one"
