@@ -38,6 +38,7 @@ NOT_FOUND_REPLY = "I could not find that."
 RETRY_WITHOUT_TOOLS = "That tool call was not valid. Answer the visitor's question from the context, without tools."
 BAD_TOOL_REPLY = "I could not do that step. Could you say it again?"
 EMPTY_REPLY = "I could not put an answer together. Could you ask it another way?"
+NOTE_OWN_TERMS = 3
 
 _bookings: set[asyncio.Task] = set()
 _SKIP_RETRIEVAL = re.compile(
@@ -140,14 +141,30 @@ def _cites_file(answer: str, path: str) -> bool:
     return "." in name and len(name) >= 6 and not generic and name in answer.lower()
 
 
-def _backing(chunks: list[RetrievedChunk], answer: str) -> list[RetrievedChunk]:
-    """The chunks shown under an answer: his notes, and every chunk of a repo the answer names (in any case,
-    or by a shorter spoken form like "HTTP server") or whose file it cites by name ("server.py"). Only his
-    notes when it does neither. Everything when that would leave nothing."""
+def _note_terms(text: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9][a-z0-9.+#@/-]{3,}", text.lower())}
+
+
+def _note_is_used(note: RetrievedChunk, answer_terms: set[str], repo_terms: set[str]) -> bool:
+    return len((answer_terms & _note_terms(note.text)) - repo_terms) >= NOTE_OWN_TERMS
+
+
+def _backing(chunks: list[RetrievedChunk], answer: str, asked: str = "") -> list[RetrievedChunk]:
+    """The chunks shown under an answer: every chunk of a repo the answer or the question names (in any case,
+    or by a shorter spoken form like "HTTP server"; for a follow-up the questions before it count too, so
+    "does it ..." keeps the repo it is about) or whose file the answer cites by name ("server.py"). A chunk
+    of his notes is shown when no repo is, or when the answer has words that only that note has. Everything
+    when that would leave nothing."""
     repos = sorted({c.repo for c in chunks if c.short_repo.lower() != c.repo.split("/")[0].lower()})
-    named = set(repos_mentioned_in(answer, repos))
+    named = set(repos_mentioned_in(f"{asked}\n{answer}", repos))
     named |= {c.repo for c in chunks if c.kind != "profile" and _cites_file(answer, c.path)}
-    kept = [c for c in chunks if c.kind == "profile" or c.repo in named]
+    from_repos = [c for c in chunks if c.kind != "profile" and c.repo in named]
+    notes = [c for c in chunks if c.kind == "profile"]
+    if from_repos:
+        answer_terms = _note_terms(answer)
+        repo_terms = set().union(*(_note_terms(c.text) for c in from_repos))
+        notes = [c for c in notes if _note_is_used(c, answer_terms, repo_terms)]
+    kept = [c for c in chunks if c in notes or c in from_repos]
     return kept or chunks
 
 
@@ -370,5 +387,6 @@ async def answer(
 
     clock.ms["total"] = clock.elapsed()
     kind = reply_kind(response.response)
-    shown = _backing(prep.chunks, response.response) if kind == "answer" else []
+    asked = rewrite(prep.question, req.history[-settings.history_limit :], [])
+    shown = _backing(prep.chunks, response.response, asked) if kind == "answer" else []
     return ChatOutcome(response=response, sources=_sources(shown), context=prep.chunks, kind=kind, timings=clock.ms)
