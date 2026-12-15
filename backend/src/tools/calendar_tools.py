@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import time
@@ -21,6 +22,7 @@ _BOOKINGS_VERSION = "2026-02-25"
 
 _http_client: httpx.AsyncClient | None = None
 _slots_cache: dict[str, tuple[float, ToolResult]] = {}
+_slots_fetching: dict[str, asyncio.Task] = {}
 
 
 def _get_http_client() -> httpx.AsyncClient:
@@ -39,6 +41,7 @@ async def close_http_client() -> None:
 
 def clear_slots_cache() -> None:
     _slots_cache.clear()
+    _slots_fetching.clear()
 
 
 def today_ist() -> Date:
@@ -58,10 +61,6 @@ def format_voice_slots(slots: list[str]) -> str:
 
 def _unavailable() -> ToolResult:
     return ToolResult(success=False, error="calendar_unavailable", message="Booking is unavailable right now.")
-
-
-def _configured() -> bool:
-    return bool(settings.cal_api_key) and settings.cal_event_type_id.isdigit()
 
 
 def _headers(version: str) -> dict[str, str]:
@@ -104,7 +103,7 @@ def _outside_window(day: Date) -> ToolResult | None:
 
 
 async def check_availability(date: str) -> ToolResult:
-    if not _configured():
+    if not settings.booking_enabled:
         return _unavailable()
     day = _parse_date(date)
     if day is None:
@@ -118,7 +117,11 @@ async def check_availability(date: str) -> ToolResult:
     hit = _slots_cache.get(key)
     if hit and hit[0] > time.monotonic():
         return hit[1]
-    result = await _fetch_slots(day)
+    task = _slots_fetching.get(key)
+    if task is None or task.done():
+        task = _slots_fetching[key] = asyncio.ensure_future(_fetch_slots(day))
+    result = await asyncio.shield(task)
+    _slots_fetching.pop(key, None)
     if result.success:
         if len(_slots_cache) > 256:
             _slots_cache.clear()
@@ -184,7 +187,7 @@ async def book_slot(date: str, time: str, email: str, name: str = "Interviewer")
         return _bad("invalid_email", f"'{email}' does not look like a valid email address.")
     if not name.strip():
         return _bad("missing_name", "A name is required to complete the booking.")
-    if not _configured():
+    if not settings.booking_enabled:
         return _unavailable()
 
     try:

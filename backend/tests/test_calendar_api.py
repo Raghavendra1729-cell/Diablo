@@ -185,3 +185,13 @@ def test_status_is_cached_for_five_seconds(monkeypatch):
     assert asyncio.run(status_service.status()) == {"n": 1}
     clock[0] += 0.2
     assert asyncio.run(status_service.status()) == {"n": 2}
+
+
+def test_lookups_of_one_day_at_the_same_time_make_one_cal_call(cal_slots):
+    cal_slots.mock(return_value=httpx.Response(200, json=SLOTS_BODY))
+
+    async def five():
+        return await asyncio.gather(*(calendar_tools.check_availability(DAY) for _ in range(5)))
+
+    assert all(r.success for r in asyncio.run(five()))
+    assert cal_slots.call_count == 1

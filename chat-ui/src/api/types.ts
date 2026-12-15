@@ -80,7 +80,6 @@ export interface IndexRepo {
   indexed_sha: string | null
   indexed_at: string | null
   status: 'ok' | 'indexing' | 'failed' | 'pending'
-  last_error: string | null
 }
 
 export interface IndexStatus {

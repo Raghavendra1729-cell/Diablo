@@ -12,9 +12,7 @@ async def _all(conn: AsyncConnection, sql: str) -> list[dict]:
 
 
 async def repo_rows(conn: AsyncConnection) -> list[dict]:
-    return await _all(
-        conn, "select full_name, indexed_sha, indexed_at, status, last_error from repos order by full_name"
-    )
+    return await _all(conn, "select full_name, indexed_sha, indexed_at, status from repos order by full_name")
 
 
 async def job_counts(conn: AsyncConnection) -> dict[str, int]:

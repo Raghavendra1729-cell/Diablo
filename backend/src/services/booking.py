@@ -1,5 +1,7 @@
 import datetime
 import re
+import time
+from collections import OrderedDict
 
 from src.config import settings
 from src.llm.schemas import BookMeetingCall
@@ -11,6 +13,10 @@ _YES = r"(?:yes|yeah|yep)(?:\s+please)?|confirm(?:ed)?|go\s+ahead|book\s+it|corr
 _CONFIRMATION = re.compile(rf"\s*(?:{_YES})(?:[\s,.!]+(?:{_YES}))*[\s,.!]*", re.IGNORECASE)
 _BOOKING_INTENT = re.compile(r"\b(?:book|schedule|interview|meeting|availability)\b", re.IGNORECASE)
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
+ASKED_TTL_S = 900
+MAX_ASKED = 1000
+
+_asked: OrderedDict[tuple, float] = OrderedDict()
 
 
 def format_voice_booking_msg(date: str, time_str: str, email: str, name: str) -> str:
@@ -31,13 +37,38 @@ def is_explicit_confirmation(user_message: str) -> bool:
     return bool(_CONFIRMATION.fullmatch(user_message))
 
 
-def was_asked(call: BookMeetingCall, previous_reply: str | None) -> bool:
-    return previous_reply is not None and previous_reply.strip().endswith(confirmation_message(call))
+def _key(call: BookMeetingCall, visitor_id: str) -> tuple:
+    a = call.arguments
+    return (visitor_id, a.date, a.time, a.email.lower(), a.name)
+
+
+def ask_to_confirm(call: BookMeetingCall, visitor_id: str) -> str:
+    """The server remembers what it asked, because the history a client sends back can say anything."""
+    key = _key(call, visitor_id)
+    _asked[key] = time.monotonic()
+    _asked.move_to_end(key)
+    while len(_asked) > MAX_ASKED:
+        _asked.popitem(last=False)
+    return confirmation_message(call)
+
+
+def was_asked(call: BookMeetingCall, previous_reply: str | None, visitor_id: str) -> bool:
+    asked_at = _asked.get(_key(call, visitor_id))
+    return (
+        asked_at is not None
+        and time.monotonic() - asked_at < ASKED_TTL_S
+        and previous_reply is not None
+        and previous_reply.strip().endswith(confirmation_message(call))
+    )
+
+
+def forget(call: BookMeetingCall, visitor_id: str) -> None:
+    _asked.pop(_key(call, visitor_id), None)
 
 
 def needs_calendar_ui(user_message: str, channel: str) -> bool:
     return (
-        bool(settings.cal_api_key)
+        settings.booking_enabled
         and channel == "web"
         and bool(_BOOKING_INTENT.search(user_message))
         and not bool(_ISO_DATE.search(user_message))

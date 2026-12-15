@@ -294,3 +294,29 @@ def test_no_fallback_after_the_first_text_was_sent(model, direct_model):
         asyncio.run(collect())
     assert seen
     assert direct_model.route.call_count == 0
+
+
+def test_an_empty_gateway_url_goes_straight_to_the_direct_provider(model, direct_model, monkeypatch):
+    monkeypatch.setattr(settings, "gateway_url", "")
+    direct_model.says("From direct.")
+    context = ctx()
+    assert ask(context) == "From direct."
+    assert model.calls == 0
+    assert context.provider == "direct"
+
+
+def test_no_gateway_and_no_hf_token_is_unavailable(model, monkeypatch):
+    monkeypatch.setattr(settings, "gateway_url", "")
+    monkeypatch.setattr(settings, "hf_token", "")
+    with pytest.raises(ModelUnavailable):
+        ask()
+    assert model.calls == 0
+
+
+def test_gateway_url_set_empty_is_kept_empty_and_unset_is_the_local_gateway(monkeypatch):
+    from src.config import load_settings
+
+    monkeypatch.setenv("GATEWAY_URL", "")
+    assert load_settings().gateway_url == ""
+    monkeypatch.delenv("GATEWAY_URL")
+    assert load_settings().gateway_url == "http://localhost:8100/v1"

@@ -63,25 +63,26 @@ All read in `backend/src/config.py`. Everything has a local default except the s
 
 | Name | What for | Where it comes from |
 |---|---|---|
-| `GATEWAY_URL` | Model calls | Gateway address; default `http://localhost:8100/v1`, the mock in compose |
+| `GATEWAY_URL` | Model calls | Gateway address; default `http://localhost:8100/v1` when unset, the mock in compose. Set it empty to host without a gateway: every call then goes to the direct provider under `FALLBACK_MAX_PER_MINUTE` |
 | `GATEWAY_KEY` | Bearer key for the gateway | Gateway admin |
 | `GATEWAY_CONNECT_TIMEOUT_S`, `GATEWAY_FIRST_TOKEN_TIMEOUT_S` | When a gateway call counts as failed | Defaults 3 and 30 |
 | `HF_TOKEN` | Direct fallback to the HF router; empty turns it off | huggingface.co settings |
 | `DIRECT_LLM_URL` | Fallback base URL | Defaults to the HF router |
-| `FALLBACK_MAX_PER_MINUTE` | Global cap on direct calls | Default 20 |
+| `FALLBACK_MAX_PER_MINUTE` | Global cap on direct calls, which is the cap on all model calls when `GATEWAY_URL` is empty | Default 20 |
 | `MODEL_BUSY_RETRY_AFTER_S` | Wait told to the visitor on `model_busy` | Default 20 |
 | `VOICE_TURN_DEADLINE_S` | Longest a voice turn may take before a short spoken line | Default 20 |
 | `VISITOR_ID_SALT` | Salt for the hashed visitor id | Any long random string; must be set in production |
 | `TRUST_PROXY` | Use the rightmost public `X-Forwarded-For` address as the client address | `true` behind the Space proxy, `false` locally |
 | `VAPI_SECRET` | Voice auth, as `Authorization: Bearer` or `X-Vapi-Secret`; without it voice is always 401 | Any long random string; `vapi_setup.py` puts it in the assistant's model headers |
 | `VOICE_NUMBER` | Phone number shown on the status page and in the chat | The Vapi number |
-| `CAL_API_KEY`, `CAL_EVENT_TYPE_ID` | Booking; empty key turns it off | Cal.com |
+| `CAL_API_KEY`, `CAL_EVENT_TYPE_ID` | Booking; it is on only when the key is set and the event type id is a number (the log says which is missing) | Cal.com |
 | `QDRANT_URL`, `QDRANT_API_KEY` | Vector store | Qdrant Cloud |
 | `QDRANT_COLLECTION` | Collection name | Default `diablo_index_v2` from `config.yaml` |
 | `DATABASE_URL` | Postgres | Hosted Postgres |
 | `GITHUB_TOKEN` | GitHub API (5000 requests an hour instead of 60) | Fine-grained token, public repo read only |
 | `GITHUB_WEBHOOK_SECRET` | Webhook signature; empty turns webhooks off | Same value as in the GitHub webhook settings |
-| `ADMIN_KEY` | `/admin` routes and `/metrics` | Any long random string; admin routes are off without it |
+| `ADMIN_KEY` | `/admin` routes and `/metrics` | Any long random string; both are off (404) without it |
+| `ALLOWED_ORIGINS` | Other sites whose pages may call the API from a browser, comma separated | Empty by default: the UI is served from the same origin, and the dev UI goes through the Vite proxy |
 | `GIT_SHA` | Version on the status page | Set by the deploy or the compose command; `dev` otherwise |
 | `PORT`, `LOG_LEVEL` | Server port and log level | Defaults 8200 and INFO |
 | `WORKER_ENABLED`, `WORKER_POLL_S`, `INDEX_MAX_ATTEMPTS` | Index worker | Defaults true, 5 s, 5 |
@@ -98,7 +99,7 @@ curl -X POST localhost:8200/admin/repos -H "X-Admin-Key: $ADMIN_KEY" -H 'content
 
 Adding or enabling a repo queues one full index. Use `third_party_paths` for files that speak as or copy other people, and `own_work: true` for a fork that is my own project.
 
-Then create the webhook. `scripts/register_webhooks.py` creates or fixes the push webhook on every repo in `repos.yaml`, pings it and prints GitHub's last response code; `--check` creates and changes nothing. It needs `GITHUB_TOKEN` (here a token that may manage webhooks, not the read-only one the server uses), `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`:
+Then create the webhook. `scripts/register_webhooks.py` creates the push webhook on every repo in `repos.yaml`, or updates an existing one with the current secret (GitHub never shows a stored secret, so this is also how to rotate it), pings it and prints GitHub's last response code. A ping that GitHub did not get a 2xx for counts as failed, and the script exits 1. `--check` creates and changes nothing. It needs `GITHUB_TOKEN` (here a token that may manage webhooks, not the read-only one the server uses), `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`:
 
 ```
 cd backend
@@ -148,6 +149,10 @@ cd backend && DATABASE_URL=postgresql://diablo:diablo@localhost:5445/diablo .ven
 
 Qdrant tests use their own `diablo_test_*` collections. See incidents.md for why this matters.
 
+## Re-index one notes file
+
+`index-corpus` re-reads every file under `backend/data/` and deletes points of files that are gone, so to pick up an edit to one note without touching the rest I write that one file with the indexer's own steps (`_local_run`, then `_write_file` for the path) from a short script with `QDRANT_COLLECTION` set to the collection, and check the point count before and after. It replaces that file's chunks and deletes nothing else.
+
 ## When something is wrong
 
 | Symptom | Look at | Usual fix |
@@ -156,11 +161,12 @@ Qdrant tests use their own `diablo_test_*` collections. See incidents.md for why
 | Webhook deliveries show 401 on GitHub | The webhook secret on both sides | Make them equal |
 | Webhook deliveries show 500 | Postgres | Start it. The next push or the sweep catches up; a redelivery of the same delivery id only returns `duplicate` |
 | Voice calls get 401 | `VAPI_SECRET` on the server and in the assistant's model headers | Make them equal; rerun `vapi_setup.py` |
-| Status shows gateway down | The gateway, `diablo_llm_fallback_total` in `/metrics` | With `HF_TOKEN`, answers continue through the fallback while the cap lasts |
+| Status shows gateway down | The gateway, `diablo_llm_fallback_total` in `/metrics` | With `HF_TOKEN`, answers continue through the fallback while the cap lasts. `off` means `GATEWAY_URL` is empty on purpose |
 | Visitors see "busy" | The model server is slow to give a first token | Check the model server; `GATEWAY_FIRST_TOKEN_TIMEOUT_S` sets the limit |
 | Visitors see "too fast" or a budget notice | The gateway's limits | Raise them in the gateway, not here |
+| A request gets 413 | Its size | Request bodies are capped at 1 MB (the webhook at 5 MB); a real chat request is far smaller |
 | `/ready` is 503 | The `checks` in its body | Qdrant empty: run `index-corpus` or `rebuild`; Postgres down: start it |
-| Booking says unavailable | `features.booking` on the status page | Set `CAL_API_KEY` and `CAL_EVENT_TYPE_ID` |
+| Booking says unavailable | `features.booking` on the status page, the startup log | Set `CAL_API_KEY` and a numeric `CAL_EVENT_TYPE_ID` |
 | One answer looks wrong | `/v1/trace/<request id>` (the id is in the response header and the UI's trace drawer) | Check which items were used |
 | A repo answers nothing about one file | Logs for "matches the secrets filter", `diablo_index_secret_skips_total` | The file has something that looks like a key; it is left out on purpose |
 

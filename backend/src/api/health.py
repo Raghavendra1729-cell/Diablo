@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Header, Response
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 from starlette.concurrency import run_in_threadpool
@@ -44,15 +44,13 @@ async def ready():
         "ready": ok,
         "checks": {"qdrant": qdrant_ok, "postgres": postgres_ok, "chunks": chunks},
         "features": {
-            "booking": bool(settings.cal_api_key),
+            "booking": settings.booking_enabled,
             "model_direct_fallback": bool(settings.hf_token),
         },
     }
     return JSONResponse(body, status_code=200 if ok else 503)
 
 
-@router.get("/metrics")
-async def metrics(x_admin_key: str = Header("")):
-    if settings.admin_key:
-        require_admin(x_admin_key)
+@router.get("/metrics", dependencies=[Depends(require_admin)])
+async def metrics():
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

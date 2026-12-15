@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 API_PREFIXES = ("v1/", "webhooks/", "admin/", "chat/completions")
 API_PATHS = ("health", "ready", "metrics")
+MAX_BODY_BYTES = 1024 * 1024
 
 
 @asynccontextmanager
@@ -55,15 +56,16 @@ async def lifespan(app: FastAPI):
     await close_http_client()
 
 
-app = FastAPI(title="Diablo API", lifespan=lifespan)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
-    expose_headers=["X-Request-Id", "Retry-After"],
-)
+app = FastAPI(title="Diablo API", lifespan=lifespan, max_body_size=MAX_BODY_BYTES)
+if settings.allowed_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.allowed_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Content-Type"],
+        expose_headers=["X-Request-Id", "Retry-After"],
+    )
 app.add_middleware(RequestContextMiddleware)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 

@@ -64,9 +64,9 @@ def test_ready_reports_features(client, monkeypatch, postgres):
     assert client.get("/ready").json()["features"] == {"booking": False, "model_direct_fallback": True}
 
 
-def test_metrics_endpoint_lists_the_fallback_counter(client, monkeypatch):
+def test_metrics_is_off_without_an_admin_key(client, monkeypatch):
     monkeypatch.setattr(settings, "admin_key", "")
-    assert "diablo_llm_fallback_total" in client.get("/metrics").text
+    assert client.get("/metrics").status_code == 404
 
 
 def test_metrics_needs_the_admin_key_when_one_is_set(client, monkeypatch):
@@ -83,3 +83,45 @@ def test_validate_env_never_raises(monkeypatch):
     for name in ("cal_api_key", "hf_token", "gateway_key", "admin_key", "github_webhook_secret"):
         monkeypatch.setattr(settings, name, "")
     validate_env()
+
+
+def test_booking_is_off_everywhere_without_a_numeric_event_type(client, monkeypatch, postgres):
+    from src.prompts.prompt_templates import build_system_prompt
+    from src.tools.tool_executor import available_tools
+
+    monkeypatch.setattr(health, "check_collection_ready", lambda: (True, 1))
+    monkeypatch.setattr(settings, "cal_event_type_id", "")
+    assert client.get("/ready").json()["features"]["booking"] is False
+    assert client.get("/v1/status").json()["features"]["booking"] is False
+    assert "book_meeting" not in [t.name for t in available_tools("web")]
+    assert "Meetings cannot be booked here." in build_system_prompt("web")
+
+
+def test_status_shows_the_gateway_off_when_its_url_is_empty(client, monkeypatch):
+    from src.services import status_service
+
+    monkeypatch.setattr(status_service, "_gateway_cache", None)
+    monkeypatch.setattr(settings, "gateway_url", "")
+    gateway = client.get("/v1/status").json()["providers"]["gateway"]
+    assert gateway == {"url_configured": False, "state": "off", "providers": None}
+
+
+def test_status_requests_at_the_same_time_build_it_once(monkeypatch):
+    import asyncio
+
+    from src.services import status_service
+
+    builds = []
+
+    async def build():
+        builds.append(1)
+        await asyncio.sleep(0.01)
+        return {"version": "x"}
+
+    monkeypatch.setattr(status_service, "_build_status", build)
+
+    async def ten():
+        return await asyncio.gather(*(status_service.status() for _ in range(10)))
+
+    assert asyncio.run(ten()) == [{"version": "x"}] * 10
+    assert builds == [1]

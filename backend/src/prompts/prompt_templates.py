@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import date
 from functools import cache
 
@@ -32,7 +33,7 @@ _READ_RULE = (
 
 _WEB_STYLE = "Short lists and bold are fine."
 
-_VOICE_STYLE = """You are speaking on a phone call. Answer in one or two short sentences. No markdown and no lists.
+_VOICE_STYLE = """You are speaking on a phone call. Answer in one or two short sentences. No markdown, no lists and no links or web addresses.
 When you read an email address back, say it as "john at example dot com"."""
 
 _BOOKING = {
@@ -77,16 +78,23 @@ def _build(channel: str, booking: bool) -> str:
 
 
 def build_system_prompt(channel: str) -> str:
-    return _build(channel, bool(settings.cal_api_key))
+    return _build(channel, settings.booking_enabled)
+
+
+_CLOSE_CONTEXT = re.compile(r"<\s*/\s*context\s*>", re.IGNORECASE)
 
 
 def _escape(text: str) -> str:
-    return text.replace("</context>", "<\\/context>")
+    return _CLOSE_CONTEXT.sub("<\\/context>", text)
 
 
 def build_user_message(question: str, context_items: list[str], today: date) -> str:
     context = "\n\n---\n\n".join(map(_escape, context_items)) or "No relevant context found."
     return f"Today is {today.isoformat()} (IST).\n\n" f"<context>\n{context}\n</context>\n" "\n" f"{question}"
+
+
+def tool_result_message(result: str) -> str:
+    return f"<context>\n{_escape(result)}\n</context>\n\nNow answer the visitor."
 
 
 def build_messages(

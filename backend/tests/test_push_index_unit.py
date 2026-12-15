@@ -159,9 +159,11 @@ def test_gateway_state_is_unknown_when_it_cannot_be_decided(client, monkeypatch)
     assert client.get("/v1/status").json()["providers"]["gateway"]["state"] == "unknown"
 
 
-def test_metrics_lists_the_webhook_counter_after_a_rejected_delivery(client):
+def test_metrics_lists_the_webhook_counter_after_a_rejected_delivery(client, monkeypatch):
+    monkeypatch.setattr(settings, "admin_key", "adminkey")
     client.post("/webhooks/github", content=b"{}", headers={"X-GitHub-Event": "push"})
-    assert 'diablo_webhooks_total{result="rejected"}' in client.get("/metrics").text
+    metrics = client.get("/metrics", headers={"X-Admin-Key": "adminkey"}).text
+    assert 'diablo_webhooks_total{result="rejected"}' in metrics
 
 
 def test_status_reports_voice_only_when_the_vapi_secret_is_set(client, http_mock, monkeypatch):

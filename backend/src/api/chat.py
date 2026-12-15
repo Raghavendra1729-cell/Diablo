@@ -26,6 +26,7 @@ def _done_payload(outcome: ChatOutcome) -> dict:
     t = outcome.timings
     return {
         "response": r.response,
+        "kind": outcome.kind,
         "ui": r.ui.model_dump(exclude_none=True) if r.ui else None,
         "booking_confirmed": r.booking_confirmed,
         "booking_details": r.booking_details.model_dump() if r.booking_details else None,

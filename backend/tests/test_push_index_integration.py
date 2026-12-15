@@ -581,7 +581,7 @@ def test_exhausted_attempts_fail_the_job_and_the_repo_and_show_in_status(app, em
     body = app.get("/v1/index/status").json()
     assert body["jobs"] == {"queued": 0, "running": 0, "failed": 1}
     [entry] = body["repos"]
-    assert entry["full_name"] == "me/demo" and entry["status"] == "failed" and "500" in entry["last_error"]
+    assert entry["full_name"] == "me/demo" and entry["status"] == "failed" and "last_error" not in entry
     assert pgdb.run(worker.process_one) is False
 
 
@@ -1136,7 +1136,6 @@ def test_index_status_lists_repos_jobs_and_chunks(app, embed, store, gh):
         "indexed_sha": None,
         "indexed_at": None,
         "status": "pending",
-        "last_error": None,
     }
     assert body["jobs"] == {"queued": 0, "running": 0, "failed": 0}
     assert body["chunks"] == 2

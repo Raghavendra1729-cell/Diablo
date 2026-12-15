@@ -19,12 +19,7 @@ function RepoState({ repo }: { repo: IndexRepo }) {
     )
   }
   if (repo.status === 'failed') {
-    return (
-      <>
-        <p className="text-xs text-danger">failed</p>
-        {repo.last_error && <p className="break-words text-xs text-muted">{repo.last_error}</p>}
-      </>
-    )
+    return <p className="text-xs text-danger">failed</p>
   }
   if (!repo.indexed_at) return <p className="text-xs text-muted">waiting to be indexed</p>
   const sha = repo.indexed_sha ? `, ${repo.indexed_sha.slice(0, 7)}` : ''

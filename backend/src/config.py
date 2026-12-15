@@ -69,7 +69,7 @@ class Settings:
     history_budget_chars: int
     cal_base_url: str
 
-    gateway_url: str = field(default_factory=lambda: _env("GATEWAY_URL", "http://localhost:8100/v1"))
+    gateway_url: str = field(default_factory=lambda: os.getenv("GATEWAY_URL", "http://localhost:8100/v1").strip())
     gateway_key: str = field(default_factory=lambda: _env("GATEWAY_KEY"))
     gateway_connect_timeout_s: float = field(default_factory=lambda: float(_env("GATEWAY_CONNECT_TIMEOUT_S", "3")))
     gateway_first_token_timeout_s: float = field(
@@ -100,6 +100,13 @@ class Settings:
     index_max_attempts: int = field(default_factory=lambda: int(_env("INDEX_MAX_ATTEMPTS", "5")))
     git_sha: str = field(default_factory=_version)
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
+    allowed_origins: list[str] = field(
+        default_factory=lambda: [o.strip() for o in _env("ALLOWED_ORIGINS").split(",") if o.strip()]
+    )
+
+    @property
+    def booking_enabled(self) -> bool:
+        return bool(self.cal_api_key) and self.cal_event_type_id.isdigit()
 
 
 def load_settings() -> Settings:
@@ -131,6 +138,10 @@ def validate_env() -> None:
     """Only logs which optional features are off; it never raises."""
     if not settings.cal_api_key:
         logger.warning("CAL_API_KEY is not set: booking is off")
+    elif not settings.booking_enabled:
+        logger.warning("CAL_EVENT_TYPE_ID is not a number: booking is off")
+    if not settings.gateway_url:
+        logger.warning("GATEWAY_URL is empty: every model call goes to the direct provider")
     if not settings.hf_token:
         logger.warning("HF_TOKEN is not set: no direct model fallback when the gateway is down")
     if not settings.gateway_key:

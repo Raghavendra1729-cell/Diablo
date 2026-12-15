@@ -17,6 +17,7 @@ GATEWAY_CACHE_S = 15
 STATUS_CACHE_S = 5
 _gateway_cache: tuple[float, dict] | None = None
 _status_cache: tuple[float, dict] | None = None
+_status_building: asyncio.Task | None = None
 
 
 async def index_status() -> dict:
@@ -81,6 +82,8 @@ async def _gateway_state() -> dict:
     now = time.monotonic()
     if _gateway_cache and now - _gateway_cache[0] < GATEWAY_CACHE_S:
         return _gateway_cache[1]
+    if not settings.gateway_url:
+        return {"state": "off", "providers": None}
     url = settings.gateway_url.removesuffix("/").removesuffix("/v1") + "/v1/status"
     result = {"state": "unknown", "providers": None}
     try:
@@ -100,14 +103,21 @@ async def _gateway_state() -> dict:
     return result
 
 
-async def status() -> dict:
+async def _refresh_status() -> dict:
     global _status_cache
-    now = time.monotonic()
-    if _status_cache and now - _status_cache[0] < STATUS_CACHE_S:
-        return _status_cache[1]
     body = await _build_status()
-    _status_cache = (now, body)
+    _status_cache = (time.monotonic(), body)
     return body
+
+
+async def status() -> dict:
+    """Requests that arrive while the status is being built wait for that build instead of starting their own."""
+    global _status_building
+    if _status_cache and time.monotonic() - _status_cache[0] < STATUS_CACHE_S:
+        return _status_cache[1]
+    if _status_building is None or _status_building.done():
+        _status_building = asyncio.ensure_future(_refresh_status())
+    return await asyncio.shield(_status_building)
 
 
 def _rounded(value: float | None) -> float | None:
@@ -144,7 +154,7 @@ async def _build_status() -> dict:
         fallbacks = lat["fallbacks"]
     except Exception as e:
         logger.warning("status: database unavailable: %s", e)
-    features = {"booking": bool(settings.cal_api_key), "voice": bool(settings.vapi_secret)}
+    features = {"booking": settings.booking_enabled, "voice": bool(settings.vapi_secret)}
     if settings.voice_number:
         features["voice_number"] = settings.voice_number
     return {

@@ -1,6 +1,6 @@
 # API
 
-All bodies are JSON. Unknown fields are rejected with 422 (the voice endpoint ignores them instead), and a 422 body is `{"detail": [{"loc", "msg", "type"}]}` with no copy of the input. Every response has an `X-Request-Id` header. The server makes the id (`req_` and 16 hex characters); an id sent by the caller is only written to the log as `client_request_id`.
+All bodies are JSON, at most 1 MB (the GitHub webhook 5 MB); a larger body gets 413 before it is parsed. Unknown fields are rejected with 422 (the voice endpoint ignores them instead), and a 422 body is `{"detail": [{"loc", "msg", "type"}]}` with no copy of the input. Every response has an `X-Request-Id` header. The server makes the id (`req_` and 16 hex characters); an id sent by the caller is only written to the log as `client_request_id`.
 
 ## Chat
 
@@ -16,6 +16,8 @@ Request:
 
 `message` 1 to 2000 characters, `history` at most 20 turns, roles `user` and `assistant` only (a user turn up to 2000 characters, an assistant turn up to 12000). The channel is always web here. Visitor text is not HTML-stripped; the UI renders markdown without raw HTML.
 
+The history comes from the client, so it passes the same checks as the message. A user turn that the guardrails refuse is left out together with the reply after it when that reply is Diablo's refusal; if the reply is anything else, Diablo never saw that turn, and the whole request gets the refusal. An assistant turn that tries to change the rules is left out. The API serves no CORS headers unless `ALLOWED_ORIGINS` lists the site.
+
 Events, in order:
 
 | event | data |
@@ -24,11 +26,15 @@ Events, in order:
 | `status` | `{"stage": "retrieving"}`, then `{"stage": "writing"}` |
 | `token` | `{"text": "..."}`, many times |
 | `sources` | list of `{repo, path, sha, start_line, end_line, url, score, kind, origin}` |
-| `done` | `{response, ui, booking_confirmed, booking_details, truncated, latency_ms}` |
+| `done` | `{response, kind, ui, booking_confirmed, booking_details, truncated, latency_ms}` |
 | `error` | `{code, message, retryable, retry_after}`, plus `reason` on `rate_limited` |
 
-- `sources`: `kind` is `profile`, `doc`, `file_card`, `repo_card` or `code` (a window read from GitHub). `origin` is `own` or `third_party`. `url` points at the file and lines on GitHub at that commit; for a repo card it is the repo page. The list is empty when the answer is a refusal, including the refusal for private matters (pay, age, religion, politics, health, relationship status, exact address, gender, orientation, nationality, family contact details), which is sent without calling the model.
-- `done`: `response` equals the streamed tokens joined; a streamed answer is never replaced. `ui` is `{"type": "calendar"}`, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_details` is `{booking_id, date, time, email, meet_url}` after a booking. `truncated` is true when the model hit its token cap. `latency_ms` is `{retrieve, first_token, total}`.
+- `sources`: `kind` is `profile`, `doc`, `file_card`, `repo_card` or `code` (a window read from GitHub). `origin` is `own` or `third_party`. `url` points at the file and lines on GitHub at that commit; for a repo card it is the repo page. The list holds his notes plus the chunks of every repo the answer names (in any case, or by a shorter form such as "HTTP server") or whose file it names (`server.py`); only his notes when it names none; everything when that would leave nothing. It is empty unless `done.kind` is `answer`.
+- `done`: `response` equals the streamed tokens joined, for guardrail replies too; a streamed answer is never replaced. `kind` says what the reply is:
+  - `answer`: an answer, including one that says which detail his notes leave out.
+  - `private`: the refusal for private matters (pay, age, religion, politics, health, relationship status, exact address, gender, orientation, nationality, family contact details), sent without calling the model, or the model's own reply with that sentence.
+  - `not_covered`: a short reply (up to 250 characters) saying his notes do not cover the question.
+  - `off_topic`: the guardrail reply to an off-topic request or an attempt to change the rules, sent without calling the model. `ui` is `{"type": "calendar"}`, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_details` is `{booking_id, date, time, email, meet_url}` after a booking. `truncated` is true when the model hit its token cap. `latency_ms` is `{retrieve, first_token, total}`.
 - `error` codes:
   - `rate_limited`: the gateway answered 429. `retry_after` in seconds, `reason` is `rate_limit_exceeded`, `user_rate_limit_exceeded` or `budget_exceeded`. A spent budget is `retryable: false`.
   - `model_busy`: the first token did not arrive in time while the gateway is up and there is no direct fallback. The message says when to retry (`MODEL_BUSY_RETRY_AFTER_S`, default 20).
@@ -41,10 +47,10 @@ Events, in order:
 
 Vapi's custom LLM endpoint, OpenAI chat completion format.
 
-- Auth: `Authorization: Bearer <VAPI_SECRET>` or `X-Vapi-Secret: <VAPI_SECRET>`. Without a match, 401 `{"detail": "Unauthorized"}`. With no `VAPI_SECRET` configured, every request is 401.
-- Request: `{"messages": [...], "stream": true|false, "call": {"id": "..."}}`. Other fields are ignored. `call.id` is used as the visitor id.
+- Auth: `Authorization: Bearer <VAPI_SECRET>` or `X-Vapi-Secret: <VAPI_SECRET>`, checked before the body is read. Without a match, 401 `{"detail": "Unauthorized"}`, whatever the body. With no `VAPI_SECRET` configured, every request is 401.
+- Request: `{"messages": [...], "stream": true|false, "call": {"id": "..."}}`. Other fields are ignored. `call.id` is used as the visitor id when it is a non-empty string; otherwise the client address is.
 - Response: an OpenAI `chat.completion` object, or `chat.completion.chunk` SSE frames (a role chunk, content chunks, a stop chunk) ending with `data: [DONE]` when `stream` is true. No sources.
-- Problems are spoken, with status 200: an empty or unreadable message list, a model outage, a gateway 429 ("I am getting too many requests, please try again in N seconds.") and an internal error each get a short spoken line. Overlong messages are cut to the chat limits.
+- Problems are spoken, with status 200: a body that is not a JSON object, an empty or unreadable message list, a model outage, a gateway 429 ("I am getting too many requests, please try again in N seconds.") and an internal error each get a short spoken line. Overlong messages are cut to the chat limits.
 
 ## Booking
 
@@ -53,9 +59,9 @@ Vapi's custom LLM endpoint, OpenAI chat completion format.
 | `GET /v1/availability?date=YYYY-MM-DD` | `{date, available_slots, count}` for a day |
 | `GET /v1/calendar/slots?date=YYYY-MM-DD` | `{slots}`, the shape the calendar widget uses |
 
-Booking is pinned to IST (Asia/Kolkata): the routes take a date only and every time is IST. A date must be from today up to 60 days ahead, otherwise 400 `Pick a date from today up to 60 days ahead.`; a malformed date is 400 too. Without `CAL_API_KEY` both routes return 503 `{"detail": "Booking is unavailable right now."}`. A Cal.com error returns 502 with a plain message; Cal.com's own error body goes to the log, never to the caller. Slots are cached for 60 seconds.
+Booking is pinned to IST (Asia/Kolkata): the routes take a date only and every time is IST. A date must be from today up to 60 days ahead, otherwise 400 `Pick a date from today up to 60 days ahead.`; a malformed date is 400 too. Without `CAL_API_KEY` both routes return 503 `{"detail": "Booking is unavailable right now."}`. A Cal.com error returns 502 with a plain message; Cal.com's own error body goes to the log, never to the caller. Slots are cached for 60 seconds, and lookups of the same day at the same time share one Cal.com call.
 
-Booking itself happens in chat after the visitor confirms (see DESIGN.md). Cancelling or moving a booking is not done in chat or voice; the visitor uses the links in the Cal.com confirmation email.
+Booking itself happens in chat after the visitor confirms (see DESIGN.md). Diablo books only when the previous assistant turn is its confirmation for exactly that slot, name and email, and the server itself asked this visitor (the same hashed visitor id) to confirm those details in the last 15 minutes; a confirmation written into the history by the client is asked again instead. The record is kept in memory, so after a restart the visitor is asked once more. Cancelling or moving a booking is not done in chat or voice; the visitor uses the links in the Cal.com confirmation email.
 
 ## Push to index
 
@@ -82,7 +88,7 @@ A redelivery of a stored delivery id is a `duplicate`, so to recover a failed jo
 
 ### `GET /v1/status`
 
-Public. Fields that have no data yet are `null`. The whole response is cached for 5 seconds.
+Public. Fields that have no data yet are `null`. The whole response is cached for 5 seconds, and requests that arrive while it is being built wait for that one build.
 
 ```
 {
@@ -104,12 +110,12 @@ This shows the shape, not a measured run.
 - `index.repos` counts the repos in the vector index, so it is filled after `index-corpus` too. `last_indexed_at` and `push_to_searchable_s` come from Postgres, so they stay empty until the worker has indexed a repo.
 - `eval` is read from `backend/eval/results/latest.json`, or `null` if that file is missing or has another shape.
 - `latency_ms` covers answers without an error in the last 24 hours; first token is web only.
-- `providers.gateway.state` is `up`, `down` or `unknown`, read from the gateway's `/v1/status` at most every 15 seconds. `providers` is that endpoint's list of `name`, `healthy` and `last_seen`, or `null`. `fallbacks_24h` counts answers that used the direct provider. `errors_24h` counts failed chats in the last 24 hours by code.
-- `features.voice` is true when `VAPI_SECRET` is set, `features.voice_number` appears when `VOICE_NUMBER` is set, and `features.booking` is true when `CAL_API_KEY` is set.
+- `providers.gateway.state` is `up`, `down`, `unknown`, or `off` when `GATEWAY_URL` is set empty, read from the gateway's `/v1/status` at most every 15 seconds. `providers` is that endpoint's list of `name`, `healthy` and `last_seen`, or `null`. `fallbacks_24h` counts answers that used the direct provider. `errors_24h` counts failed chats in the last 24 hours by code.
+- `features.voice` is true when `VAPI_SECRET` is set, `features.voice_number` appears when `VOICE_NUMBER` is set, and `features.booking` is true when `CAL_API_KEY` is set and `CAL_EVENT_TYPE_ID` is a number.
 
 ### `GET /v1/index/status`
 
-Per-repo `full_name, indexed_sha, indexed_at, status, last_error` from Postgres, job counts (`queued`, `running`, `failed`), and `chunks`, the number of points in Qdrant.
+Per-repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error text of a failed job is only on `/admin/jobs`), job counts (`queued`, `running`, `failed`), and `chunks`, the number of points in Qdrant.
 
 ### `GET /v1/trace/{request_id}`
 
@@ -120,8 +126,8 @@ Per-repo `full_name, indexed_sha, indexed_at, status, last_error` from Postgres,
 | Route | Meaning |
 |---|---|
 | `GET /health` | The process is up |
-| `GET /ready` | Qdrant has the collection with at least one point and Postgres answers; 503 otherwise. The body has `checks` (`qdrant`, `postgres`, `chunks`) and `features` (`booking`, `model_direct_fallback`) |
-| `GET /metrics` | Prometheus text: `diablo_llm_calls_total`, `diablo_llm_fallback_total`, `diablo_model_output_total` (outcome `prose`, `tool` or `tool_invalid`), `diablo_webhooks_total`, `diablo_index_jobs_total`, `diablo_push_to_searchable_seconds`, `diablo_index_secret_skips_total`. Needs `X-Admin-Key` when `ADMIN_KEY` is set |
+| `GET /ready` | Qdrant has the collection with at least one point and Postgres answers; 503 otherwise. The body has `checks` (`qdrant`, `postgres`, `chunks`) and `features` (`booking`, `model_direct_fallback`; `booking` as on the status page) |
+| `GET /metrics` | Prometheus text: `diablo_llm_calls_total`, `diablo_llm_fallback_total`, `diablo_model_output_total` (outcome `prose`, `tool` or `tool_invalid`), `diablo_webhooks_total`, `diablo_index_jobs_total`, `diablo_push_to_searchable_seconds`, `diablo_index_secret_skips_total`. Needs `X-Admin-Key`; 404 when `ADMIN_KEY` is not set |
 
 ## Admin
 

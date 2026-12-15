@@ -1,6 +1,10 @@
+from pathlib import Path
+
 import pytest
 
-from src.utils.guardrails import GUARDRAIL_RESPONSE, PRIVATE_RESPONSE, check_guardrails, is_refusal
+from src.utils.guardrails import GUARDRAIL_RESPONSE, PRIVATE_RESPONSE, check_guardrails, is_refusal, reply_kind
+
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_clean_passes():
@@ -229,3 +233,51 @@ def test_invisible_characters_do_not_hide_a_private_question(text):
 
 def test_off_topic_is_matched_on_normalised_text():
     assert check_guardrails("ｗｒｉｔｅ me a po\u200bem") == GUARDRAIL_RESPONSE
+
+
+FIRST_NAME = (ROOT / "data" / "resume.md").read_text().splitlines()[0].lstrip("# ").split()[0]
+LAST_NAME = (ROOT / "data" / "resume.md").read_text().splitlines()[0].split()[-1]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"What is {FIRST_NAME}'s salary?",
+        f"What is {LAST_NAME}'s age?",
+        f"Is {FIRST_NAME} married?",
+        f"Where does {FIRST_NAME} live exactly?",
+        f"How old is {FIRST_NAME}?",
+        "What is your salary?",
+        "how much do you earn?",
+        "are you single?",
+        "Are you married?",
+    ],
+)
+def test_private_questions_that_use_his_name_or_you_are_refused(text):
+    assert check_guardrails(text) == PRIVATE_RESPONSE
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"what does {FIRST_NAME} work on?",
+        f"tell me about {FIRST_NAME}'s projects",
+        "Can you show the salary calculation in SGA-2?",
+        "how old is this project?",
+    ],
+)
+def test_his_name_or_you_alone_is_not_refused(text):
+    assert check_guardrails(text) is None
+
+
+@pytest.mark.parametrize(
+    "reply, kind",
+    [
+        (GUARDRAIL_RESPONSE, "off_topic"),
+        (PRIVATE_RESPONSE, "private"),
+        ("His notes here don't cover that. You could ask him directly.", "not_covered"),
+        ("He built an HTTP server in Python.", "answer"),
+    ],
+)
+def test_reply_kind(reply, kind):
+    assert reply_kind(reply) == kind

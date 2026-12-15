@@ -216,16 +216,20 @@ async def stream_chat(
     ctx.provider = None
     ctx.fallback = False
     ctx.finish_reason = None
-    try:
-        async for delta in _gateway(alias, messages, ctx, max_tokens, temperature):
-            yield delta
-        return
-    except GatewayDown as e:
+    if not settings.gateway_url:
         if not settings.hf_token:
-            if e.timed_out:
-                raise ModelBusy(settings.model_busy_retry_after_s) from e
-            raise ModelUnavailable("gateway is down and HF_TOKEN is not set") from e
-        logger.warning("gateway failed, trying the direct provider", extra={"reason": str(e)})
+            raise ModelUnavailable("GATEWAY_URL and HF_TOKEN are both empty")
+    else:
+        try:
+            async for delta in _gateway(alias, messages, ctx, max_tokens, temperature):
+                yield delta
+            return
+        except GatewayDown as e:
+            if not settings.hf_token:
+                if e.timed_out:
+                    raise ModelBusy(settings.model_busy_retry_after_s) from e
+                raise ModelUnavailable("gateway is down and HF_TOKEN is not set") from e
+            logger.warning("gateway failed, trying the direct provider", extra={"reason": str(e)})
     async for delta in _direct(alias, messages, ctx, max_tokens, temperature):
         yield delta
 

@@ -26,7 +26,7 @@ async def _read_capped(request: Request) -> bytes | None:
     return bytes(body)
 
 
-@router.post("/webhooks/github")
+@router.post("/webhooks/github", max_body_size=MAX_BODY_BYTES)
 async def github_webhook(request: Request):
     raw = await _read_capped(request)
     if raw is None:

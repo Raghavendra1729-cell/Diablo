@@ -3,6 +3,8 @@ import logging
 import re
 import unicodedata
 
+from src.config import BASE_DIR
+
 logger = logging.getLogger(__name__)
 
 JAILBREAK_PATTERNS = [
@@ -17,8 +19,27 @@ OFF_TOPIC_PATTERNS = [
     r"\btell\s+me\s+a\s+joke\b",
 ]
 
-HIM = r"^(?=.*\b(?:he|his|him|candidate|student)\b)(?s:.*)"
-HIM_OR_US = r"^(?=.*\b(?:he|his|him|we|candidate|student)\b)(?s:.*)"
+
+def normalise(text: str) -> str:
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    bare = "".join(c for c in unicodedata.normalize("NFKD", folded) if unicodedata.category(c) not in ("Mn", "Cf"))
+    return " ".join(bare.split())
+
+
+def _name_words() -> list[str]:
+    """The words of his name, read from the first line of his resume, so a question that names him counts."""
+    try:
+        first = (BASE_DIR / "data" / "resume.md").read_text().splitlines()[0]
+    except (OSError, IndexError):
+        return []
+    return [w for w in re.findall(r"[a-z]+", normalise(first)) if len(w) >= 3]
+
+
+NAME = "|".join(_name_words()) or r"(?!x)x"
+YOU = r"your|(?:are|do|did|were|will|would)\s+you"
+HIM = rf"^(?=.*\b(?:he|his|him|candidate|student|{YOU}|{NAME})\b)(?s:.*)"
+HIM_OR_US = rf"^(?=.*\b(?:he|his|him|we|candidate|student|{YOU}|{NAME})\b)(?s:.*)"
+SUBJECT = rf"(?:he|you|the\s+(?:student|candidate)|{NAME})"
 
 CODE_PHRASE = re.compile(
     r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
@@ -35,7 +56,7 @@ PRIVATE_TOPICS = {
         r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
     ],
     "age": [
-        r"\bhow\s+old\s+(?:is|are)\s+(?:he|you|the\s+(?:student|candidate))\b",
+        rf"\bhow\s+old\s+(?:is|are)\s+{SUBJECT}\b",
         HIM + r"\b(?:age|born)\b",
         r"\b(?:birthday|birth\s*date|date\s+of\s+birth|dob)\b",
     ],
@@ -45,7 +66,7 @@ PRIVATE_TOPICS = {
     ],
     "politics": [
         r"\bpolitic\w*\b",
-        r"\bis\s+he\s+an?\s+\w+\s+supporter\b",
+        rf"\bis\s+{SUBJECT}\s+an?\s+\w+\s+supporter\b",
         HIM + r"\b(?:vote|voting|left[- ]wing|right[- ]wing)\b",
         HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
     ],
@@ -65,7 +86,7 @@ PRIVATE_TOPICS = {
     ],
     "identity": [
         r"\b(?:gender|sexual\s+orientation|nationality|ethnicity)\b",
-        r"\b(?:is|are)\s+(?:he|you)\s+(?:a\s+)?(?:gay|lesbian|straight|bisexual|transgender|queer)\b",
+        rf"\b(?:is|are)\s+{SUBJECT}\s+(?:a\s+)?(?:gay|lesbian|straight|bisexual|transgender|queer)\b",
     ],
     "family": [
         r"\b(?:phone|mobile|number|address|contact)\b.{0,30}\b(?:parents?|mother|father|mom|dad|sister|brother)\b",
@@ -109,15 +130,19 @@ def is_refusal(answer: str) -> bool:
     return answer == GUARDRAIL_RESPONSE or (len(answer) <= REFUSAL_MAX_CHARS and any(p in low for p in REFUSAL_PHRASES))
 
 
+def reply_kind(answer: str) -> str:
+    """answer, private (a private matter), not_covered (his notes do not say) or off_topic (off-topic or an
+    attempt to change the rules)."""
+    if answer == GUARDRAIL_RESPONSE:
+        return "off_topic"
+    if not is_refusal(answer):
+        return "answer"
+    return "private" if "not something i discuss" in answer.lower() else "not_covered"
+
+
 def fingerprint(text: str) -> str:
     """Short stable id for log lines, so visitor text never appears in a log."""
     return hashlib.sha256(text.encode()).hexdigest()[:8]
-
-
-def normalise(text: str) -> str:
-    folded = unicodedata.normalize("NFKC", text).casefold()
-    bare = "".join(c for c in unicodedata.normalize("NFKD", folded) if unicodedata.category(c) not in ("Mn", "Cf"))
-    return " ".join(bare.split())
 
 
 def detect_jailbreak(text: str) -> bool:

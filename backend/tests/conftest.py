@@ -14,10 +14,11 @@ from src.config import settings
 from src.llm import llm_client
 from src.retrieval import retriever
 from src.retrieval.retriever import RetrievedChunk
-from src.services import chat_service, status_service
+from src.services import booking, chat_service, status_service
 from src.tools import calendar_tools
 from src.vectordb import vector_store
 from tests import fakes
+from tests.dates import DAY
 
 CAL_BASE = "https://api.cal.com/v2"
 FAKE_CAL_KEY = "cal_test_key"
@@ -109,6 +110,19 @@ class ScriptedModel:
         return len(self.requests)
 
 
+TEST_BOOKING = {"date": DAY, "time": "10:00", "email": "asha@example.com", "name": "Asha Rao"}
+
+
+@pytest.fixture
+def asked():
+    """Diablo asked the test client to confirm the test booking, as it does before any booking."""
+    from src.api.deps import hash_visitor
+    from src.llm.schemas import BookMeetingCall
+
+    call = BookMeetingCall.model_validate({"name": "book_meeting", "arguments": TEST_BOOKING})
+    booking.ask_to_confirm(call, hash_visitor("testclient"))
+
+
 @pytest.fixture(autouse=True)
 def fake_settings(monkeypatch):
     monkeypatch.setattr(settings, "cal_api_key", FAKE_CAL_KEY)
@@ -121,6 +135,8 @@ def fake_settings(monkeypatch):
     monkeypatch.setattr(llm_client, "_clients", {})
     llm_client._fallback_times.clear()
     monkeypatch.setattr(status_service, "_status_cache", None)
+    monkeypatch.setattr(status_service, "_status_building", None)
+    booking._asked.clear()
 
 
 @pytest.fixture(autouse=True)

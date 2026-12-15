@@ -21,9 +21,10 @@ Each entry is one choice I made, what I turned down, and why.
 
 ## Three tools, each with a fence
 
-- **`read_file(repo, path, start_line)`** exists so the model can see code the service did not read for it. It may only read a repo and path pair the index already knows, at the indexed sha, from raw.githubusercontent.com, up to 120 lines, with a 3 s timeout and the size cap of the indexer. It refuses unknown repos, any path that is not exactly a stored path (so no traversal and no arbitrary URL), files over the cap and files that match the secrets filter, and it is not offered on voice.
+- **`read_file(repo, path, start_line)`** exists so the model can see code the service did not read for it. Its result goes back to the model inside a `<context>` block, escaped like retrieved text, so a file cannot pose as the visitor or as instructions. It may only read a repo and path pair the index already knows, at the indexed sha, from raw.githubusercontent.com, up to 120 lines, with a 3 s timeout and the size cap of the indexer. It refuses unknown repos, any path that is not exactly a stored path (so no traversal and no arbitrary URL), files over the cap and files that match the secrets filter, and it is not offered on voice.
 - **`check_availability(date)`** exists so the times offered to a visitor are real. It may only call Cal.com's slots endpoint for one IST date from today up to 60 days ahead, and its result is the only source of the slots in a booking widget. It refuses other dates and is not offered at all without `CAL_API_KEY`.
-- **`book_meeting(date, time, email, name)`** exists so a visitor can book without leaving the chat or the call. It may create one Cal.com booking, and the Cal.com call is shielded so a visitor closing the tab cannot cut it in half. It runs only when the previous assistant message was the exact confirmation for that slot and email and the visitor's reply is a plain yes ("yes, but..." is not); otherwise Diablo asks for the confirmation instead.
+- **`book_meeting(date, time, email, name)`** exists so a visitor can book without leaving the chat or the call. It may create one Cal.com booking, and the Cal.com call is shielded so a visitor closing the tab cannot cut it in half. It runs only when the previous assistant message was the exact confirmation for that slot and email, the server itself asked this visitor (same hashed visitor id) for that confirmation in the last 15 minutes, and the visitor's reply is a plain yes ("yes, but..." is not); otherwise Diablo asks for the confirmation instead. The history is sent by the client, so without the server's own record anyone could write the confirmation into it and book in one request. The record lives in memory (at most 1000 entries): a restart only means one more question. I did not use a signed token in the reply because a phone call has nowhere to carry it back.
+- **Why `read_file` may read any indexed file, not only this turn's cards:** the card the model needs is often not among the six results; that is the reason the tool exists. Everything it can read is already in my index, a file labelled as other people's text keeps that label, and the result is data inside `<context>`.
 - **Why tools and not retrieval:** retrieval only knows what was indexed. Code is not indexed, free slots change by the minute, and a booking is an action, so each needs a live call.
 - **Arguments are checked before anything runs.** A `TOOL:` line is parsed against a strict pydantic model per tool (unknown fields refused, date and time patterns, length caps). A line that does not parse, names an unknown tool, or names a tool the channel does not offer never runs; the visitor gets a short "could not do that step" sentence instead.
 - **When a tool fails:** `read_file` returns the reason (unknown repo or path, too large, secrets filter, GitHub timeout) to the model, which then answers from the context it already had. `check_availability` returns an error line to the model, which tells the visitor the calendar could not be checked. A failed `book_meeting` tells the visitor the calendar could not book it, and if the slot was taken in the meantime it offers the other free slots of that day. Any exception inside a tool is caught and turned into a failed result, so a tool can never end the chat with a 500.
@@ -37,7 +38,7 @@ Each entry is one choice I made, what I turned down, and why.
 
 ## The system prompt does not change between questions
 
-- **Choice:** The system message is fixed per channel (web or voice) and per booking on or off. Today's date in IST, the `<context>` block and the question go in the last user message. A `</context>` inside retrieved text is escaped so it cannot close the block.
+- **Choice:** The system message is fixed per channel (web or voice) and per booking on or off. Today's date in IST, the `<context>` block and the question go in the last user message. A closing `context` tag inside retrieved text or a tool result, in any case and with any spaces, is escaped so it cannot close the block.
 - **Why:** The model server can then reuse its cached prefix for the system prompt instead of reading it again on every question.
 
 ## Context size: top 6
@@ -100,7 +101,9 @@ Each entry is one choice I made, what I turned down, and why.
   - The claim takes a short advisory lock, so two workers never run one repo at once.
   - A worker may only finish, fail or requeue a job while it still holds the attempt it claimed. Jobs stuck in `running` for 15 minutes go back to the queue, or fail if that was their last attempt. A worker stopped during a job puts it back at once.
   - GitHub does not redeliver failed webhooks by itself. A sweep at start-up and every 24 hours makes one call per owner for the repo list with `pushed_at`, and queues a `sweep` job for each repo pushed after it was indexed.
-  - Disabling a repo deletes its points and cancels its queued jobs; enabling it or changing its rules queues one full index.
+  - Disabling a repo deletes its points and cancels its queued jobs; enabling it or changing its rules queues one full index. A job that was running when the repo was disabled deletes the repo's points again when it ends, whether it succeeded or failed.
+  - Repo names match in any case, because GitHub's are case-insensitive and a webhook carries GitHub's spelling, which may differ from mine.
+  - Not done: a heartbeat for long jobs. With more than one worker, a job running longer than 15 minutes could be requeued and run twice at once, and the late one could write over the index. There is one worker per deployment (`--workers 1`, one worker loop) and its own running job is never requeued while it runs, so I left it; a second worker would need a heartbeat on `locked_at` first.
 - **Status:** Built and tested locally with GitHub faked; it has not been deployed, and no real GitHub webhook has been registered.
 
 ## Eight files at a time for the whole index step
@@ -153,6 +156,7 @@ Each entry is one choice I made, what I turned down, and why.
 - **Busy and down are told apart.** Without `HF_TOKEN`, a first-token timeout is `model_busy` with a time to retry, because the gateway is up but the model is slow. A refused connection or a 5xx is `model_unavailable`.
 - **Timeouts:** connect 3 s, first token 30 s.
 - **Gateway health:** The status page reads the gateway's `/v1/status`. An unreachable gateway shows `down`, because that is when calls fall back to direct.
+- **Without a gateway:** `GATEWAY_URL` set empty (not unset, which means the local gateway) skips the gateway: every call goes to the direct provider under the global cap, and the status page shows the gateway `off` instead of `down`. Before, an empty value fell back to `localhost:8100`, so a host without the gateway tried it, failed and fell back on every turn.
 
 ## Web answers are capped at 2000 tokens, and a cut-off answer stays
 
@@ -168,7 +172,12 @@ Each entry is one choice I made, what I turned down, and why.
   - The visitor id itself. It comes from values a caller cannot choose: the socket address, or the rightmost public `X-Forwarded-For` address only when `TRUST_PROXY=true`; for voice, Vapi's `call.id`, accepted only on a request that passed the secret check.
   - Cal.com routes. Slot lookups are cached for 60 seconds per day, and the cache is cleared after a booking.
   - Health, status, static files and the webhook never reach a model.
-- **Accepted gaps:** Retrieval runs before the first model call, so a flood of messages still costs retrieval when the gateway refuses the model call. One message can make up to two model calls, plus the email fallback on voice.
+- **Bounds that are not limiters:** request bodies are capped at 1 MB (the webhook at 5 MB) before they are parsed; a message is searched as at most six questions; concurrent requests for the status page or for one day's slots share one build or one Cal.com call instead of each starting their own.
+- **Left to the host and the gateway:**
+  - Requests per client before the model is called. Retrieval runs before the first model call (up to six searches for a six-question message, plus two GitHub reads that are cached), so a flood of messages still costs CPU when the gateway refuses the model call. Limiting that per client is a limiter, so it belongs to the host's proxy in front of Diablo, not here.
+  - A per-visitor share of the direct fallback. The fallback cap is global, so during a gateway outage one busy client can use it up. The gateway is the per-visitor limiter; when it is down, the global cap only bounds the cost.
+  - Direct-only hosting (`GATEWAY_URL` set empty) has no per-visitor limit at all, only `FALLBACK_MAX_PER_MINUTE` for the whole site. That is fine for a demo and not for real traffic.
+- **Accepted gaps:** One message can make up to two model calls, plus the email fallback on voice.
 
 ## Voice: Vapi custom LLM, secret required
 
@@ -206,6 +215,8 @@ Each entry is one choice I made, what I turned down, and why.
 
 - **Choice:** `check_guardrails` also refuses private matters before the model is called, with "That's not something I discuss about him." and a line on what Diablo can talk about. The patterns are word-boundary based, one named topic each in `PRIVATE_TOPICS`: pay (salary, CTC, compensation, stipend, expected package, "how much does he earn / is he paid / should we pay him"), age and date of birth, religion and caste, politics, health and disabilities, relationship status, exact home or street address, gender, orientation and nationality, and phone or address details of his family. Most need a reference to him (he, his, him, the candidate) anywhere in the message, in either order.
 - **Why:** "what's his expected salary?" was answered "3000.00". Nothing in my notes says that. Retrieval had pulled the `salary` field of the Employee class from a school project (a `BigDecimal` with two decimals), and the small model read it as my pay. Other wordings happened to retrieve something else and were refused, so the prompt rule alone is not enough for a topic where a wrong answer is harmful.
+- **Who the question is about:** "he", "his", "him", "the candidate", "the student", "your" and "are/do/did you", or a word of his name. The name is read from the first line of `data/resume.md`, so it is not written into the code. Recruiters use his name and often talk to Diablo as if it were him; "what is Linga's salary?" and "what is your salary?" went to the model before.
+- **The history too:** a private question in an earlier turn is checked like the message. If Diablo refused it, the pair is left out of what the model sees; if the turn after it is not Diablo's refusal, Diablo never answered it, so the history was written by the client and the whole request gets the refusal.
 - **Limits:** This list cannot catch every wording. Invisible format characters (zero-width spaces, soft hyphens, direction marks) are dropped before matching, but look-alike letters from other scripts are not folded: the pattern list is a first filter, and the model's rule, to answer only from the sources and otherwise refuse, is the second.
 - **Kept narrow:** Text is lower-cased and its whitespace (including newlines) collapsed before matching. Only a code phrase right next to the sensitive word is exempt (`salary field`, `salary column`, `salary class`, `health check`, `health endpoint`, `/health`, `age-out`), so "his salary field in SGA-2" goes to the model but "what's his expected salary? also what api does he use" does not. "Is the internship paid?", payments, "how old is this project", pay-per-token, email and GitHub addresses, city, phone number and "single-threaded" are not refused. "Where does he live" is refused only with "exactly"; his city is in the notes.
 
@@ -213,7 +224,7 @@ Each entry is one choice I made, what I turned down, and why.
 
 - **Choice:** A private matter gets "That's not something I discuss about him." plus what Diablo can talk about. A question my notes and repos do not answer gets "His notes here don't cover that." plus "You could ask him directly" (and "or book a call with him" when booking is on). When the context covers the thing asked but not the detail ("is he open to a paid internship?"), the answer gives what is known and says which detail is missing. A repo that my notes know only by its GitHub description gets that description, a plain "he has not written more about it here" and the repo link, which `project_index.md` gives for each such repo.
 - **Rejected:** One sentence for both, which is what Diablo had. A recruiter could not tell "he keeps that private" from "nobody wrote it down", and "is he open to a paid internship?" was refused although my notes say what internship I am looking for.
-- **Both sentences count as refusals** in `is_refusal`, so they show no sources and the eval counts them. Only a short answer (up to 250 characters) counts: a six-part answer with one part declined used to count as a refusal and showed "No source files were used".
+- **Both sentences count as refusals** in `is_refusal`, so they show no sources and the eval counts them. The `done` event says which it was (`kind`: `answer`, `private`, `not_covered` or `off_topic`), so the UI sets a non-answer apart from that field instead of from an empty source list, and guardrail replies stream their text as tokens like any answer. Only a short answer (up to 250 characters) counts: a six-part answer with one part declined used to count as a refusal and showed "No source files were used".
 
 ## Frontend in TypeScript
 
@@ -238,6 +249,16 @@ Each entry is one choice I made, what I turned down, and why.
 
 - **Choice:** The live collection indexes five repos that are not in the pinned `eval/corpus.yaml`: kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon and CSES-BOOKMARKER. They are listed in `repos.yaml`.
 - **Why:** I want recruiters to get answers about these from their READMEs, not only from a one-line GitHub description. I did not add them to the corpus because the eval numbers are only comparable while the corpus stays the same.
+
+## A public host
+
+- **CORS is off by default.** The built UI is served by the same app and the dev UI goes through the Vite proxy, so no other site needs to call the API from a browser. `ALLOWED_ORIGINS` lists any that should. Before, every origin was allowed, so any page could make its visitors' browsers spend my model budget.
+- **`/metrics` needs the admin key and is off without one,** like `/admin`. Before, it was public when `ADMIN_KEY` was empty.
+- **The public index status has no error text.** A failed job's error can hold hostnames and URLs, so it stays on `/admin/jobs`; the public page only says `failed`.
+- **Voice checks the secret before reading the body,** so a caller without it cannot make the server parse anything.
+- **A GitHub file read stops at the size cap as the bytes arrive,** not by the length header, which a chunked or compressed response does not give truthfully.
+- **Booking is on only when `CAL_API_KEY` is set and `CAL_EVENT_TYPE_ID` is a number,** everywhere it is checked (prompt, tools, status page, `/ready`); before, the key alone turned it on and every booking then failed.
+- **Spoken answers lose markdown as they stream:** a link becomes its label and `**`, `__`, `#` and list markers are dropped even when a token cuts them in half, and the voice prompt asks for no links.
 
 ## Cut on purpose
 

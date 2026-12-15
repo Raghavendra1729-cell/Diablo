@@ -14,7 +14,7 @@ from src.llm.llm_client import CallContext, stream_chat
 from src.llm.output_parser import parse_tool_call
 from src.llm.reply_stream import ReplyStream
 from src.llm.schemas import ToolCallSchema
-from src.prompts.prompt_templates import build_messages
+from src.prompts.prompt_templates import build_messages, tool_result_message
 from src.retrieval.code_reader import with_code
 from src.retrieval.names import repos_named_in
 from src.retrieval.query import rewrite
@@ -24,7 +24,7 @@ from src.services import booking
 from src.tools.calendar_tools import today_ist
 from src.tools.tool_executor import TOOLS, available_tools, execute_tool
 from src.utils.email_normalizer import extract_from_message, llm_fallback, wants_email_fix
-from src.utils.guardrails import check_guardrails, is_refusal
+from src.utils.guardrails import check_guardrails, detect_jailbreak, reply_kind
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +64,7 @@ class ChatOutcome:
     response: ChatResponse
     sources: list[dict] = field(default_factory=list)
     context: list[RetrievedChunk] = field(default_factory=list)
+    kind: str = "answer"
     timings: dict[str, int] = field(default_factory=dict)
 
 
@@ -254,14 +255,17 @@ async def _make_booking(call: ToolCallSchema, channel: str, clock: _Clock) -> Ch
     return await booking.finish_booking(call, result, channel)
 
 
-async def _book(call: ToolCallSchema, prep: _Prepared, channel: str, speaker: _Speaker, clock: _Clock) -> ChatResponse:
-    if booking.was_asked(call, prep.previous_reply) and booking.is_explicit_confirmation(prep.question):
-        task = asyncio.ensure_future(_make_booking(call, channel, clock))
+async def _book(
+    call: ToolCallSchema, prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock: _Clock
+) -> ChatResponse:
+    if booking.was_asked(call, prep.previous_reply, ctx.visitor_id) and booking.is_explicit_confirmation(prep.question):
+        booking.forget(call, ctx.visitor_id)
+        task = asyncio.ensure_future(_make_booking(call, ctx.channel, clock))
         _bookings.add(task)
         task.add_done_callback(_bookings.discard)
         reply = await asyncio.shield(task)
     else:
-        reply = ChatResponse(response=booking.confirmation_message(call))
+        reply = ChatResponse(response=booking.ask_to_confirm(call, ctx.visitor_id))
     speaker.next_turn()
     if reply.response not in speaker.text:
         await speaker.say(reply.response)
@@ -295,7 +299,7 @@ async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock:
                 continue
             break
         if TOOLS[tool.name].changes_state:
-            return await _book(tool, prep, ctx.channel, speaker, clock)
+            return await _book(tool, prep, ctx, speaker, clock)
         if attempt == MAX_MODEL_CALLS:
             break
         result_text, ui, chunk = await _run_read_tool(tool, ctx.channel, clock)
@@ -305,13 +309,37 @@ async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock:
         messages = [
             *messages,
             {"role": "assistant", "content": called},
-            {"role": "user", "content": f"{result_text}\n\nNow answer the visitor."},
+            {"role": "user", "content": tool_result_message(result_text)},
         ]
     if not speaker.text:
         await speaker.say(_fallback_reply(turn, retried))
     if ui is None and booking.needs_calendar_ui(prep.question, ctx.channel):
         ui = {"type": "calendar"}
     return ChatResponse(response=speaker.text, ui=ui, truncated=turn.truncated)
+
+
+def _screen(history: list[Message]) -> tuple[list[Message], str | None]:
+    """Earlier turns come from the client, so they pass the same checks as the question. A question Diablo
+    refused is left out together with its refusal. One that was never refused did not happen here, so the
+    whole message gets the refusal. A reply that tries to override the rules is left out."""
+    kept: list[Message] = []
+    i = 0
+    while i < len(history):
+        m = history[i]
+        if m.role == "assistant":
+            if not detect_jailbreak(m.content):
+                kept.append(m)
+            i += 1
+            continue
+        refusal = check_guardrails(m.content)
+        if refusal is None:
+            kept.append(m)
+            i += 1
+        elif i + 1 < len(history) and history[i + 1].content.strip() == refusal:
+            i += 2
+        else:
+            return kept, refusal
+    return kept, None
 
 
 async def answer(
@@ -321,19 +349,26 @@ async def answer(
     on_stage: StageCallback | None = None,
 ) -> ChatOutcome:
     clock = _Clock()
+    speaker = _Speaker(on_token)
 
     t = time.perf_counter()
-    blocked = check_guardrails(req.message)
+    history, blocked = _screen(req.history)
+    blocked = check_guardrails(req.message) or blocked
     clock.add("guardrails", t)
     if blocked:
+        if on_stage:
+            await on_stage("writing")
+        await speaker.say(blocked)
         clock.ms["total"] = clock.elapsed()
-        return ChatOutcome(response=ChatResponse(response=blocked), timings=clock.ms)
+        return ChatOutcome(response=ChatResponse(response=blocked), kind=reply_kind(blocked), timings=clock.ms)
 
+    req = req.model_copy(update={"history": history})
     prep = await _prepare(req, ctx, clock)
     if on_stage:
         await on_stage("writing")
-    response = await _converse(prep, ctx, _Speaker(on_token), clock)
+    response = await _converse(prep, ctx, speaker, clock)
 
     clock.ms["total"] = clock.elapsed()
-    shown = [] if is_refusal(response.response) else _backing(prep.chunks, response.response)
-    return ChatOutcome(response=response, sources=_sources(shown), context=prep.chunks, timings=clock.ms)
+    kind = reply_kind(response.response)
+    shown = _backing(prep.chunks, response.response) if kind == "answer" else []
+    return ChatOutcome(response=response, sources=_sources(shown), context=prep.chunks, kind=kind, timings=clock.ms)

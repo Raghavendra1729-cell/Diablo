@@ -79,7 +79,7 @@ TOOLS: dict[str, Tool] = {
 
 
 def available_tools(channel: str) -> list[Tool]:
-    return [t for t in TOOLS.values() if channel in t.channels and (not t.needs_booking or settings.cal_api_key)]
+    return [t for t in TOOLS.values() if channel in t.channels and (not t.needs_booking or settings.booking_enabled)]
 
 
 async def execute_tool(call: ToolCallSchema) -> ToolResult:
