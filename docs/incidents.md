@@ -36,7 +36,7 @@ Things that went wrong, what caused them and what I changed, newest first. Most 
 
 - **What happened:** A question about which languages I use streamed for almost two minutes on the 3B model, then showed "formatting issue".
 - **Cause:** The model did not stop, so the reply hit the old 1500-token cap and the JSON was cut off. The repair call then resent the whole cut-off reply and ran to the cap again.
-- **What I changed:** Web `max_tokens` is 600. A reply that stops on the cap is kept as it streamed and marked `truncated: true`; nothing is retried or repaired.
+- **What I changed:** Web `max_tokens` became 600 (it is 2000 now, see the first entry). A reply that stops on the cap is kept as it streamed and marked `truncated: true`; nothing is retried or repaired.
 
 ## An answer credited someone else
 
@@ -72,7 +72,7 @@ Things that went wrong, what caused them and what I changed, newest first. Most 
 
 - **What happened:** WEB-AUTOMATION-AGENT, SastaNotebookLm, WebCloner, prompt-wars and Persona-Ai were missing from the production index.
 - **Cause:** The old repo list cloned branch `main`; those repos use `master`. The clone failed and the ingest moved on without saying so.
-- **What I changed:** No branch is stored. Every index job asks GitHub for the head of the repo's default branch, and a failed repo shows as `failed` with its error on `/v1/index/status`.
+- **What I changed:** No branch is stored. Every index job asks GitHub for the head of the repo's default branch, and a failed repo shows as `failed` on `/v1/index/status`, with the error text on `/admin/jobs`.
 
 ## Found in the first version: voice timeout never fired
 

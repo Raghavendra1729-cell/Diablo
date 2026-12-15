@@ -43,7 +43,7 @@ Everything indexed is prose. There are no code chunks.
 
 | kind | what | how it is split |
 |---|---|---|
-| `profile` | My knowledge files in `backend/data/` (`resume.md`, `highlights.md`, `project_index.md`) | By headings, then paragraphs, up to 1000 characters with 200 overlap |
+| `profile` | My knowledge files in `backend/data/` (`resume.md`, `highlights.md`, `project_index.md`, `contact.md`, `connected_projects.md`) | By headings, then paragraphs, up to 1000 characters with 200 overlap |
 | `doc` | `.md` and `.mdx` files of each repo | The same way |
 | `file_card` | One per other indexed file (code, config, text): repo, path, language, line count, size, the top-level names a per-language regex finds, and dependencies for `requirements*.txt`, `pyproject.toml`, `package.json` and `pom.xml` | One item per file. The card describes the file; it does not hold its content |
 | `repo_card` | One per repo: fork or not, description, languages, dependencies, top-level folders and files, notable files, file count, last commit date and sha | Rebuilt after every index of the repo |
@@ -53,13 +53,13 @@ The text that is embedded is the short repo name, the path and the text, so a qu
 ## A web question, step by step
 
 1. `POST /v1/chat/stream` checks the body and sends `meta` with the request id, then `status: retrieving`.
-2. A regex list on the input catches common prompt injection and off-topic phrasing before any model call. It is a list of patterns, not a classifier, and it is not complete.
+2. A regex list on the input catches common prompt injection, off-topic phrasing and private matters (pay, age, religion and the like) before any model call, and answers with a fixed sentence. It is a list of patterns, not a classifier, and it is not complete. Only the message itself can be refused. The history comes from the client: a user turn the same checks would refuse is left out of what the model sees, together with the replies after it, and an assistant turn that tries to change the rules is left out.
 3. A short or pronoun follow-up ("and its tests?") is rewritten before search: `retrieval/query.py` puts the repo the conversation was about and the last two questions in front of it. No model call.
-4. The retriever embeds the query twice (bge-small dense, BM25 sparse), runs both searches with exact dense search, and fuses them with RRF. The filter keeps items that are my own work, plus items of any repo the question names. The top 6 are kept. If none of the 6 is from my notes in `backend/data/`, my best note takes the last place, because repo files often outrank the notes even for a question only the notes answer.
-5. Unless the top item is a profile chunk, the code reader takes the first two file cards in the results, fetches each file from raw.githubusercontent.com at the indexed commit, and swaps the card for an 80-line window. The window starts at a symbol the question names, or else where the most question words appear.
+4. The retriever embeds the query twice (bge-small dense, BM25 sparse), runs both searches with exact dense search, and fuses them with RRF. The filter keeps items that are my own work, plus items of any repo the question names. The top 6 are kept. If none of the 6 is from my notes in `backend/data/`, my best note takes the last place, because repo files often outrank the notes even for a question only the notes answer. A message with three to six questions is searched one question at a time and the results are merged, up to 8 chunks; with more than six it is one search over the whole message.
+5. Unless the top item is a profile chunk, the code reader takes the first two file cards in the results (when there are fewer than two, it adds file cards from the repo most of the results come from, ranked by the words of the question), fetches each file from raw.githubusercontent.com at the indexed commit, and swaps the card for an 80-line window. The window starts at a symbol the question names, or else where the most question words appear.
 6. The model call streams through the gateway. The system message is fixed per channel and per booking on or off. The date, the `<context>` block and the question go in the last user message, so the model server can reuse the cached system prompt. `ReplyStream` sends text to the browser as `token` events. If the model writes a line starting `TOOL: {json}`, that line is held back and never shown.
-7. A tool line is parsed and checked. `read_file` or `check_availability` runs, its result is added, and the model answers once more. That is at most two model calls. `book_meeting` books only when the previous assistant message was the exact confirmation for that slot and email and the visitor's message is a plain yes; otherwise Diablo asks for that confirmation.
-8. `sources` lists each item's repo, path, sha, lines, url, score, kind and origin; it is empty when the answer is a refusal. `done` carries the final text (the same as the streamed tokens), any booking widget data, `truncated` and timings.
+7. A tool line is parsed and checked. `read_file` or `check_availability` runs, its result is added, and the model answers once more. That is at most two model calls. `book_meeting` books only when the previous assistant message was the exact confirmation for that slot and email, the server's own in-memory record says it asked this visitor for that confirmation in the last 15 minutes, and the visitor's message is a plain yes; otherwise Diablo asks for that confirmation.
+8. `sources` lists each item's repo, path, sha, lines, url, score, kind and origin. It is not everything the model was given: the rows are chosen from the repos and files the answer names (`_backing` in `chat_service.py`), and it is empty unless the reply is an answer. `done` carries the final text (the same as the streamed tokens), `kind` (`answer`, `private`, `not_covered` or `off_topic`), any booking widget data, `truncated` and timings.
 9. A trace with timings and the sources is saved in the background.
 
 ## Voice
@@ -93,7 +93,7 @@ GitHub does not redeliver a failed webhook on its own. A sweep at start-up and e
 
 | Down | What happens |
 |---|---|
-| Gateway | With `HF_TOKEN`, a direct call to the HF router, capped per minute. Without it: no first token in time gives `model_busy` with a time to retry; a refused connection or 5xx gives `model_unavailable`. |
+| Gateway | With `HF_TOKEN`, a direct call to the HF router, capped per minute (with `GATEWAY_URL` set empty, every call goes that way). Without it: no first token in time gives `model_busy` with a time to retry; a refused connection or 5xx gives `model_unavailable`. |
 | Postgres | Chat still answers. No traces, the webhook returns 500, status fields are null, `/ready` fails. A delivery lost this way is picked up by the next push or the daily sweep. |
 | Qdrant | `/ready` fails. Answers go on with no retrieved context, so calendar and general questions still work and code questions get no sources. |
 | GitHub | Index jobs retry with backoff; a rate limit waits until its reset time. A live code read gives up after 3 s and the answer uses the card. |
