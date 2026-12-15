@@ -47,6 +47,11 @@ def _top_k(default: int) -> int:
     return value
 
 
+def _origins(raw: str) -> list[str]:
+    """A browser sends an origin as scheme://host[:port] with no slash at the end, so that is what is kept."""
+    return [o.strip().rstrip("/") for o in raw.split(",") if o.strip().rstrip("/")]
+
+
 def _load_yaml() -> dict:
     with open(BASE_DIR / "config.yaml") as f:
         return yaml.safe_load(f)
@@ -100,9 +105,7 @@ class Settings:
     index_max_attempts: int = field(default_factory=lambda: int(_env("INDEX_MAX_ATTEMPTS", "5")))
     git_sha: str = field(default_factory=_version)
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
-    allowed_origins: list[str] = field(
-        default_factory=lambda: [o.strip() for o in _env("ALLOWED_ORIGINS").split(",") if o.strip()]
-    )
+    allowed_origins: list[str] = field(default_factory=lambda: _origins(_env("ALLOWED_ORIGINS")))
 
     @property
     def booking_enabled(self) -> bool:
