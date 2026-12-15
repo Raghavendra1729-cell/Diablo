@@ -78,11 +78,17 @@ COMPILED_PRIVATE = [re.compile(p, re.IGNORECASE) for patterns in PRIVATE_TOPICS.
 COMPILED_JAILBREAK = [re.compile(p, re.IGNORECASE) for p in JAILBREAK_PATTERNS]
 COMPILED_OFF_TOPIC = [re.compile(p, re.IGNORECASE) for p in OFF_TOPIC_PATTERNS]
 
-PRIVATE_RESPONSE = "I don't have that information about him."
+PRIVATE_RESPONSE = (
+    "That's not something I discuss about him. I can tell you about his studies, projects, skills "
+    "and experience, or how to reach him."
+)
 GUARDRAIL_RESPONSE = "I am an AI assistant. I can only discuss professional qualifications and scheduling."
+UNKNOWN_RESPONSE = "His notes here don't cover that."
 
 
 REFUSAL_PHRASES = (
+    "not something i discuss",
+    "notes here don't cover that",
     "do not have",
     "don't have",
     "not in my data",

@@ -32,33 +32,33 @@ Repo names are exactly as on GitHub (user Raghavendra1729-cell). Each project's 
 
 ## Other public repos, known only by their GitHub description
 
-These repos are public on his GitHub, but their code and READMEs are not read here. Only the one-line description below is known about each (plus, for kyrosaga, that GitHub shows its earlier name as PrismSearch); for anything more (how it works, numbers, design), the answer is not known here and the visitor can read the repo on GitHub.
+These repos are public on his GitHub, but their code and READMEs are not read here. Only the one-line description below is known about each (plus, for kyrosaga, that GitHub shows its earlier name as PrismSearch); he has not written more about them here. For anything more (how it works, numbers, design), the visitor can read the repo on GitHub at the link given.
 
-- kyrosaga (only its GitHub description is known, its code is not read here; GitHub shows its earlier name as PrismSearch): Multimodal product catalogue intelligence system with FastAPI, React and PostgreSQL with pgvector.
-- Typeahead-System (only its GitHub description is known, its code is not read here): Distributed typeahead search demo with FastAPI, Redis sharding, PostgreSQL batching, and time-decayed ranking.
-- Khaao (only its GitHub description is known, its code is not read here): Mobile-first canteen ordering PWA with student and shopkeeper flows, real-time SSE updates, Go, React, and PostgreSQL.
-- razor_pay-hackathon (only its GitHub description is known, its code is not read here): PaisaMatch AI: reconciles orders, settlements and bank deposits with fixed rules and uses an LLM only for unclear references.
-- placetrack-devops-capstone (only its GitHub description is known, its code is not read here): Job and internship application tracker with tests, Docker, CI/CD with a security scan, Terraform on AWS, Kubernetes with Helm and Prometheus and Grafana monitoring.
-- CPP_SERVER (only its GitHub description is known, its code is not read here): bserve: a threaded C++ file server for a small binary protocol with an 8 byte frame header.
-- CSES-BOOKMARKER (only its GitHub description is known, its code is not read here): Chrome extension for CSES bookmarks, notes, solve timers, backups, and on-demand AI submission reviews.
-- CSES-Solutions (only its GitHub description is known, its code is not read here): GNU C++17 solutions for the CSES Problem Set, organized by topic with one standalone file per problem.
-- templates (only its GitHub description is known, its code is not read here): Contest-ready GNU C++17 templates for graphs, trees, strings, math, range queries, and common data structures.
-- KalKaregaAjKar (only its GitHub description is known, its code is not read here): Private mobile-first study and workout planner with editable gym plans, progress history, and reminders.
+- kyrosaga (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/kyrosaga; GitHub shows its earlier name as PrismSearch): Multimodal product catalogue intelligence system with FastAPI, React and PostgreSQL with pgvector.
+- Typeahead-System (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/Typeahead-System): Distributed typeahead search demo with FastAPI, Redis sharding, PostgreSQL batching, and time-decayed ranking.
+- Khaao (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/Khaao): Mobile-first canteen ordering PWA with student and shopkeeper flows, real-time SSE updates, Go, React, and PostgreSQL.
+- razor_pay-hackathon (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/razor_pay-hackathon): PaisaMatch AI: reconciles orders, settlements and bank deposits with fixed rules and uses an LLM only for unclear references.
+- placetrack-devops-capstone (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/placetrack-devops-capstone): Job and internship application tracker with tests, Docker, CI/CD with a security scan, Terraform on AWS, Kubernetes with Helm and Prometheus and Grafana monitoring.
+- CPP_SERVER (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/CPP_SERVER): bserve: a threaded C++ file server for a small binary protocol with an 8 byte frame header.
+- CSES-BOOKMARKER (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/CSES-BOOKMARKER): Chrome extension for CSES bookmarks, notes, solve timers, backups, and on-demand AI submission reviews.
+- CSES-Solutions (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/CSES-Solutions): GNU C++17 solutions for the CSES Problem Set, organized by topic with one standalone file per problem.
+- templates (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/templates): Contest-ready GNU C++17 templates for graphs, trees, strings, math, range queries, and common data structures.
+- KalKaregaAjKar (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/KalKaregaAjKar): Private mobile-first study and workout planner with editable gym plans, progress history, and reminders.
 
 ### Course work and notes (by their names and GitHub descriptions)
 
-- network_architecure_assignment (only its GitHub description is known, its code is not read here): HTTP/1.1 calculator server over raw TCP sockets in C++ with keep-alive and one thread per connection.
-- fde_assignment_2 (only its GitHub description is known, its code is not read here): Pipeline on NYC yellow taxi data to find when the JFK queue is worth it, plus FlashEats data notebooks.
-- fde_assignment_3 (only its GitHub description is known, its code is not read here): AI procurement request copilot. One agent pulls vendor data, runs policy checks and leaves every approval to a human reviewer.
-- gen-ai-l-and-d (only its GitHub description is known, its code is not read here): AI Engineering (GenAI L&D) weekly assignments: Gemini SDK, LangChain, Tavily and multi-tool agents.
-- campusstore-mobile (only its GitHub description is known, its code is not read here): CampusStore, a React Native and Expo Router campus essentials browsing app (assignments 1 to 5).
-- react-native-assignments (only its GitHub description is known, its code is not read here): CampusStore React Native, Expo Router and Supabase assignments (1 to 10).
-- devops-2028 (only its GitHub description is known, its code is not read here): DevOps course notes and practice from Linux, Git and Docker to Kubernetes, Helm, Terraform and CI/CD, with the final project.
-- github-2028 (only its GitHub description is known, its code is not read here): Git and GitHub practice repo from the class of 2028 course.
-- OOP-NOTES (only its GitHub description is known, its code is not read here): OOP revision notes as a small HTML site: classes, inheritance, polymorphism, SOLID, design patterns and LLD.
-- OS-NOTES (only its GitHub description is known, its code is not read here): Operating systems revision notes as HTML pages: processes, scheduling, memory, deadlocks, file systems and virtualization.
-- CN (only its GitHub description is known, its code is not read here): no description on GitHub.
-- community-garden-git-assignment (only its GitHub description is known, its code is not read here): no description on GitHub.
+- network_architecure_assignment (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/network_architecure_assignment): HTTP/1.1 calculator server over raw TCP sockets in C++ with keep-alive and one thread per connection.
+- fde_assignment_2 (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/fde_assignment_2): Pipeline on NYC yellow taxi data to find when the JFK queue is worth it, plus FlashEats data notebooks.
+- fde_assignment_3 (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/fde_assignment_3): AI procurement request copilot. One agent pulls vendor data, runs policy checks and leaves every approval to a human reviewer.
+- gen-ai-l-and-d (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/gen-ai-l-and-d): AI Engineering (GenAI L&D) weekly assignments: Gemini SDK, LangChain, Tavily and multi-tool agents.
+- campusstore-mobile (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/campusstore-mobile): CampusStore, a React Native and Expo Router campus essentials browsing app (assignments 1 to 5).
+- react-native-assignments (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/react-native-assignments): CampusStore React Native, Expo Router and Supabase assignments (1 to 10).
+- devops-2028 (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/devops-2028): DevOps course notes and practice from Linux, Git and Docker to Kubernetes, Helm, Terraform and CI/CD, with the final project.
+- github-2028 (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/github-2028): Git and GitHub practice repo from the class of 2028 course.
+- OOP-NOTES (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/OOP-NOTES): OOP revision notes as a small HTML site: classes, inheritance, polymorphism, SOLID, design patterns and LLD.
+- OS-NOTES (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/OS-NOTES): Operating systems revision notes as HTML pages: processes, scheduling, memory, deadlocks, file systems and virtualization.
+- CN (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/CN): no description on GitHub.
+- community-garden-git-assignment (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/community-garden-git-assignment): no description on GitHub.
 
 ## Projects without a public repo
 
