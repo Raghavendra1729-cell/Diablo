@@ -1,7 +1,5 @@
 # Decisions
 
-Each entry is one choice I made, what I turned down, and why.
-
 ## Code is read through a tool, not embedded
 
 - **Choice:** The index holds only prose: my knowledge files, READMEs and docs, one card per file and one card per repo. Code is fetched from GitHub when a question needs it, at the commit that is indexed.
