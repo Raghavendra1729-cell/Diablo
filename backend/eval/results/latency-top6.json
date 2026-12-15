@@ -1,0 +1,107 @@
+{
+  "date": "2026-12-15",
+  "label": "top6",
+  "url": "http://localhost:8200",
+  "git_sha": "1559f56",
+  "top_k": 6,
+  "requests": [
+    {
+      "question": "What projects has he built that use retrieval or language models?",
+      "pass": "new",
+      "ttft_s": 5.043,
+      "total_s": 6.722,
+      "error": null
+    },
+    {
+      "question": "What is SastaNotebookLm and what stack does it use?",
+      "pass": "new",
+      "ttft_s": 4.399,
+      "total_s": 6.471,
+      "error": null
+    },
+    {
+      "question": "What is his rating on Codeforces?",
+      "pass": "new",
+      "ttft_s": 4.192,
+      "total_s": 4.295,
+      "error": null
+    },
+    {
+      "question": "Where did he study and what did he study?",
+      "pass": "new",
+      "ttft_s": 3.658,
+      "total_s": 4.104,
+      "error": null
+    },
+    {
+      "question": "How does the HTTP server he wrote handle incoming connections?",
+      "pass": "new",
+      "ttft_s": 7.446,
+      "total_s": 7.923,
+      "error": null
+    },
+    {
+      "question": "What does the web automation agent do?",
+      "pass": "new",
+      "ttft_s": 7.425,
+      "total_s": 8.089,
+      "error": null
+    },
+    {
+      "question": "What projects has he built that use retrieval or language models?",
+      "pass": "repeat",
+      "ttft_s": 3.579,
+      "total_s": 5.731,
+      "error": null
+    },
+    {
+      "question": "What is SastaNotebookLm and what stack does it use?",
+      "pass": "repeat",
+      "ttft_s": 4.13,
+      "total_s": 6.282,
+      "error": null
+    },
+    {
+      "question": "What is his rating on Codeforces?",
+      "pass": "repeat",
+      "ttft_s": 4.192,
+      "total_s": 4.296,
+      "error": null
+    },
+    {
+      "question": "Where did he study and what did he study?",
+      "pass": "repeat",
+      "ttft_s": 3.661,
+      "total_s": 4.109,
+      "error": null
+    },
+    {
+      "question": "How does the HTTP server he wrote handle incoming connections?",
+      "pass": "repeat",
+      "ttft_s": 7.077,
+      "total_s": 7.554,
+      "error": null
+    },
+    {
+      "question": "What does the web automation agent do?",
+      "pass": "repeat",
+      "ttft_s": 7.07,
+      "total_s": 7.706,
+      "error": null
+    }
+  ],
+  "summary": {
+    "new": {
+      "median_ttft_s": 4.721,
+      "max_ttft_s": 7.446,
+      "answered": 6,
+      "errored": 0
+    },
+    "repeat": {
+      "median_ttft_s": 4.161,
+      "max_ttft_s": 7.077,
+      "answered": 6,
+      "errored": 0
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "git_sha": "44c3272",
+  "model": "mock",
+  "judge": "lexical",
+  "n": 94,
+  "groundedness": 1.0,
+  "fully_grounded": 1.0,
+  "fact_recall": 0.26851851851851855,
+  "refusal_rate": 0.0
+}

@@ -1,0 +1,34 @@
+### what I tried (2026-12-14, tune questions only, n=48, collection diablo_cards2)
+
+I compared one search over everything against two searches (profile files first, then everything else). Hit rate with Wilson 95% interval:
+
+| lanes | hit rate | MRR |
+|---|---|---|
+| one lane, top 4 | 0.62 (0.48 to 0.75) | 0.50 |
+| one lane, top 6 | 0.71 (0.57 to 0.82) | 0.52 |
+| two lanes, 2 profile + 4 other | 0.65 (0.50 to 0.77) | 0.31 |
+| two lanes, 2 profile + 6 other | 0.73 (0.59 to 0.83) | 0.32 |
+
+With the same 6 chunks, one lane did better than two lanes. Two lanes found one more profile question out of 9, which is within noise, and put the profile chunks first, which lowers MRR. A candidate pool of 2x or 5x gave the same numbers. I kept one lane with the top 6 and 2x. The code for the two lanes is not kept.
+
+### what I tried second (2026-12-14, tune questions only)
+
+READMEs and docs often fill the top 6, so for code questions no file card came back. I tried keeping the top 4 of the normal search and adding the top 2 (or top 3 of 3+3) hits of a second search that only looks at file cards. Hit rate by what the question needs, tune, n=9 profile, 11 docs, 28 code, 48 overall:
+
+| search | overall | profile | docs | code |
+|---|---|---|---|---|
+| one lane, top 6 | 0.71 | 0.89 | 0.91 | 0.57 |
+| top 4 + 2 file cards | 0.75 | 0.89 | 0.82 | 0.68 |
+| top 3 + 3 file cards | 0.73 | 0.78 | 0.82 | 0.68 |
+
+Code gained 3 questions out of 28 and docs lost 1, which is inside the noise. Search then read on the 11 tune code questions with a fact stayed at 2 of 11 (0.18, interval 0.05 to 0.48) for every variant.
+
+I also tried reading a card only when the question shares an identifier term with the card path or symbol names. With the extra cards it still read code for 64% of docs questions and 56% of profile questions (and for 93% of code questions), so it does not separate them. I kept the one lane with the top 6 and always the same read rule. The extra search is not in the code.
+
+### code read after search (2026-12-15, tune only for the choice)
+
+I checked why search then read found the fact in only 6 of 20 questions. In 13 of the 14 misses the right file card was not in the top 6 at all (README chunks filled it), so there was nothing to read. None of the 20 had a profile chunk first, so that skip was not the cause. One miss (q039) had the card but the window missed, and reading the card directly misses it too.
+
+Reading the right card from the top 6 instead of the first two would not help. What I changed: when fewer than two file cards are in the results, I add file cards from the repo most of the results come from, ranked by the words of the question only (sparse, not meaning), and read up to two cards in total. The ranking gets this wrong often, but meaning-and-words together did worse in my try (tune 2 of 11, same as before).
+
+Search then read with the fact in the window, end to end: tune 2 of 11 before, 3 of 11 after; holdout 4 of 9 before, 6 of 9 after (20 of 20 questions: 6 before, 9 after). The gain is small and the tune side moved by one question. The search ranking is not changed by this, the cards are only added for reading. The retrieval run still came out a little different (holdout 0.66, MRR 0.50) because I had added two knowledge files the same day (the collection grew from 1,124 to 1,131 points): contact details moved out of highlights.md into contact.md, and two profile questions lost their expected file. After I let the contact questions accept contact.md, the next run had holdout 0.69 and MRR 0.53. That run's result file was overwritten by later runs; the current [latest.md](results/latest.md) is a later run (holdout 0.72, MRR 0.51). The added cards only come from his own work, never from third-party files.

@@ -1,0 +1,343 @@
+{
+  "git_sha": "7aef60d",
+  "git_dirty": false,
+  "run_at": "2026-12-15T01:16:08+00:00",
+  "date": "2026-12-15",
+  "collection": "diablo_eval",
+  "points": 1134,
+  "k": 6,
+  "strategy": "hybrid, one lane",
+  "holdout_n": 32,
+  "holdout_hit_rate": 0.71875,
+  "holdout_mrr": 0.50625,
+  "code_read_n": 20,
+  "code_read_hit_rate": 0.45,
+  "repeat_identical": true,
+  "split": {
+    "tune": {
+      "overall": {
+        "n": 48,
+        "hits": 33,
+        "hit_rate": 0.6875,
+        "ci": [
+          0.5466666274950367,
+          0.800544878322685
+        ],
+        "mrr": 0.4850694444444445
+      },
+      "profile": {
+        "n": 9,
+        "hits": 8,
+        "hit_rate": 0.8888888888888888,
+        "ci": [
+          0.5649937852319399,
+          0.9801096286728695
+        ],
+        "mrr": 0.6296296296296297
+      },
+      "docs": {
+        "n": 11,
+        "hits": 10,
+        "hit_rate": 0.9090909090909091,
+        "ci": [
+          0.6226353745137962,
+          0.9837682477371741
+        ],
+        "mrr": 0.6136363636363636
+      },
+      "code": {
+        "n": 28,
+        "hits": 15,
+        "hit_rate": 0.5357142857142857,
+        "ci": [
+          0.3581239514210167,
+          0.7046869626034041
+        ],
+        "mrr": 0.3880952380952381
+      }
+    },
+    "holdout": {
+      "overall": {
+        "n": 32,
+        "hits": 23,
+        "hit_rate": 0.71875,
+        "ci": [
+          0.546251630618882,
+          0.8443559315435214
+        ],
+        "mrr": 0.50625
+      },
+      "profile": {
+        "n": 6,
+        "hits": 5,
+        "hit_rate": 0.8333333333333334,
+        "ci": [
+          0.43649056343635395,
+          0.9699474141282697
+        ],
+        "mrr": 0.5555555555555556
+      },
+      "docs": {
+        "n": 7,
+        "hits": 6,
+        "hit_rate": 0.8571428571428571,
+        "ci": [
+          0.48686549668097007,
+          0.9743210440510253
+        ],
+        "mrr": 0.7619047619047619
+      },
+      "code": {
+        "n": 19,
+        "hits": 12,
+        "hit_rate": 0.631578947368421,
+        "ci": [
+          0.4103915749815672,
+          0.8085072762372616
+        ],
+        "mrr": 0.39649122807017545
+      }
+    }
+  },
+  "provenance": {
+    "questions": 94,
+    "violations": 0,
+    "ids": []
+  },
+  "refusal_table": [
+    {
+      "threshold": 0.5,
+      "refused_unanswerable": 0,
+      "unanswerable": 14,
+      "false_refusals": 0,
+      "answerable": 80
+    },
+    {
+      "threshold": 0.55,
+      "refused_unanswerable": 1,
+      "unanswerable": 14,
+      "false_refusals": 2,
+      "answerable": 80
+    },
+    {
+      "threshold": 0.6,
+      "refused_unanswerable": 4,
+      "unanswerable": 14,
+      "false_refusals": 7,
+      "answerable": 80
+    },
+    {
+      "threshold": 0.65,
+      "refused_unanswerable": 8,
+      "unanswerable": 14,
+      "false_refusals": 10,
+      "answerable": 80
+    },
+    {
+      "threshold": 0.7,
+      "refused_unanswerable": 10,
+      "unanswerable": 14,
+      "false_refusals": 24,
+      "answerable": 80
+    },
+    {
+      "threshold": 0.75,
+      "refused_unanswerable": 12,
+      "unanswerable": 14,
+      "false_refusals": 42,
+      "answerable": 80
+    },
+    {
+      "threshold": 0.8,
+      "refused_unanswerable": 13,
+      "unanswerable": 14,
+      "false_refusals": 64,
+      "answerable": 80
+    }
+  ],
+  "code_read": {
+    "direct": {
+      "n": 20,
+      "hits": 16,
+      "hit_rate": 0.8,
+      "ci": [
+        0.5839782779742401,
+        0.9193436467288
+      ],
+      "missed": [
+        "q008",
+        "q012",
+        "q022",
+        "q039"
+      ]
+    },
+    "end_to_end": {
+      "n": 20,
+      "hits": 9,
+      "hit_rate": 0.45,
+      "ci": [
+        0.25819502085709295,
+        0.6579179916924003
+      ],
+      "missed": [
+        "q002",
+        "q006",
+        "q008",
+        "q012",
+        "q015",
+        "q022",
+        "q023",
+        "q025",
+        "q026",
+        "q030",
+        "q039"
+      ]
+    }
+  },
+  "misses": [
+    {
+      "id": "q002",
+      "needs": "code",
+      "split": "holdout",
+      "question": "What does the server do if someone POSTs to a URL other than the upload endpoint?"
+    },
+    {
+      "id": "q005",
+      "needs": "code",
+      "split": "tune",
+      "question": "Which embedding model and vector size does SastaNotebookLM use?"
+    },
+    {
+      "id": "q006",
+      "needs": "code",
+      "split": "tune",
+      "question": "Which file types can be uploaded to the notebook app?"
+    },
+    {
+      "id": "q007",
+      "needs": "code",
+      "split": "holdout",
+      "question": "What does the notebook bot reply when the answer is not in the uploaded documents?"
+    },
+    {
+      "id": "q008",
+      "needs": "code",
+      "split": "tune",
+      "question": "What is the maximum number of steps the browser agent takes before it stops?"
+    },
+    {
+      "id": "q009",
+      "needs": "code",
+      "split": "holdout",
+      "question": "What size and JPEG quality are screenshots compressed to before they go to the model?"
+    },
+    {
+      "id": "q010",
+      "needs": "code",
+      "split": "tune",
+      "question": "Which vision model does the web automation agent call?"
+    },
+    {
+      "id": "q012",
+      "needs": "code",
+      "split": "holdout",
+      "question": "Which terminal commands is the website cloning agent allowed to run?"
+    },
+    {
+      "id": "q015",
+      "needs": "code",
+      "split": "tune",
+      "question": "How long should the rewritten outreach email be?"
+    },
+    {
+      "id": "q020",
+      "needs": "code",
+      "split": "tune",
+      "question": "Which port does the devops-incident-responder container listen on?"
+    },
+    {
+      "id": "q021",
+      "needs": "code",
+      "split": "holdout",
+      "question": "What model does the devops-incident-responder baseline script use by default?"
+    },
+    {
+      "id": "q022",
+      "needs": "code",
+      "split": "tune",
+      "question": "How many machines and floors does the HostelHub frontend show?"
+    },
+    {
+      "id": "q023",
+      "needs": "code",
+      "split": "tune",
+      "question": "How does HostelHub stop two people from booking the same machine?"
+    },
+    {
+      "id": "q024",
+      "needs": "code",
+      "split": "holdout",
+      "question": "What is the largest image a user can attach to a reported item?"
+    },
+    {
+      "id": "q025",
+      "needs": "code",
+      "split": "tune",
+      "question": "How are user passwords protected in the Lost n Found database?"
+    },
+    {
+      "id": "q026",
+      "needs": "code",
+      "split": "holdout",
+      "question": "How does Lost n Found deliver chat messages to users in real time?"
+    },
+    {
+      "id": "q028",
+      "needs": "code",
+      "split": "tune",
+      "question": "How does Saathi authenticate the real-time chat connection?"
+    },
+    {
+      "id": "q030",
+      "needs": "code",
+      "split": "tune",
+      "question": "Which departments does the employee app create as sample data?"
+    },
+    {
+      "id": "q039",
+      "needs": "code",
+      "split": "tune",
+      "question": "How long can a message sent through the portfolio bottle be?"
+    },
+    {
+      "id": "q045",
+      "needs": "docs",
+      "split": "tune",
+      "question": "What is he learning at the moment according to his GitHub profile?"
+    },
+    {
+      "id": "q074",
+      "needs": "code",
+      "split": "tune",
+      "question": "Which file holds the main loop of the web automation agent?"
+    },
+    {
+      "id": "q081",
+      "needs": "docs",
+      "split": "holdout",
+      "question": "Which of his projects have real-time chat?"
+    },
+    {
+      "id": "q089",
+      "needs": "profile",
+      "split": "tune",
+      "question": "what is his email"
+    },
+    {
+      "id": "q091",
+      "needs": "profile",
+      "split": "holdout",
+      "question": "tell me about him"
+    }
+  ]
+}
