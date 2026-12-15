@@ -2,6 +2,12 @@
 
 Things that went wrong, what caused them and what I changed. Newest first. Most of them come from the same few days of building and testing.
 
+## Hosted model ran out of tokens, and the direct fallback had never worked
+
+- **What happened:** When the gateway started routing `main` to a hosted reasoning model, a long answer stopped mid-sentence and some asks came back with no text. With the gateway unreachable, the visitor got `model_unavailable` instead of an answer from the direct fallback.
+- **Cause:** The model's reasoning tokens count against `max_tokens`, and at 600 they sometimes used all of it. The stream ended with finish reason `length` (`truncated: true`) or with no text, and the empty ones went to the direct path. That path pinned the provider novita, which the router does not serve this model on, so it answered `model_not_supported`. It was the first time the fallback was run for real, and it also failed without saying why.
+- **What I changed:** Web `max_tokens` is 2000, and three asks of the same long question all finished. The provider pin is gone from `direct_models`, a direct failure now logs its status and short message, and with the gateway down the direct path answered a real question.
+
 ## The test suite wiped the live database
 
 - **What happened:** I ran the integration tests while the connected stack was running. The tests reset the schema of the Postgres they were given, and that was the Postgres the running backend used, so its traces, repos and jobs rows were gone.
@@ -30,7 +36,7 @@ Things that went wrong, what caused them and what I changed. Newest first. Most 
 
 - **What happened:** A question about which languages I use streamed for almost two minutes on the 3B model, then showed "formatting issue".
 - **Cause:** The model did not stop, so the reply hit the old 1500-token cap and the JSON was cut off. The repair call then resent the whole cut-off reply and ran to the cap again.
-- **What I changed:** Web `max_tokens` is 2000. A reply that stops on the cap is kept as it streamed and marked `truncated: true`; nothing is retried or repaired.
+- **What I changed:** Web `max_tokens` is 600. A reply that stops on the cap is kept as it streamed and marked `truncated: true`; nothing is retried or repaired.
 
 ## An answer credited someone else
 
