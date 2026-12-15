@@ -1,0 +1,7 @@
+services:
+  api:
+    environment:
+      GATEWAY_URL: http://host.docker.internal:8100/v1
+      GATEWAY_KEY: ${GATEWAY_KEY:?set GATEWAY_KEY to the key the gateway gave Diablo}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

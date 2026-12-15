@@ -1,0 +1,3 @@
+# pip lists setuptools 70.3.0 in pip/_vendor/vendor.txt, but only vendors pkg_resources from it;
+# the bug is in setuptools.package_index, which is not in the image (setuptools itself is 84).
+CVE-2025-47273

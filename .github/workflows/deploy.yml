@@ -1,0 +1,82 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+      SPACE: ${{ vars.HF_SPACE }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Check settings
+        run: |
+          test -n "$HF_TOKEN" || { echo "HF_TOKEN is not set in the production environment"; exit 1; }
+          [[ "$SPACE" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "HF_SPACE must look like owner/name"; exit 1; }
+          host=$(printf '%s' "${SPACE//\//-}" | tr 'A-Z_.' 'a-z--')
+          echo "SPACE_HOST=https://${host}.hf.space" >> "$GITHUB_ENV"
+          echo "SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+
+      - name: Remember what the Space runs now
+        run: |
+          previous=$(curl -s "$SPACE_HOST/v1/status" | python3 -c "import json,sys; print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
+          if [[ "$previous" =~ ^[0-9a-f]{7,40}$ ]] && [ "$previous" != "$SHA" ] && git cat-file -e "${previous}^{commit}" 2>/dev/null; then
+            echo "PREVIOUS=$previous" >> "$GITHUB_ENV"
+          fi
+
+      - name: Push to the Space
+        id: push
+        run: |
+          echo "$SHA" > backend/VERSION
+          git add -f backend/VERSION
+          git -c user.name=deploy -c user.email=deploy@users.noreply.github.com commit -m "Deploy $SHA"
+          git -c credential.helper='!f() { echo username=user; echo "password=$HF_TOKEN"; }; f' \
+            push "https://huggingface.co/spaces/$SPACE" HEAD:main --force
+
+      - name: Smoke test
+        run: |
+          version() { curl -sf "$SPACE_HOST/v1/status" | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])" 2>/dev/null; }
+          for i in $(seq 1 60); do
+            [ "$(version)" = "$SHA" ] && break
+            sleep 10
+          done
+          test "$(version)" = "$SHA"
+          curl -sf "$SPACE_HOST/ready"
+
+      - name: Roll back
+        if: failure() && steps.push.outcome == 'success'
+        run: |
+          if [ -z "${PREVIOUS:-}" ]; then
+            echo "no earlier version known, nothing to roll back to"
+            exit 1
+          fi
+          git checkout --force "$PREVIOUS"
+          echo "$PREVIOUS" > backend/VERSION
+          git add -f backend/VERSION
+          git -c user.name=deploy -c user.email=deploy@users.noreply.github.com commit -m "Roll back to $PREVIOUS"
+          git -c credential.helper='!f() { echo username=user; echo "password=$HF_TOKEN"; }; f' \
+            push "https://huggingface.co/spaces/$SPACE" HEAD:main --force

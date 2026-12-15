@@ -1,34 +1,25 @@
-# Secrets
-.env
-*.env
+**/.env
+**/.env.*
+!**/.env.example
+**/*.env
 
-# Node
 chat-ui/node_modules/
 chat-ui/dist/
 
-# Python cache & venv
 **/__pycache__/
 **/*.pyc
 **/.venv/
 **/venv/
 **/.pytest_cache/
-**/test-env/
+**/.ruff_cache/
 
-# Models — pre-downloaded at Docker build time via pre_download.py
-# Excluding local caches avoids 1.1GB+ of duplication
-backend/data/models/
-backend/models/
-
-# Logs & temp
-backend/logs/
 *.log
-
-# Git
 .git/
-
-# Duplicate configs (root Dockerfile is the canonical one)
-backend/Dockerfile
-
-# OS junk
-.DS_Store
+**/.DS_Store
 Thumbs.db
+*.local
+*.dump
+.coverage
+htmlcov/
+.vscode/
+.idea/

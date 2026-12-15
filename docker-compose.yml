@@ -1,0 +1,70 @@
+name: diablo
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: diablo
+      POSTGRES_PASSWORD: diablo
+      POSTGRES_DB: diablo
+    ports:
+      - "${DIABLO_PG_PORT:-5434}:5432"
+    volumes:
+      - diablo_pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diablo -d diablo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.6
+    ports:
+      - "${DIABLO_QDRANT_PORT:-6335}:6333"
+    volumes:
+      - diablo_qdrant:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mock-llm:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    image: diablo:local
+    command: ["uvicorn", "mock_llm:app", "--host", "0.0.0.0", "--port", "8300"]
+    ports:
+      - "${DIABLO_MOCK_PORT:-8300}:8300"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8300/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      args:
+        GIT_SHA: ${GIT_SHA:-dev}
+    image: diablo:local
+    ports:
+      - "${DIABLO_PORT:-8200}:7860"
+    env_file:
+      - path: backend/.env
+        required: false
+    environment:
+      DATABASE_URL: postgresql://diablo:diablo@postgres:5432/diablo
+      QDRANT_URL: http://qdrant:6333
+      GATEWAY_URL: http://mock-llm:8300/v1
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+
+volumes:
+  diablo_pg:
+  diablo_qdrant:
