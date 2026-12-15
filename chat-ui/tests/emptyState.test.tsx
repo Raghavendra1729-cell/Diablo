@@ -34,6 +34,12 @@ describe('suggestionsFor', () => {
     expect(suggestionsFor({ booking: true })).toContainEqual(booking)
   })
 
+  it('labels the HTTP server question by the README it is answered from', () => {
+    const starter = SUGGESTIONS.find((s) => /HTTP server/.test(s.text))!
+    expect(starter.from).toBe('readme')
+    expect(SUGGESTIONS.map((s) => s.from)).not.toContain('code')
+  })
+
   it('leaves out questions already asked', () => {
     const first = SUGGESTIONS[0]!
     const left = suggestionsFor({ booking: false, asked: [` ${first.text.toUpperCase()} `] })

@@ -8,7 +8,7 @@ export interface Suggestion {
 export const SUGGESTIONS: Suggestion[] = [
   { text: 'Where does Linga study, and what are his grades?', from: 'resume' },
   { text: 'Which of his projects use FastAPI?', from: 'repositories' },
-  { text: 'How does his HTTP server limit how many requests it handles at once?', from: 'code' },
+  { text: 'How does his HTTP server limit how many requests it handles at once?', from: 'readme' },
   { text: 'What is his LeetCode rating?', from: 'notes' },
   { text: 'Book an interview with Linga', from: 'calendar', booking: true },
 ]
