@@ -13,10 +13,10 @@ function What({ source }: { source: Source }) {
   const { dir, name } = splitPath(source.path)
   return (
     <>
-      {group !== 'notes' && <span className="max-w-[45%] shrink-0 truncate font-semibold text-ink">{repo}</span>}
+      {group !== 'notes' && <span className="min-w-0 shrink-0 truncate font-semibold text-ink sm:max-w-[45%]">{repo}</span>}
       <span className="flex min-w-0 font-mono text-[0.8125rem] text-muted" title={source.path}>
         {group !== 'notes' && dir && <span className="min-w-0 truncate">{dir}</span>}
-        <span className="shrink-0 text-ink">{name}</span>
+        <span className="max-w-full shrink-0 truncate text-ink">{name}</span>
       </span>
     </>
   )
@@ -26,13 +26,13 @@ function Row({ source, index }: { source: Source; index: number }) {
   const href = safeUrl(source.url)
   const group = sourceGroup(source)
   const commit = commitLabel(source.sha)
-  const lines = group !== 'repo' && source.end_line > 0 ? `lines ${source.start_line}-${source.end_line}` : null
+  const lines = group === 'repo' || source.end_line <= 0 ? null : source.start_line === source.end_line ? `line ${source.start_line}` : `lines ${source.start_line}-${source.end_line}`
   const cls =
     'group flex items-start gap-3 border-l-2 border-accent py-1.5 pl-3 pr-2 rounded-r-control animate-receipt-in'
   const content = (
     <>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex min-w-0 items-baseline gap-2 text-sm">
+        <span className="flex min-w-0 flex-col text-sm sm:flex-row sm:items-baseline sm:gap-2">
           <What source={source} />
         </span>
         <span className="text-xs text-muted">

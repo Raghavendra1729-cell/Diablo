@@ -16,6 +16,8 @@ interface Props {
   onSend: (text: string) => void
   onRetry: () => void
   onTrace: (requestId: string) => void
+  // Older replies keep their text but lose Retry; only the latest turn can be retried.
+  latest?: boolean
   // Offered under a reply the notes could not back, on the latest reply only.
   nextQuestions?: Suggestion[]
 }
@@ -75,14 +77,14 @@ function NextQuestions({ items, onSend, disabled }: { items: Suggestion[]; onSen
   )
 }
 
-export const AssistantMessage = memo(function AssistantMessage({ msg, stage, disabled, onSend, onRetry, onTrace, nextQuestions }: Props) {
+export const AssistantMessage = memo(function AssistantMessage({ msg, stage, disabled, onSend, onRetry, onTrace, latest = true, nextQuestions }: Props) {
   const { state } = msg
-  const canRetry = Boolean(msg.retryText)
+  const canRetry = latest && Boolean(msg.retryText)
 
   if (state === 'notice' || state === 'error') {
     const colours = state === 'notice' ? 'bg-warn-bg text-warn' : 'bg-danger-bg text-danger'
     return (
-      <div role={state === 'error' ? 'alert' : undefined} className={`flex flex-col items-start gap-3 rounded-box px-4 py-3 text-sm ${colours}`}>
+      <div className={`flex flex-col items-start gap-3 rounded-box px-4 py-3 text-sm ${colours}`}>
         <p>{msg.content}</p>
         {canRetry && <RetryButton onRetry={onRetry} disabled={disabled} />}
       </div>

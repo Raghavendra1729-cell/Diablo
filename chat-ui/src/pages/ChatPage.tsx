@@ -126,6 +126,7 @@ export default function ChatPage() {
                       onSend={onSend}
                       onRetry={onRetry}
                       onTrace={setTraceId}
+                      latest={i === lastIndex}
                       nextQuestions={i === lastIndex ? nextQuestions : undefined}
                     />
                   ),

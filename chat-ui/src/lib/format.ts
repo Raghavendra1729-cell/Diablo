@@ -19,3 +19,5 @@ export function secondsAgo(since: number, now: number = Date.now()): string {
   const s = Math.max(0, Math.floor((now - since) / 1000))
   return `${s} ${s === 1 ? 'second' : 'seconds'} ago`
 }
+
+export const fmtDuration = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`)

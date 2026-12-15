@@ -24,7 +24,7 @@ export default function StatusPage() {
     index.reload()
   }
   const refresh = (
-    <button type="button" onClick={refreshAll} className="text-accent hover:underline">
+    <button type="button" onClick={refreshAll} className="cursor-pointer rounded-control py-1 text-accent hover:underline">
       Refresh
     </button>
   )

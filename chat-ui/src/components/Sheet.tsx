@@ -67,13 +67,13 @@ export function Sheet({ title, onClose, children }: Props) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="h-full w-full max-w-[420px] overflow-y-auto border-l border-line bg-surface p-6 shadow-sheet animate-sheet-in"
+        className="h-full w-full max-w-[420px] overflow-y-auto overscroll-contain border-l border-line bg-surface p-6 pb-[max(24px,env(safe-area-inset-bottom))] shadow-sheet animate-sheet-in"
       >
         <div className="mb-6 flex items-center justify-between gap-4">
           <h2 id={titleId} className="text-lg font-semibold text-ink">
             {title}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="cursor-pointer rounded-control p-1 text-muted hover:text-ink">
+          <button type="button" onClick={onClose} aria-label="Close" className="-m-1 flex size-9 cursor-pointer items-center justify-center rounded-control text-muted hover:text-ink">
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>

@@ -56,4 +56,14 @@ describe('Header', () => {
     const link = screen.getByRole('link', { name: 'Checking whether Diablo is up' })
     expect(link.getAttribute('href')).toBe('/status')
   })
+
+  it('says Diablo cannot be reached when /ready fails to load', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
+    render(
+      <MemoryRouter>
+        <Header />
+      </MemoryRouter>,
+    )
+    expect(await screen.findByRole('link', { name: 'Diablo cannot be reached right now' })).toBeTruthy()
+  })
 })

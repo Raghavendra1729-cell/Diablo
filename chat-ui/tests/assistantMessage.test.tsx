@@ -67,6 +67,12 @@ describe('AssistantMessage', () => {
     expect(screen.getByText(ANSWER_CUT_OFF)).toBeTruthy()
   })
 
+  it('drops Retry from an older reply', () => {
+    const full: ChatMessage = { id: 2, role: 'assistant', content: 'Something broke.', createdAt: 0, state: 'error', retryText: 'q' }
+    render(<AssistantMessage msg={full} stage={null} disabled onSend={() => {}} onRetry={() => {}} onTrace={() => {}} latest={false} />)
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
   it('retries an error', () => {
     const onRetry = vi.fn()
     show({ state: 'error', content: 'Something broke.', retryText: 'q' }, null, onRetry)

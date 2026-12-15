@@ -12,10 +12,10 @@ interface Props {
 export function Metric({ label, how, value, empty, tone, mono }: Props) {
   const color = empty ? 'text-muted' : tone === 'ok' ? 'text-ok' : tone === 'danger' ? 'text-danger' : ''
   return (
-    <div className="grid grid-cols-[1fr_auto] gap-x-4 py-3">
+    <div className="grid gap-x-6 gap-y-0.5 py-3 sm:grid-cols-[1fr_auto]">
       <dt className="text-sm font-semibold">{label}</dt>
-      <dd className={`row-span-2 text-base tabular-nums text-right ${mono ? 'font-mono' : ''} ${color}`}>{value}</dd>
-      <dd className="text-xs text-muted">{how}</dd>
+      <dd className={`text-base tabular-nums sm:row-span-2 sm:text-right ${mono ? 'font-mono' : ''} ${color}`}>{value}</dd>
+      <dd className="max-w-[60ch] text-xs text-muted">{how}</dd>
     </div>
   )
 }

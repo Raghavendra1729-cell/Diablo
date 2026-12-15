@@ -3,7 +3,7 @@ import { Header } from '@/components/Header'
 
 export default function Layout() {
   return (
-    <div className="h-dvh flex flex-col bg-paper text-ink">
+    <div className="flex h-dvh flex-col bg-paper pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-ink">
       <Header />
       <Outlet />
     </div>

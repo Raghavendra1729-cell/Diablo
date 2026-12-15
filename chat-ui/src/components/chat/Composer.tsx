@@ -57,7 +57,7 @@ export function Composer({ streaming, waking = false, unreachable = false, onSen
         <div role="status">
           {notice && <p className="mb-2 rounded-box bg-warn-bg px-3 py-2 text-sm text-warn">{notice}</p>}
         </div>
-        <div className="flex items-end gap-2 rounded-box border border-line bg-surface py-2 pr-2 pl-3 focus-within:border-accent focus-within:shadow-[0_0_0_1px_var(--color-accent)]">
+        <div className="flex items-end gap-2 rounded-box border border-edge bg-surface py-2 pr-2 pl-3 focus-within:border-accent focus-within:shadow-[0_0_0_1px_var(--color-accent)]">
           <textarea
             id={COMPOSER_ID}
             ref={ref}
