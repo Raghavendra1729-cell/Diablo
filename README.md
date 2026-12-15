@@ -92,7 +92,7 @@ The integration tests reset the Postgres they are given. Run them only against a
 
 ## How it connects to the other two projects
 
-Diablo -> my LLM gateway on 8100 -> Sasta Ollama on 8000. Diablo sends an OpenAI-format streaming request to `GATEWAY_URL` with its gateway key and the model alias `main`. The gateway checks the key, applies the rate limits and the daily budget, and routes `main` to the Hugging Face router first and then to Sasta Ollama, my own inference server for Apple Silicon. While no Hugging Face token is set in the gateway (as on my laptop today) `main` reaches Sasta Ollama. Rate limiting is only in the gateway; Diablo passes a 429 on to the visitor with the wait. If the gateway is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly with a small cap. Neither of the other two projects is deployed, and the gateway has no public repo yet.
+Diablo -> my LLM gateway on 8100 -> Sasta Ollama on 8000. Diablo sends an OpenAI-format streaming request to `GATEWAY_URL` with its gateway key and the model alias `main`. The gateway checks the key, applies the rate limits and the daily budget, and routes `main` to the Hugging Face router first and then to Sasta Ollama, my own inference server for Apple Silicon. When the gateway has no Hugging Face token, or the hosted model fails before the first byte of its answer, `main` reaches Sasta Ollama. Rate limiting is only in the gateway; Diablo passes a 429 on to the visitor with the wait. If the gateway is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly with a small cap. Neither of the other two projects is deployed, and the gateway has no public repo yet.
 
 ## Measured results
 
