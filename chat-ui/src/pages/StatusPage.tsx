@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { FeaturesSection, FreshnessSection, ProvidersSection, QualitySection, SpeedSection } from '@/components/status/StatusSections'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useIndexStatus } from '@/hooks/useIndexStatus'
 import { useStatusReport } from '@/hooks/useStatusReport'
 import { secondsAgo } from '@/lib/format'
+import { STATUS_TITLE } from '@/lib/titles'
 
 function UpdatedAgo({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now())
@@ -14,6 +16,7 @@ function UpdatedAgo({ since }: { since: number }) {
 }
 
 export default function StatusPage() {
+  useDocumentTitle(STATUS_TITLE)
   const status = useStatusReport(30_000)
   const index = useIndexStatus()
   const refreshAll = () => {

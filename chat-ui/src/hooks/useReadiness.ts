@@ -1,28 +1,47 @@
 import { useEffect, useState } from 'react'
 import { getReady } from '@/api/status'
 
-export type Readiness = 'checking' | 'starting' | 'online'
+export type Readiness = 'checking' | 'starting' | 'online' | 'unreachable'
 
-export function useReadiness(): Readiness {
-  const [state, setState] = useState<Readiness>('checking')
+export interface ReadinessState {
+  state: Readiness
+  // Known only once /ready has answered; until then nothing booking-related is offered.
+  booking: boolean
+}
+
+export function useReadiness(): ReadinessState {
+  const [value, setValue] = useState<ReadinessState>({ state: 'checking', booking: false })
 
   useEffect(() => {
     const controller = new AbortController()
     let timer: ReturnType<typeof setTimeout>
 
     const check = async () => {
-      const ready = await getReady(controller.signal).catch(() => false)
+      const report = await getReady(controller.signal).catch(() => null)
       if (controller.signal.aborted) return
-      setState(ready ? 'online' : 'starting')
-      timer = setTimeout(() => void check(), ready ? 60_000 : 5_000)
+      setValue((prev) =>
+        report
+          ? { state: report.ready ? 'online' : 'starting', booking: report.booking }
+          : { state: 'unreachable', booking: prev.booking },
+      )
+      timer = setTimeout(() => void check(), report?.ready ? 60_000 : 5_000)
     }
     void check()
+
+    const recheck = () => {
+      clearTimeout(timer)
+      void check()
+    }
+    window.addEventListener('online', recheck)
+    window.addEventListener('offline', recheck)
 
     return () => {
       controller.abort()
       clearTimeout(timer)
+      window.removeEventListener('online', recheck)
+      window.removeEventListener('offline', recheck)
     }
   }, [])
 
-  return state
+  return value
 }

@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Composer } from '@/components/chat/Composer'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown } from 'lucide-react'
+import { Composer, COMPOSER_ID } from '@/components/chat/Composer'
 import { EmptyState } from '@/components/chat/EmptyState'
 import { AssistantMessage } from '@/components/chat/AssistantMessage'
 import { UserMessage } from '@/components/chat/UserMessage'
@@ -7,10 +8,15 @@ import { Sheet } from '@/components/Sheet'
 import { KnowledgePanel } from '@/components/panel/KnowledgePanel'
 import { TraceDrawer } from '@/components/trace/TraceDrawer'
 import { useChatStream } from '@/hooks/useChatStream'
+import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useIndexStatus } from '@/hooks/useIndexStatus'
 import { useReadiness } from '@/hooks/useReadiness'
 import { useStatusReport } from '@/hooks/useStatusReport'
 import { announcementFor } from '@/lib/chatMessage'
+import { suggestionsFor } from '@/lib/suggestions'
+import { chatTitle } from '@/lib/titles'
+
+const footerButton = 'min-h-8 cursor-pointer rounded-control px-2 text-xs text-muted hover:text-ink first:-ml-2'
 
 export default function ChatPage() {
   const { messages, streaming, stage, send, retry, stop, reset } = useChatStream()
@@ -19,23 +25,54 @@ export default function ChatPage() {
   const status = useStatusReport()
   const [panelOpen, setPanelOpen] = useState(false)
   const [traceId, setTraceId] = useState<string | null>(null)
+  const [away, setAway] = useState(false)
   const scroller = useRef<HTMLElement>(null)
+  const content = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
+  const lastTop = useRef(0)
   const closeTrace = useCallback(() => setTraceId(null), [])
+  const empty = messages.length === 0
 
   useEffect(() => {
     const el = scroller.current
     if (el && pinned.current) el.scrollTop = el.scrollHeight
   }, [messages, stage])
 
+  // Content also grows without a new message (sources fading in, fonts loading).
+  useEffect(() => {
+    const el = scroller.current
+    const inner = content.current
+    if (!el || !inner || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => {
+      if (pinned.current) el.scrollTop = el.scrollHeight
+    })
+    observer.observe(inner)
+    return () => observer.disconnect()
+  }, [empty])
+
+  // Only a scroll up by the visitor unpins; growing content never does.
   const onScroll = () => {
     const el = scroller.current
-    if (el) pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120
+    if (!el) return
+    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80
+    if (atBottom) pinned.current = true
+    else if (el.scrollTop < lastTop.current - 2) pinned.current = false
+    lastTop.current = el.scrollTop
+    setAway(!pinned.current)
+  }
+
+  const jumpToLatest = () => {
+    const el = scroller.current
+    if (!el) return
+    pinned.current = true
+    setAway(false)
+    el.scrollTo({ top: el.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
   }
 
   const onSend = useCallback(
     (text: string) => {
       pinned.current = true
+      setAway(false)
       void send(text)
     },
     [send],
@@ -46,24 +83,37 @@ export default function ChatPage() {
     void retry()
   }, [retry])
 
+  const newChat = () => {
+    reset()
+    setAway(false)
+    document.getElementById(COMPOSER_ID)?.focus()
+  }
+
+  const asked = useMemo(() => messages.filter((m) => m.role === 'user').map((m) => m.content), [messages])
+  const suggestions = useMemo(() => suggestionsFor({ booking: readiness.booking }), [readiness.booking])
+  const nextQuestions = useMemo(
+    () => suggestionsFor({ booking: readiness.booking, asked }).slice(0, 3),
+    [readiness.booking, asked],
+  )
+  useDocumentTitle(chatTitle(asked[0]))
+
   const voiceNumber = status.data?.features.voice_number
   const lastIndex = messages.length - 1
-  const empty = messages.length === 0
   const announcement = announcementFor(messages[lastIndex], stage)
 
   return (
     <>
-      <div className="flex-1 min-h-0 flex max-w-[1120px] w-full mx-auto">
-        <div className="flex-1 min-w-0 flex flex-col">
-          <main ref={scroller} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 flex flex-col">
+      <div className="mx-auto flex min-h-0 w-full max-w-[1120px] flex-1">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <main ref={scroller} onScroll={onScroll} className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
             <h1 className="sr-only">Chat with Diablo</h1>
             <div aria-live="polite" className="sr-only">
               {announcement}
             </div>
             {empty ? (
-              <EmptyState onSelect={onSend} voiceNumber={voiceNumber} />
+              <EmptyState suggestions={suggestions} onSelect={onSend} voiceNumber={voiceNumber} />
             ) : (
-              <div className="mx-auto w-full max-w-[720px] space-y-8 pb-4">
+              <div ref={content} className="mx-auto w-full max-w-[720px] space-y-8 pb-4">
                 {messages.map((msg, i) =>
                   msg.role === 'user' ? (
                     <UserMessage key={msg.id} text={msg.content} />
@@ -76,47 +126,51 @@ export default function ChatPage() {
                       onSend={onSend}
                       onRetry={onRetry}
                       onTrace={setTraceId}
+                      nextQuestions={i === lastIndex ? nextQuestions : undefined}
                     />
                   ),
                 )}
               </div>
             )}
           </main>
+          {away && !empty && (
+            <button
+              type="button"
+              onClick={jumpToLatest}
+              className="absolute bottom-28 left-1/2 z-10 flex min-h-9 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs text-ink shadow-sheet"
+            >
+              <ArrowDown className="size-3.5" aria-hidden="true" />
+              Jump to latest
+            </button>
+          )}
           <Composer
             streaming={streaming}
-            waking={readiness === 'starting'}
+            waking={readiness.state === 'starting'}
+            unreachable={readiness.state === 'unreachable'}
             onSend={onSend}
             onStop={stop}
             actions={
               <>
                 {!empty && (
-                  <button
-                    type="button"
-                    onClick={reset}
-                    className="text-xs text-muted hover:text-ink rounded-control cursor-pointer"
-                  >
+                  <button type="button" onClick={newChat} className={footerButton}>
                     New chat
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setPanelOpen(true)}
-                  className="text-xs text-muted hover:text-ink rounded-control cursor-pointer lg:hidden"
-                >
-                  What I know
+                <button type="button" onClick={() => setPanelOpen(true)} className={`${footerButton} lg:hidden`}>
+                  What Diablo knows
                 </button>
               </>
             }
           />
         </div>
 
-        <aside className="hidden lg:block lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:p-6">
+        <aside aria-label="What Diablo knows" className="hidden lg:block lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:p-6">
           <KnowledgePanel data={index.data} unavailable={index.failed} voiceNumber={voiceNumber} />
         </aside>
       </div>
 
       {panelOpen && (
-        <Sheet title="What I know" onClose={() => setPanelOpen(false)}>
+        <Sheet title="What Diablo knows" onClose={() => setPanelOpen(false)}>
           <KnowledgePanel data={index.data} unavailable={index.failed} voiceNumber={voiceNumber} showHeading={false} />
         </Sheet>
       )}

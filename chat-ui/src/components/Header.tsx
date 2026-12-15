@@ -12,8 +12,13 @@ const READINESS: Record<Readiness, { dot: string; label: string; ariaLabel: stri
     label: 'Starting',
     ariaLabel: 'Diablo is starting up, the first answer can take a minute',
   },
+  unreachable: {
+    dot: 'bg-danger',
+    label: 'Offline',
+    ariaLabel: 'Diablo cannot be reached right now',
+  },
   checking: {
-    dot: 'bg-line',
+    dot: 'bg-muted',
     label: 'Checking',
     ariaLabel: 'Checking whether Diablo is up',
   },
@@ -27,7 +32,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   }`
 
 export function Header() {
-  const state = useReadiness()
+  const { state } = useReadiness()
   const readiness = READINESS[state]
 
   return (

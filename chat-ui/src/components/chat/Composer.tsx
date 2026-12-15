@@ -1,15 +1,18 @@
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { ArrowUp, Square } from 'lucide-react'
 
+export const COMPOSER_ID = 'composer-input'
+
 interface Props {
   streaming: boolean
   waking?: boolean
+  unreachable?: boolean
   onSend: (text: string) => void
   onStop: () => void
   actions?: ReactNode
 }
 
-export function Composer({ streaming, waking = false, onSend, onStop, actions }: Props) {
+export function Composer({ streaming, waking = false, unreachable = false, onSend, onStop, actions }: Props) {
   const [value, setValue] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
 
@@ -30,43 +33,52 @@ export function Composer({ streaming, waking = false, onSend, onStop, actions }:
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()
       submit()
+    } else if (e.key === 'Escape' && streaming) {
+      e.preventDefault()
+      onStop()
     }
   }
 
+  const notice = unreachable
+    ? 'Diablo cannot be reached right now. Questions will fail until the connection is back.'
+    : waking
+      ? 'Diablo is waking up. The first answer can take up to a minute.'
+      : null
+
   return (
     <form
-      className="shrink-0 px-4 sm:px-6 pt-2 pb-[max(16px,env(safe-area-inset-bottom))]"
+      className="shrink-0 px-4 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:pb-4"
       onSubmit={(e) => {
         e.preventDefault()
         submit()
       }}
     >
-      <div className="max-w-[720px] mx-auto">
+      <div className="mx-auto max-w-[720px]">
         <div role="status">
-          {waking && (
-            <p className="mb-2 bg-warn-bg text-warn text-sm rounded-box px-3 py-2">
-              Diablo is waking up. The first answer can take up to a minute.
-            </p>
-          )}
+          {notice && <p className="mb-2 rounded-box bg-warn-bg px-3 py-2 text-sm text-warn">{notice}</p>}
         </div>
-        <div className="flex items-end gap-2 bg-surface border border-line rounded-box px-3 py-2 focus-within:border-accent focus-within:shadow-[0_0_0_1px_var(--color-accent)]">
+        <div className="flex items-end gap-2 rounded-box border border-line bg-surface py-2 pr-2 pl-3 focus-within:border-accent focus-within:shadow-[0_0_0_1px_var(--color-accent)]">
           <textarea
+            id={COMPOSER_ID}
             ref={ref}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             onKeyDown={onKeyDown}
             maxLength={2000}
             rows={1}
-            placeholder="Ask about Linga's projects, skills or experience"
+            enterKeyHint="send"
+            placeholder="Ask about his projects, skills or studies"
             aria-label="Message"
-            className="flex-1 min-w-0 bg-transparent resize-none py-1 text-base text-ink placeholder:text-muted focus:outline-none!"
+            aria-describedby="composer-hint"
+            className="min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base text-ink placeholder:text-muted focus:outline-none!"
           />
           {streaming ? (
             <button
               type="button"
               onClick={onStop}
-              aria-label="Stop"
-              className="size-8 shrink-0 rounded-control bg-surface border border-line text-ink flex items-center justify-center cursor-pointer"
+              aria-label="Stop the answer"
+              title="Stop (Esc)"
+              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-line bg-paper text-ink hover:border-ink"
             >
               <Square className="size-3 fill-current" aria-hidden="true" />
             </button>
@@ -75,16 +87,16 @@ export function Composer({ streaming, waking = false, onSend, onStop, actions }:
               type="submit"
               disabled={!value.trim()}
               aria-label="Send"
-              className="size-8 shrink-0 rounded-control bg-accent text-accent-ink flex items-center justify-center cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-control bg-accent text-accent-ink disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ArrowUp className="size-4" aria-hidden="true" />
             </button>
           )}
         </div>
-        <div className="mt-2 flex items-center justify-between gap-4 text-xs text-muted">
-          <div className="flex items-center gap-4">{actions}</div>
-          <span className="hidden [@media(hover:hover)]:inline">
-            Enter to send, Shift+Enter for a new line
+        <div className="mt-1.5 flex min-h-8 items-center justify-between gap-4 text-xs text-muted">
+          <div className="flex items-center gap-1 whitespace-nowrap">{actions}</div>
+          <span id="composer-hint" className="hidden text-right sm:[@media(pointer:fine)]:inline">
+            {streaming ? 'Esc to stop' : 'Enter to send, Shift+Enter for a new line'}
           </span>
         </div>
       </div>

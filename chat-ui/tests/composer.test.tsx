@@ -50,7 +50,7 @@ describe('Composer', () => {
     render(<Composer streaming waking={false} onSend={() => {}} onStop={onStop} />)
 
     expect(screen.queryByRole('button', { name: 'Send' })).toBeNull()
-    const stopButton = screen.getByRole('button', { name: 'Stop' })
+    const stopButton = screen.getByRole('button', { name: 'Stop the answer' })
     fireEvent.click(stopButton)
 
     expect(onStop).toHaveBeenCalledTimes(1)
