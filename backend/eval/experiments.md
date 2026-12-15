@@ -73,3 +73,18 @@ The earlier 15 questions were not written down, so I wrote 15 of the same kinds 
 | notes + repos named in any form or by a file | 100 | 36 | 0 |
 
 The only answer that changed is the HTTP-server one: it now shows the README chunks, the repo card and `server.py` (5 back it) and also `testing/client.py` and the security part of the README (2 do not). The FastAPI answer named six repos this time, and the context held chunks of only two of them (the Diablo repo card and the razor_pay-hackathon README) plus notes; both rules showed all six of its chips, so I could not reproduce "four named, one shown". Most chips that do not back an answer are notes chunks, which both rules always keep (for example the resume's header under the CGPA answer). Kept the new rule.
+
+### which sources to show, third try (2026-12-15)
+
+Three kinds of answer still lost their repo rows. A follow-up ("Does it support keep-alive connections?" after an HTTP-server turn) answered from the README and said "the README", so no repo was named and only notes were listed. An answer about a repo the question names in full ("How does his Typeahead-System rank suggestions?") said "the system" and listed one notes chunk. And a notes chunk was always listed, also under an answer that used none of it. The new rule: a repo counts as named when the answer or the question names it, and for a follow-up the two questions before it count as part of the question, the same way the search query is built. A notes chunk is listed when no repo is, or when the answer has at least three words that are in that chunk and in none of the listed repo chunks.
+
+I asked 12 questions once before and once after against the hosted model on `diablo_v3`: the HTTP-server starter, the keep-alive follow-up, a six-part question about ExpenseTracker and HostelHub, email, CGPA, SastaNotebookLm, Lost-n-Found against SmartMenuApp, kyrosaga and Typeahead-System (both indexed today), a "what database does it use?" follow-up, the FastAPI list, and the TA work. The answers of the two runs were close but not word for word. I judged each row by its file and lines against what the answer states, without opening every chunk, so the middle column is rough.
+
+| rule | rows shown | do not back the answer | backing rows missing |
+|---|---|---|---|
+| notes + repos the answer names | 66 | 21 | 7 |
+| repos the answer or question names, notes only when used | 72 | 19 | 0 |
+
+The 7 missing rows were the README chunks under the keep-alive answer and the README chunks and `routes.py` under the Typeahead answer; both answers now list them. The rows that still do not back an answer are mostly the two files read for code when the question is not about code (`index.html`, `tsconfig.json`, a Dockerfile, two uploaded JSON files) and notes chunks under an answer that is all notes (the CGPA and TA answers list five or six notes chunks and use two or three). The six-part question kept its ExpenseTracker and HostelHub rows in both runs, so I could not reproduce it showing only notes.
+
+The starter "How does his HTTP server limit how many requests it handles at once?" got `server.py` in both runs, read from line 1, and both answers took the 10 worker threads from the README; the second also cited `server.py`. So the file is found and read, but the lines read are the top of the file, not always the ones with the pool size, and the model leans on the README. Code is not read at all when the first search result is one of my notes, which may be what happened in the run that showed no code row. I would not promise a code row for this starter.
