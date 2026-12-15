@@ -32,3 +32,16 @@ I checked why search then read found the fact in only 6 of 20 questions. In 13 o
 Reading the right card from the top 6 instead of the first two would not help. What I changed: when fewer than two file cards are in the results, I add file cards from the repo most of the results come from, ranked by the words of the question only (sparse, not meaning), and read up to two cards in total. The ranking gets this wrong often, but meaning-and-words together did worse in my try (tune 2 of 11, same as before).
 
 Search then read with the fact in the window, end to end: tune 2 of 11 before, 3 of 11 after; holdout 4 of 9 before, 6 of 9 after (20 of 20 questions: 6 before, 9 after). The gain is small and the tune side moved by one question. The search ranking is not changed by this, the cards are only added for reading. The retrieval run still came out a little different (holdout 0.66, MRR 0.50) because I had added two knowledge files the same day (the collection grew from 1,124 to 1,131 points): contact details moved out of highlights.md into contact.md, and two profile questions lost their expected file. After I let the contact questions accept contact.md, the next run had holdout 0.69 and MRR 0.53. That run's result file was overwritten by later runs; the current [latest.md](results/latest.md) is a later run (holdout 0.72, MRR 0.51). The added cards only come from his own work, never from third-party files.
+
+### a place for my notes (2026-12-15)
+
+"what's his email?" got six repo docs (one with a `NOTIFY_EMAIL` setting) and no note, though contact.md answers it; contact.md was 8th by meaning and not in the top 8 by words. Before, my notes were only added when the question named a repo (the best two, in the last places). I compared rules on the same collection ([notes-slot.json](results/notes-slot.json)):
+
+| rule | tune hit rate, MRR | holdout hit rate, MRR |
+|---|---|---|
+| before | 0.69, 0.48 | 0.72, 0.50 |
+| notes only when a note ranks first and no repo is named | 0.62, 0.46 | 0.69, 0.48 |
+| at least one note, in the last place | 0.71, 0.49 | 0.72, 0.50 |
+| at least two notes, in the last places | 0.65, 0.47 | 0.69, 0.49 |
+
+Keeping only notes when a note ranks first dropped docs questions on tune from 0.91 to 0.64, so I did not keep it. One note in the last place found every profile question on tune (9 of 9, before 8 of 9) and lost one docs question; holdout did not change. I kept that one. The same day I added a list of my other public repos with their GitHub descriptions to project_index.md, so a question about a repo that is not indexed finds a line about it; the run after that is in [latest.md](results/latest.md) (holdout 0.72, MRR 0.50).

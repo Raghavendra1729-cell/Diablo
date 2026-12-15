@@ -1,0 +1,13 @@
+{
+  "date": "2026-12-15",
+  "collection": "diablo_eval, backend/data before the list of other public repos was added",
+  "k": 6,
+  "format": "split -> group -> [hit rate, MRR, n]",
+  "variants": {
+    "before: notes only added when a repo is named (best two)": {"tune": {"overall": [0.69, 0.48, 48], "profile": [0.89, 0.63, 9], "docs": [0.91, 0.6, 11], "code": [0.54, 0.39, 28]}, "holdout": {"overall": [0.72, 0.5, 32], "profile": [0.83, 0.56, 6], "docs": [0.86, 0.71, 7], "code": [0.63, 0.4, 19]}},
+    "notes only, when a note ranks first and no repo is named": {"tune": {"overall": [0.62, 0.46, 48], "profile": [0.89, 0.63, 9], "docs": [0.64, 0.52, 11], "code": [0.54, 0.39, 28]}, "holdout": {"overall": [0.69, 0.48, 32], "profile": [0.83, 0.56, 6], "docs": [0.71, 0.64, 7], "code": [0.63, 0.4, 19]}},
+    "at least one note, in the last place (kept)": {"tune": {"overall": [0.71, 0.49, 48], "profile": [1.0, 0.65, 9], "docs": [0.82, 0.58, 11], "code": [0.57, 0.4, 28]}, "holdout": {"overall": [0.72, 0.5, 32], "profile": [0.83, 0.56, 6], "docs": [0.86, 0.71, 7], "code": [0.63, 0.4, 19]}},
+    "at least two notes, in the last places": {"tune": {"overall": [0.65, 0.47, 48], "profile": [1.0, 0.65, 9], "docs": [0.82, 0.58, 11], "code": [0.46, 0.38, 28]}, "holdout": {"overall": [0.69, 0.49, 32], "profile": [0.83, 0.56, 6], "docs": [0.86, 0.71, 7], "code": [0.58, 0.39, 19]}},
+    "at least one note, and notes only when a note ranks first": {"tune": {"overall": [0.62, 0.46, 48], "profile": [1.0, 0.65, 9], "docs": [0.55, 0.5, 11], "code": [0.54, 0.39, 28]}, "holdout": {"overall": [0.69, 0.48, 32], "profile": [0.83, 0.56, 6], "docs": [0.71, 0.64, 7], "code": [0.63, 0.4, 19]}}
+  }
+}

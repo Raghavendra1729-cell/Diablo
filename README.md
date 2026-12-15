@@ -93,7 +93,7 @@ Diablo -> my LLM gateway on 8100 -> Sasta Ollama on 8000. Diablo sends an OpenAI
 
 ## Measured results
 
-- Retrieval, holdout questions: hit rate 0.72 (0.55 to 0.84, n=32), MRR 0.51. Full tables with intervals: [backend/eval/results/latest.md](backend/eval/results/latest.md). What I tried and dropped: [backend/eval/experiments.md](backend/eval/experiments.md).
+- Retrieval, holdout questions: hit rate 0.72 (0.55 to 0.84, n=32), MRR 0.50. Full tables with intervals: [backend/eval/results/latest.md](backend/eval/results/latest.md). What I tried and dropped: [backend/eval/experiments.md](backend/eval/experiments.md).
 - Time to first word with the local 3B model through the gateway: median 4.72 s on six new questions and 4.16 s on the same six again with top 6 context ([latency-top6.json](backend/eval/results/latency-top6.json)); 2.92 s and 2.87 s with top 4 ([latency-top4.json](backend/eval/results/latency-top4.json)).
 - Five visitors at once, the per-visitor limit, three voice turns and the model server being stopped: [live-checks.md](backend/eval/results/live-checks.md).
 - Answers with the mock model, which only shows the pipeline works: [answers.md](backend/eval/results/answers.md).

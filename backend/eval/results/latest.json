@@ -1,15 +1,15 @@
 {
-  "git_sha": "7aef60d",
-  "git_dirty": false,
-  "run_at": "2026-12-15T01:16:08+00:00",
+  "git_sha": "de4a890",
+  "git_dirty": true,
+  "run_at": "2026-12-15T04:13:58+00:00",
   "date": "2026-12-15",
   "collection": "diablo_eval",
-  "points": 1134,
+  "points": 1145,
   "k": 6,
   "strategy": "hybrid, one lane",
   "holdout_n": 32,
   "holdout_hit_rate": 0.71875,
-  "holdout_mrr": 0.50625,
+  "holdout_mrr": 0.49583333333333335,
   "code_read_n": 20,
   "code_read_hit_rate": 0.45,
   "repeat_identical": true,
@@ -17,43 +17,43 @@
     "tune": {
       "overall": {
         "n": 48,
-        "hits": 33,
-        "hit_rate": 0.6875,
+        "hits": 34,
+        "hit_rate": 0.7083333333333334,
         "ci": [
-          0.5466666274950367,
-          0.800544878322685
+          0.5682047226383246,
+          0.8175858393813663
         ],
-        "mrr": 0.4850694444444445
+        "mrr": 0.48541666666666666
       },
       "profile": {
         "n": 9,
-        "hits": 8,
-        "hit_rate": 0.8888888888888888,
+        "hits": 9,
+        "hit_rate": 1.0,
         "ci": [
-          0.5649937852319399,
-          0.9801096286728695
+          0.7008472464490407,
+          1.0
         ],
-        "mrr": 0.6296296296296297
+        "mrr": 0.6481481481481481
       },
       "docs": {
         "n": 11,
-        "hits": 10,
-        "hit_rate": 0.9090909090909091,
+        "hits": 9,
+        "hit_rate": 0.8181818181818182,
         "ci": [
-          0.6226353745137962,
-          0.9837682477371741
+          0.5230138624217553,
+          0.9486333993289995
         ],
-        "mrr": 0.6136363636363636
+        "mrr": 0.5818181818181819
       },
       "code": {
         "n": 28,
-        "hits": 15,
-        "hit_rate": 0.5357142857142857,
+        "hits": 16,
+        "hit_rate": 0.5714285714285714,
         "ci": [
-          0.3581239514210167,
-          0.7046869626034041
+          0.390704789856154,
+          0.7349170381926877
         ],
-        "mrr": 0.3880952380952381
+        "mrr": 0.3952380952380952
       }
     },
     "holdout": {
@@ -65,7 +65,7 @@
           0.546251630618882,
           0.8443559315435214
         ],
-        "mrr": 0.50625
+        "mrr": 0.49583333333333335
       },
       "profile": {
         "n": 6,
@@ -85,7 +85,7 @@
           0.48686549668097007,
           0.9743210440510253
         ],
-        "mrr": 0.7619047619047619
+        "mrr": 0.7142857142857143
       },
       "code": {
         "n": 19,
@@ -304,12 +304,6 @@
       "question": "Which departments does the employee app create as sample data?"
     },
     {
-      "id": "q039",
-      "needs": "code",
-      "split": "tune",
-      "question": "How long can a message sent through the portfolio bottle be?"
-    },
-    {
       "id": "q045",
       "needs": "docs",
       "split": "tune",
@@ -322,16 +316,16 @@
       "question": "Which file holds the main loop of the web automation agent?"
     },
     {
+      "id": "q080",
+      "needs": "docs",
+      "split": "tune",
+      "question": "Which of his projects use React with Vite?"
+    },
+    {
       "id": "q081",
       "needs": "docs",
       "split": "holdout",
       "question": "Which of his projects have real-time chat?"
-    },
-    {
-      "id": "q089",
-      "needs": "profile",
-      "split": "tune",
-      "question": "what is his email"
     },
     {
       "id": "q091",

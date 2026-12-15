@@ -46,7 +46,7 @@ The golden set is `backend/eval/golden.yaml`: answerable questions and ones that
 - **Provenance check:** no question may get a third-party item back unless its repo is named in the question.
 - The eval runs the whole set twice and records whether the rankings were identical.
 
-The current numbers are in `backend/eval/results/latest.md`. Headline, holdout: hit rate 0.72 (0.55 to 0.84, n=32), MRR 0.51; code read after search 0.45 (0.26 to 0.66, over all 20 questions with an expected fact, not holdout only). The groups are small (some have fewer than ten questions), so the intervals are wide and I do not read much into a difference of one or two questions.
+The current numbers are in `backend/eval/results/latest.md`. Headline, holdout: hit rate 0.72 (0.55 to 0.84, n=32), MRR 0.50; code read after search 0.45 (0.26 to 0.66, over all 20 questions with an expected fact, not holdout only). The groups are small (some have fewer than ten questions), so the intervals are wide and I do not read much into a difference of one or two questions.
 
 What I tried on the tune questions and did not keep (two search lanes, a reserved file-card lane, reading a card only when the question shares a term with it) is in `backend/eval/experiments.md`.
 
@@ -87,7 +87,7 @@ I measured the time to first word through the gateway with the local 3B model, a
 
 ## Index size
 
-The eval collection `diablo_eval` had 1134 points in the recorded run ([latest.json](../backend/eval/results/latest.json)). I have no timing for a full index in a result file, so I give none.
+The eval collection `diablo_eval` had 1145 points in the recorded run ([latest.json](../backend/eval/results/latest.json)). I have no timing for a full index in a result file, so I give none.
 
 ## Push to searchable
 

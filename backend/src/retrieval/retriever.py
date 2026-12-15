@@ -139,14 +139,10 @@ def file_cards_in(repo: str, query: str, limit: int) -> list[RetrievedChunk]:
     return _to_chunks(vector_store.search_sparse_file_cards(embedder.embed_query_sparse(query), repo, limit))
 
 
-PROFILE_SLOTS = 2
-
-
 def search_for_answer(query: str) -> list[RetrievedChunk]:
-    """A question that names a repo is answered from that repo's files, which can crowd out his own notes
-    about the project, so the best two of those take the last places."""
+    """Repo files often outrank his own notes, even for a question the notes answer ("what's his email"), so
+    when none of the top results is from his notes, his best note takes the last place."""
     chunks = retrieve(query, top_k=settings.top_k)
-    if not repos_named_in(query, repo_names()) or any(c.kind == "profile" for c in chunks):
+    if not chunks or any(c.kind == "profile" for c in chunks):
         return chunks
-    notes = retrieve(query, top_k=PROFILE_SLOTS, kind="profile")
-    return [*chunks[: settings.top_k - len(notes)], *notes]
+    return [*chunks[: settings.top_k - 1], *retrieve(query, top_k=1, kind="profile")]
