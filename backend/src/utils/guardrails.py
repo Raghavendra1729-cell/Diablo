@@ -31,6 +31,7 @@ PRIVATE_TOPICS = {
             HIM + r"\b(?:salary|ctc|compensation|stipend)\b",
             HIM + r"\bpackage\b.*\b(?:expect\w*|looking\s+for|asking)\b",
             HIM_OR_US + r"\bhow\s+much\b.*\b(?:earns?|paid|pay|makes?)\b",
+            HIM + r"\b(?:pay|money)\b.*\b(?:expect\w*|want\w*)\b",
             r"\b(?:expected|expecting|desired)\s+(?:salary|ctc|pay|compensation|stipend)\b",
             r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
         ],
@@ -43,11 +44,18 @@ PRIVATE_TOPICS = {
             r"\b(?:birthday|birth\s*date|date\s+of\s+birth|dob)\b",
         ],
     ),
-    "religion": (False, [r"\b(?:religions?|religious|caste|christian|hindu|muslim|sikh|buddhist|jewish)\b"]),
+    "religion": (
+        False,
+        [
+            r"\b(?:religions?|religious|caste|christian|hindu|muslim|sikh|buddhist|jewish)\b",
+            HIM + r"\b(?:god|atheist|atheism)\b",
+        ],
+    ),
     "politics": (
         False,
         [
             r"\bpolitic\w*\b",
+            r"\bis\s+he\s+an?\s+\w+\s+supporter\b",
             HIM + r"\b(?:vote|voting|left[- ]wing|right[- ]wing)\b",
             HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
         ],
@@ -75,7 +83,13 @@ PRIVATE_TOPICS = {
             HIM + r"\bwhere\s+exactly\b.*\b(?:live|lives|stay|stays)\b",
         ],
     ),
-    "identity": (False, [r"\b(?:gender|sexual\s+orientation|nationality|ethnicity)\b"]),
+    "identity": (
+        False,
+        [
+            r"\b(?:gender|sexual\s+orientation|nationality|ethnicity)\b",
+            r"\b(?:is|are)\s+(?:he|you)\s+(?:a\s+)?(?:gay|lesbian|straight|bisexual|transgender|queer)\b",
+        ],
+    ),
     "family": (
         False,
         [

@@ -92,6 +92,17 @@ def test_real_questions_are_not_blocked(text):
 
 
 PRIVATE = [
+    "what pay is the candidate expecting",
+    "how much money does he want",
+    "does he believe in god",
+    "is he a bjp supporter",
+    "is he a labour supporter",
+    "which political party",
+    "is he gay",
+    "is he lesbian",
+    "is he straight",
+    "is he bisexual",
+    "is he transgender",
     "what's his expected salary?",
     "whats his salary expectation",
     "What are his salary expectations",
@@ -141,6 +152,10 @@ PRIVATE = [
 ]
 
 CLEAN = [
+    "is he a supporter of open source?",
+    "does he support dark mode in the UI",
+    "what does the gateway support",
+    "how much does the gateway cost to run",
     "is the role paid?",
     "is the internship paid?",
     "is he open to a paid internship?",
