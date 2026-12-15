@@ -66,6 +66,7 @@ class Settings:
     temperature_voice: float
     top_p: float
     history_limit: int
+    history_budget_chars: int
     cal_base_url: str
 
     gateway_url: str = field(default_factory=lambda: _env("GATEWAY_URL", "http://localhost:8100/v1"))
@@ -117,6 +118,8 @@ def load_settings() -> Settings:
         temperature_voice=llm["temperature_voice"],
         top_p=llm["top_p"],
         history_limit=llm["history_limit"],
+        history_budget_chars=(llm["context_tokens"] - llm["max_tokens"] - llm["prompt_reserve_tokens"])
+        * llm["chars_per_token"],
         cal_base_url=y["calendar"]["calcom_base_url"],
     )
 

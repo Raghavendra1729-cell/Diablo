@@ -182,6 +182,20 @@ def test_a_recap_sees_the_whole_conversation(client, model, retrieval):
     assert [m["content"] for m in sent[1:-1]] == [m["content"] for m in history]
 
 
+def test_a_long_recap_keeps_the_latest_turns_within_the_budget(client, model, retrieval):
+    model.says("Done.")
+    size = settings.history_budget_chars // 4
+    history = [
+        {"role": "user", "content": "q"} if i % 2 == 0 else {"role": "assistant", "content": f"{i} " + "x" * size}
+        for i in range(10)
+    ]
+    client.post("/v1/chat/stream", json={"message": "summarise everything we discussed", "history": history})
+    sent = model.requests[0]["messages"][1:-1]
+    assert 0 < len(sent) < len(history)
+    assert sum(len(m["content"]) for m in sent) <= settings.history_budget_chars
+    assert sent[-1]["content"] == history[-1]["content"]
+
+
 def test_browser_going_away_cancels_the_answer(monkeypatch):
     import asyncio
     import contextlib

@@ -18,7 +18,7 @@ from src.prompts.prompt_templates import build_messages
 from src.retrieval.code_reader import with_code
 from src.retrieval.query import rewrite
 from src.retrieval.retriever import RetrievedChunk, repo_names, search_for_answer
-from src.schemas import ChatRequest, ChatResponse
+from src.schemas import ChatRequest, ChatResponse, Message
 from src.services import booking
 from src.tools.calendar_tools import today_ist
 from src.tools.tool_executor import TOOLS, available_tools, execute_tool
@@ -159,6 +159,16 @@ def _is_recap(req: ChatRequest, question: str) -> bool:
     return bool(req.history) and bool(_RECAP.search(question))
 
 
+def _recap_history(history: list[Message]) -> list[Message]:
+    kept, used = [], 0
+    for m in reversed(history):
+        used += len(m.content)
+        if used > settings.history_budget_chars and kept:
+            break
+        kept.append(m)
+    return kept[::-1]
+
+
 async def _retrieve(req: ChatRequest, question: str) -> list[RetrievedChunk]:
     if _is_recap(req, question):
         return []
@@ -181,7 +191,7 @@ async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepar
     chunks = sorted(await with_code(chunks, req.message.strip()), key=lambda c: c.kind != "profile")
     clock.add("retrieve", t)
 
-    kept = req.history if _is_recap(req, question) else req.history[-settings.history_limit :]
+    kept = _recap_history(req.history) if _is_recap(req, question) else req.history[-settings.history_limit :]
     history = [{"role": m.role, "content": m.content} for m in kept]
     messages = build_messages(req.channel, history, question, [c.as_context() for c in chunks], today_ist())
     previous = req.history[-1].content if req.history and req.history[-1].role == "assistant" else None
