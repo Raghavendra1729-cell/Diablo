@@ -1,0 +1,94 @@
+# Testing
+
+Everything here runs without a paid model. The model is either faked inside the test or served by `backend/mock_llm.py`, a small OpenAI-format server that answers with the first lines of the context it is given. GitHub, Cal.com and Vapi are faked with respx.
+
+## Test suites
+
+| Suite | Command (in `backend/`) | Needs |
+|---|---|---|
+| Unit | `.venv/bin/pytest -q -m "not integration"` | nothing |
+| Integration | `DATABASE_URL=<throwaway Postgres> .venv/bin/pytest -q -m integration` | A Postgres of its own and Qdrant at `QDRANT_URL` |
+| Frontend | `npm test` in `chat-ui/` | nothing |
+
+CI also runs ruff check, ruff format --check, eslint, tsc, the eval gate and a Trivy scan of the image that fails on high or critical findings.
+
+**Never point the integration tests at a database that matters.** They drop and recreate the `public` schema of `DATABASE_URL`, and the default is the compose Postgres on 5434. RUNBOOK.md ("Tests") has the command for a throwaway container, and incidents.md has what happened when I got this wrong. Qdrant tests use their own `diablo_test_*` collections.
+
+What the unit tests pin down:
+
+- **Output contract.** `test_reply_stream.py`: a `TOOL:` line, or anything that could still become one, never reaches the visitor, and what is shown joined is exactly the final text; a leading `<think>` block is dropped. Tool lines are checked against strict schemas, and a tool the channel does not offer is refused.
+- **Chat.** SSE event order, the error events (`rate_limited`, `model_busy`, `model_unavailable`, `internal`), cancelling when the browser goes away, at most two model calls, the fallback sentences, no sources on refusals, `truncated` on a cut-off reply, and that the system prompt is the same for every question.
+- **Booking.** `book_meeting` runs only after the exact confirmation and a plain yes; slots in the widget come only from `check_availability`. `test_calendar_api.py` mocks Cal.com: slots in IST, a timezone parameter being ignored, the 60-day window, the cache, the 502 and 503 paths.
+- **Voice.** `test_voice_api.py`: stream and non-stream replies, the secret as Bearer or `X-Vapi-Secret`, 401 without it, spoken errors with HTTP 200, bad and oversized input, the turn deadline, nothing spoken twice, and `call.id` trust. `test_vapi_setup.py` checks the assistant the setup script would send. One known bug stays as a strict xfail: the spoken email "john at company dot c o m" is not repaired.
+- **Code reading.** `test_code_reader.py` and `test_code_in_chat.py`: only stored repo and path pairs are read, at the indexed sha; the size cap, the secrets filter, the timeout and the cache; the window lands on a named symbol; no read when the top item is a profile chunk; no `read_file` on voice.
+- **Retrieval.** The RRF fusion order, identifier splitting for BM25, follow-up rewriting, finding the repos a message names, and that a Qdrant error is raised rather than hidden.
+- **Indexing.** File filter (secrets, vendored dirs, size), the prose splitter, file and repo cards (symbols per language, dependencies, forks), the limit of 8 files at a time, GitHub client retries, and indexing `backend/data/` from the checkout.
+- **Gateway contract.** `test_llm_client.py`: bearer key, `X-Request-Id`, hashed `user`, fallback on connect error, 5xx, first-token timeout and an empty stream; `model_busy` without a fallback; no fallback on 429 or after the first token; the global fallback cap.
+- **Prompts.** `test_prompt_has_no_personal_facts.py` fails if a fact about me (a platform, school, repo or resume project name, or a number from my resume) appears in a system prompt.
+- **Scripts.** `test_register_webhooks.py` runs the webhook script against a fake GitHub: create, fix, `--check`, errors.
+
+The integration tests run the real queue against Postgres and real Qdrant collections, with GitHub faked. They cover: signatures, duplicate deliveries, `already_queued`, the 5 MB body cap, other branches ignored, two workers never taking the same repo, merged jobs running to the head, the head GitHub reports winning over the commit the push named, compare that is not found or diverged or behind giving a full index, a retry after a partial write being a full index, backoff, rate-limit waits, stuck jobs, a worker that lost its job being unable to finish it, the sweep (repos pushed after indexing, never indexed, one call per owner, GitHub down), disabling and enabling repos, provenance rules, a file shrinking, deleted, renamed, or turning into a secret, chunk 0 written last, the repo card, and the full path from a signed webhook to `retrieve()` returning the new item with the new sha.
+
+## Retrieval eval
+
+Measured on my laptop CPU, against the pinned corpus in `backend/eval/corpus.yaml` (the repos listed there at fixed commits, plus `backend/data/` of this repo read from the checkout).
+
+```
+cd backend
+QDRANT_COLLECTION=diablo_eval .venv/bin/python -m src.indexing.cli index-corpus eval/corpus.yaml
+QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.retrieval
+```
+
+The golden set is `backend/eval/golden.yaml`: answerable questions and ones that should be refused. Each is tagged with what it needs (`profile`, `docs`, `code` or `refuse`) and a split (`tune` or `holdout`). I wrote them by reading the repos, each with the file that answers it. The search returns the top 6.
+
+- **Hit rate** is the share of answerable questions with an expected file in the top 6. A code question counts when the right file card, or code from that path, comes back. **MRR** is 1 over the position of the first expected file, averaged. Both come with Wilson 95% intervals, per split and per group.
+- **Code read check:** for questions with an expected fact in code, is that fact inside the window that is read? Once with the right card given directly, and once after a normal search.
+- **Provenance check:** no question may get a third-party item back unless its repo is named in the question.
+- The eval runs the whole set twice and records whether the rankings were identical.
+
+The current numbers are in `backend/eval/results/latest.md`. Headline, holdout: hit rate 0.72 (0.55 to 0.84, n=32), MRR 0.51; code read after search 0.45 (0.26 to 0.66, over all 20 questions with an expected fact, not holdout only). The groups are small (some have fewer than ten questions), so the intervals are wide and I do not read much into a difference of one or two questions.
+
+What I tried on the tune questions and did not keep (two search lanes, a reserved file-card lane, reading a card only when the question shares a term with it) is in `backend/eval/experiments.md`.
+
+### Refusal threshold
+
+`latest.md` also has a table of how many questions would be refused at each top dense score. No threshold separates answerable from unanswerable questions well, so the app does not refuse on score. It leaves refusal to the model with the context in front of it. Whether that works needs a real model run.
+
+### The gate
+
+`backend/eval/thresholds.yaml` holds the holdout hit rate and MRR of the recorded run minus a margin of about three questions. `python -m eval.retrieval` exits 1 when a value is under its minimum, and CI fails on that. It is a regression check: it stops a change from quietly making retrieval worse. It does not say retrieval is good enough. `eval.retrieval` will not write results from a dirty tree unless given `--allow-dirty`.
+
+## Answer eval
+
+```
+QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.answers --mock
+```
+
+This runs every golden question through the real answer path with the mock model. These are not quality numbers: the mock repeats its context, so it is always grounded and almost never refuses. The run proves that retrieval, prompt building, streaming and scoring work together. Real groundedness, fact recall and refusal rate need a run against a real model:
+
+```
+GATEWAY_URL=http://localhost:8100/v1 GATEWAY_KEY=... QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.answers
+```
+
+No real-model answer run exists, so the answer thresholds in `thresholds.yaml` stay at 0 and the answer gate checks nothing. `backend/eval/results/answers.md` is the mock run on the current golden set.
+
+## Not measured
+
+- **Follow-up questions.** `backend/eval/retrieval.py` calls `search_for_answer` on each question alone, without the follow-up `rewrite`. The eval numbers do not say anything about the follow-up change (the repo name and last questions added to a short follow-up). `test_query_rewrite.py` only checks what the rewritten query looks like.
+- Answer quality with a real model, and push to searchable (both below).
+
+## Latency
+
+I measured the time to first word through the gateway with the local 3B model, asking 6 questions once ("new") and then again ("repeat"), with top 6 and top 4 chunks. Median time to first word with top 6: 4.72 s new, 4.16 s repeat ([latency-top6.json](../backend/eval/results/latency-top6.json)). With top 4: 2.92 s new, 2.87 s repeat ([latency-top4.json](../backend/eval/results/latency-top4.json)). I kept top 6 (see DECISIONS.md). A repeated question is not a full cache hit because the model server caches the prompt only up to the end of the system message, and the retrieved context is in the user message, so it is read again each time.
+
+## Live checks
+
+[live-checks.md](../backend/eval/results/live-checks.md) has the runs on the connected stack. It covers five visitors asking at the same moment, the per-visitor rate limit, three voice turns in Vapi's request shape, and what happens when the model server is stopped.
+
+## Index size
+
+The eval collection `diablo_eval` had 1134 points in the recorded run ([latest.json](../backend/eval/results/latest.json)). I have no timing for a full index in a result file, so I give none.
+
+## Push to searchable
+
+The push flow is built and tested locally with GitHub faked; it has not been deployed, and no real GitHub webhook has been registered. So there is no push-to-searchable number from real deliveries yet; the status page fills `push_to_searchable_s` once push jobs run.

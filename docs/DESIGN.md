@@ -1,0 +1,100 @@
+# Design
+
+## Picture
+
+```mermaid
+flowchart LR
+  V[Visitor browser] -->|POST /v1/chat/stream SSE| API
+  C[Caller via Vapi] -->|POST /chat/completions| API
+  GH[GitHub] -->|signed push webhook| API
+
+  subgraph API[FastAPI container]
+    R[routes] --> S[services]
+    S --> RET[retriever]
+    S --> CR[code reader]
+    S --> LLM[llm client]
+    S --> CAL[Cal.com tools]
+    W[index worker loop]
+  end
+
+  RET --> Q[(Qdrant: dense + sparse)]
+  CR -->|file at the indexed commit| RAW[raw.githubusercontent.com]
+  W --> Q
+  W -->|head, compare, trees, files, repo list| GH
+  API --> PG[(Postgres: repos, webhook_events, index_jobs, traces)]
+  W --> PG
+  LLM -->|main / small aliases| GW[Gateway]
+  LLM -.->|gateway down, HF_TOKEN set| HF[HF router direct]
+  CAL --> CC[Cal.com]
+```
+
+## Layers
+
+- `src/api/` holds the routes. They parse the request (Pydantic models in `src/schemas.py` and `src/api/schemas.py`) and shape the response. Chat, webhook, admin and status routes call a service. The calendar routes call the calendar tool directly, `/ready` checks Qdrant and Postgres itself, and the voice route runs its own streaming loop around the chat service. Messages the visitor sees are in `errors.py`.
+- `src/services/` holds the logic: `chat_service` (guardrails, retrieval, model turns, tools, answer), `booking`, `webhook_service`, `admin_service`, `status_service`, `trace_service`.
+- Below that: `retrieval/` (`retriever.py`, `query.py` for follow-ups, `code_reader.py`), `vectordb/vector_store.py`, `llm/` (`llm_client.py`, `reply_stream.py`, `output_parser.py`), `indexing/` (`github.py`, `cards.py`, `chunker.py`, `indexer.py`, `worker.py`), `db/*.py` (plain SQL), `tools/`.
+- Inside `src/`, `config.py` is the only place that reads the environment and `config.yaml`. The scripts in `backend/scripts/` read their own variables.
+
+The frontend has the same idea: `pages/` (chat, status), `components/`, `hooks/` (`useChatStream`, `useStatusReport`, `useReadiness`, `useIndexStatus`, `useCalendar`, `useCopy`), `lib/` for pure code (the SSE parser, the chat message model and how each stream event changes a message, validation of the server's payloads), and `api/` as the only code that calls `fetch`. `useChatStream` only does IO, abort and session handling; what each event does to the message is in `lib/chatMessage.ts`, which is unit tested on its own. The look is described in `chat-ui/README.md`.
+
+## What is in the index
+
+Everything indexed is prose. There are no code chunks.
+
+| kind | what | how it is split |
+|---|---|---|
+| `profile` | My knowledge files in `backend/data/` (`resume.md`, `highlights.md`, `project_index.md`) | By headings, then paragraphs, up to 1000 characters with 200 overlap |
+| `doc` | `.md` and `.mdx` files of each repo | The same way |
+| `file_card` | One per other indexed file (code, config, text): repo, path, language, line count, size, the top-level names a per-language regex finds, and dependencies for `requirements*.txt`, `pyproject.toml`, `package.json` and `pom.xml` | One item per file. The card describes the file; it does not hold its content |
+| `repo_card` | One per repo: fork or not, description, languages, dependencies, top-level folders and files, notable files, file count, last commit date and sha | Rebuilt after every index of the repo |
+
+The text that is embedded is the short repo name, the path and the text, so a question that names a repo or a file finds it. Every item has an `origin`: `own` or `third_party`. A fork is third party unless `repos.yaml` says `own_work: true`, and paths under `third_party_paths` are third party (the persona prompt files in Persona-Ai, the cloned pages in WebCloner). A repo card is always `own`, so a fork can still be found through its card.
+
+## A web question, step by step
+
+1. `POST /v1/chat/stream` checks the body and sends `meta` with the request id, then `status: retrieving`.
+2. A regex list on the input catches common prompt injection and off-topic phrasing before any model call. It is a list of patterns, not a classifier, and it is not complete.
+3. A short or pronoun follow-up ("and its tests?") is rewritten before search: `retrieval/query.py` puts the repo the conversation was about and the last two questions in front of it. No model call.
+4. The retriever embeds the query twice (bge-small dense, BM25 sparse), runs both searches with exact dense search, and fuses them with RRF. The filter keeps items that are my own work, plus items of any repo the question names. The top 6 are kept.
+5. Unless the top item is a profile chunk, the code reader takes the first two file cards in the results, fetches each file from raw.githubusercontent.com at the indexed commit, and swaps the card for an 80-line window. The window starts at a symbol the question names, or else where the most question words appear.
+6. The model call streams through the gateway. The system message is fixed per channel and per booking on or off. The date, the `<context>` block and the question go in the last user message, so the model server can reuse the cached system prompt. `ReplyStream` sends text to the browser as `token` events. If the model writes a line starting `TOOL: {json}`, that line is held back and never shown.
+7. A tool line is parsed and checked. `read_file` or `check_availability` runs, its result is added, and the model answers once more. That is at most two model calls. `book_meeting` books only when the previous assistant message was the exact confirmation for that slot and email and the visitor's message is a plain yes; otherwise Diablo asks for that confirmation.
+8. `sources` lists each item's repo, path, sha, lines, url, score, kind and origin; it is empty when the answer is a refusal. `done` carries the final text (the same as the streamed tokens), any booking widget data, `truncated` and timings.
+9. A trace with timings and the sources is saved in the background.
+
+## Voice
+
+- `POST /chat/completions` takes Vapi's custom LLM request (OpenAI format). It needs `VAPI_SECRET` as `Authorization: Bearer` or as `X-Vapi-Secret`; with no secret configured every request is 401. `scripts/vapi_setup.py` creates or updates the assistant with `model.url` set to `PUBLIC_URL`, the secret in `model.headers` as `X-Vapi-Secret`, recording off, and no server URL, prompt or tools on Vapi's side.
+- It uses the same chat service with the voice prompt, a 400-token cap and no `read_file`. Greetings and one-word replies skip retrieval. Spoken emails are normalised by `utils/email_normalizer.py`, with a call to the `small` model alias when the rules cannot repair one. Spoken "john at company dot c o m" is still not repaired; it is the one strict xfail in the tests.
+- Streaming sends each piece as the model writes it, with markdown markers removed per piece. `VOICE_TURN_DEADLINE_S` (20 s) bounds a turn: if nothing was said by then, a short spoken line is sent; if something was said, the stream ends. A turn that calls a tool waits until the tool is done. Nothing is spoken twice.
+- Bad or oversized input gets a short spoken line with HTTP 200, never a 500, so the call does not drop. Model errors and gateway limits are spoken too.
+- Barge-in is handled by Vapi: it stops the speech and sends a new request. The backend never blocks overlapping requests from one call.
+- No real Vapi call has been made (I have no Vapi account or keys yet). The endpoint is tested with requests shaped like Vapi's. What Vapi's docs say and what they leave open is in DECISIONS.md.
+
+## A push, step by step
+
+This is built and tested locally with GitHub faked; it has not been deployed, and no real GitHub webhook has been registered.
+
+1. GitHub sends a push. The webhook reads at most 5 MB of body, checks `X-Hub-Signature-256`, stores the delivery id (a repeat returns `duplicate`), ignores other branches, deleted branches and unknown or disabled repos, and queues a job. If a job for that repo is already queued it answers `already_queued` and adds nothing.
+2. The worker claims the oldest runnable job and marks the other queued jobs of that repo done, because one run to the head covers them all.
+3. The push is only a hint. The worker asks GitHub for the head of the default branch and indexes to that. It compares the last indexed sha with the head. If the compare is not "ahead" (a force push or diverged history), lists 300 or more files, or is a 404, the repo gets a full index. A full job, a repo never indexed, and a retry after a failed attempt also get a full index.
+4. For each changed file, up to 8 at a time: a changed README or doc is split again, a changed or added source file gets a new card, and a removed file loses its items. Renames are a delete plus an add. Then the repo card is rebuilt. Code itself is current because it is read at the new sha when someone asks.
+5. The repo row gets the new sha and time. The job records counts and how long it took from queued to done, which feeds `push_to_searchable_s` on the status page.
+
+GitHub does not redeliver a failed webhook on its own. A sweep at start-up and every 24 hours asks GitHub once per owner for the repo list with `pushed_at`, and queues a `sweep` job for each repo pushed after it was indexed, or never indexed. A file dropped by the secrets filter logs one line and counts in `diablo_index_secret_skips_total`.
+
+## Data
+
+- **Qdrant**, collection `diablo_index_v2` (`config.yaml`, or `QDRANT_COLLECTION`): named vectors `dense` (384) and `sparse` (BM25). Payload: repo, path, sha, blob_sha, chunk_index, start and end line, kind, origin, text; file cards also have language, lines, size, symbols and dependencies. Indexed payload fields: repo, path, kind, origin.
+- **Postgres**: `repos` (rules and what is indexed), `webhook_events` (delivery ids, 30 days), `index_jobs` (kind `push`, `full` or `sweep`), `traces` (30 days).
+- **Files**: `backend/repos.yaml` (the repo list for `rebuild`), `backend/data/` (knowledge files), `backend/eval/` (golden set, pinned corpus, thresholds, results).
+
+## What fails how
+
+| Down | What happens |
+|---|---|
+| Gateway | With `HF_TOKEN`, a direct call to the HF router, capped per minute. Without it: no first token in time gives `model_busy` with a time to retry; a refused connection or 5xx gives `model_unavailable`. |
+| Postgres | Chat still answers. No traces, the webhook returns 500, status fields are null, `/ready` fails. A delivery lost this way is picked up by the next push or the daily sweep. |
+| Qdrant | `/ready` fails. Answers go on with no retrieved context, so calendar and general questions still work and code questions get no sources. |
+| GitHub | Index jobs retry with backoff; a rate limit waits until its reset time. A live code read gives up after 3 s and the answer uses the card. |
+| Cal.com | The calendar routes return 502 and the error body stays in the log; without a key, 503 "Booking is unavailable right now." |

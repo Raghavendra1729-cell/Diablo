@@ -1,96 +1,40 @@
-# Diablo — Personal AI Chat UI
+# Diablo chat UI
 
-Chat interface for Diablo, a personal AI assistant representing **Linga Seetha Rama Raghavendra**. Built with React + Vite + Tailwind CSS v4.
+React 19, Vite, Tailwind v4 and TypeScript. Two routes: `/` (chat) and `/status`.
 
-## Features
+## Commands
 
-- **Real-time chat** — streaming-like responses from the AI backend
-- **Meeting scheduling** — interactive calendar widget with date/slot picker
-- **Booking receipts** — confirmed meetings with cancel/reschedule actions
-- **Markdown rendering** — full GFM support with syntax-highlighted code blocks
-- **Glassmorphism UI** — frosted glass panels, subtle gradients, white+blue theme
-
-## Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Framework | React 19 |
-| Build | Vite 8 |
-| Styling | Tailwind CSS v4 + shadcn/ui |
-| Components | @base-ui/react primitives |
-| Icons | lucide-react |
-| Markdown | react-markdown + remark-gfm |
-| HTTP | axios |
-
-## Getting Started
-
-```bash
-# Install dependencies
+```
 npm install
-
-# Start dev server
-npm run dev
-
-# Production build
-npm run build
-
-# Preview production build
-npm run preview
+npm run dev        # http://localhost:5175, proxies /v1, /health, /ready to http://localhost:8200
+npm run build      # tsc -b && vite build
+npm run lint
+npm run typecheck
+npm test
 ```
 
-The dev server runs on `http://localhost:5173` by default.
+The built app calls same-origin paths, so the backend serves `dist/`.
 
-## Environment
+## How it looks and why
 
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `VITE_BACKEND_URL` | `http://localhost:8000` | Backend API base URL |
+The idea is "answers with receipts". The answer is the thing a recruiter came for, so it is set as plain serif prose (Source Serif 4) with no bubble around it. The question sits in a small box on the right. Under each answer there is a short list of the files it came from: repo, path, line range and the commit, each row linking to GitHub at that commit. That list is the one part of the page I let stand out, with a thin blue edge on the left of each row. Everything else is quiet: Geist for the interface, Geist Mono for paths and hashes, one ink blue accent (#2B4ACB), 1px borders and two radii (6px for controls, 12px for boxes).
 
-Set it in `.env.local`:
+All colours, font sizes and radii are tokens in `src/index.css`. Components use the token names (`bg-surface`, `text-muted`, `rounded-box`), never hex values. The same tokens have a dark set that switches with the system setting; there is no toggle.
 
-```
-VITE_BACKEND_URL=http://localhost:8000
-```
+Motion is kept to three places: the caret while an answer streams, the source rows fading in when they arrive, and the side sheets sliding in. All three turn off with reduced motion.
 
-## Project Structure
+States I designed for: waiting for the first word ("Searching Linga's repositories", then "Writing"), rate limited (a yellow notice with the real reason, like the model budget being used up), an answer that ran too long, an error with Retry, an answer cut off or stopped, and the server waking up from a cold start (a line above the composer, and the composer stays usable). An answer that hits the length limit keeps its text and gets a short note; the backend marks it with `truncated` on the done event.
 
-```
-src/
-├── main.jsx                    # Entry point with ErrorBoundary
-├── App.jsx                     # Root layout: header, chat, input
-├── index.css                   # Theme tokens, glass classes, prose
-├── models/
-│   ├── useChat.js              # Chat state, send/receive, auto-resize
-│   └── useCalendar.js          # Slot fetching from backend
-├── components/
-│   ├── chat/
-│   │   ├── MessageBubble.jsx   # Markdown renderer + widgets
-│   │   ├── EmptyState.jsx      # Welcome screen with suggestions
-│   │   ├── TypingIndicator.jsx # Loading animation
-│   │   ├── SuggestionChip.jsx  # CTA pill buttons
-│   │   ├── StatusDot.jsx       # Online/offline indicator
-│   │   └── EdgeGlows.jsx       # Ambient background gradients
-│   ├── widgets/
-│   │   ├── BookingWidget.jsx   # Date + slot meeting scheduler
-│   │   ├── CalendarWidget.jsx  # Full calendar date picker + form
-│   │   └── BookingReceipt.jsx  # Confirmed booking with actions
-│   └── ui/
-│       ├── button.jsx          # shadcn Button (base-ui)
-│       ├── input.jsx           # shadcn Input (base-ui)
-│       └── avatar.jsx          # shadcn Avatar (base-ui)
-└── lib/
-    └── utils.js                # cn() classname helper
-```
+If the status payload has `features.voice_number`, the empty chat and the "What I know" panel show "Prefer to talk? Call ..." as a phone link. Without it they show nothing.
 
-## Backend
+## Layout
 
-The chat backend is in `../backend/` (FastAPI). The UI calls:
+- `src/api/` the only code that calls `fetch`: client, chat (SSE stream), trace, calendar, status
+- `src/lib/` pure functions: SSE parser, the chat message model and stream event handling (`chatMessage.ts`), history, response and source validation, source sorting, URLs, formatting
+- `src/hooks/` chat stream, readiness and status polling, index status, calendar, copy
+- `src/components/` chat (messages, source list, composer), the side sheet, trace drawer, knowledge panel, booking form, status sections
+- `src/pages/` ChatPage and StatusPage
 
-- `POST /v1/chat` — send message, get AI response
-- `GET /v1/calendar/slots?date=YYYY-MM-DD` — fetch available time slots
+## Accessibility
 
-## Design
-
-- **Typography**: Outfit (headings) + Inter (body)
-- **Colors**: White surfaces, blue accent (#3b82f6), slate text
-- **Theme**: Glassmorphism with backdrop blur, subtle shadows, light gradients
+Keyboard focus is a 2px accent outline everywhere. The trace drawer and the mobile "What I know" panel are dialogs: focus moves in, Tab stays inside, Escape closes, and focus goes back to the button that opened them. Screen readers get one polite live region that says the stage and then "Answer ready" (or the error), instead of the whole token stream. Inputs are 16px so phones do not zoom in on focus.
