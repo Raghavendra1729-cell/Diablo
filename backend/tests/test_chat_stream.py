@@ -4,6 +4,7 @@ import json
 
 import httpx
 
+from src.config import settings
 from tests.conftest import CONTEXT_CHUNK, stream_events as stream, tool_reply
 from tests.dates import DAY
 
@@ -168,6 +169,17 @@ def test_a_recap_of_the_conversation_searches_nothing(client, model, retrieval):
     history = [{"role": "user", "content": "what is his degree?"}, {"role": "assistant", "content": "BTech."}]
     client.post("/v1/chat/stream", json={"message": "summarise everything we discussed", "history": history})
     assert retrieval == []
+
+
+def test_a_recap_sees_the_whole_conversation(client, model, retrieval):
+    model.says("Done.")
+    history = [
+        {"role": "user" if i % 2 == 0 else "assistant", "content": f"turn {i}"}
+        for i in range(settings.history_limit + 4)
+    ]
+    client.post("/v1/chat/stream", json={"message": "summarise everything we discussed", "history": history})
+    sent = model.requests[0]["messages"]
+    assert [m["content"] for m in sent[1:-1]] == [m["content"] for m in history]
 
 
 def test_browser_going_away_cancels_the_answer(monkeypatch):

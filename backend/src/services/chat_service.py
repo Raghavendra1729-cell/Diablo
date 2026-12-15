@@ -155,8 +155,12 @@ def _search(req: ChatRequest, question: str) -> list[RetrievedChunk]:
     return search_for_answer(rewrite(question, req.history[-settings.history_limit :], repo_names()))
 
 
+def _is_recap(req: ChatRequest, question: str) -> bool:
+    return bool(req.history) and bool(_RECAP.search(question))
+
+
 async def _retrieve(req: ChatRequest, question: str) -> list[RetrievedChunk]:
-    if req.history and _RECAP.search(question):
+    if _is_recap(req, question):
         return []
     if req.channel == "voice" and _SKIP_RETRIEVAL.match(question):
         return []
@@ -177,7 +181,8 @@ async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepar
     chunks = sorted(await with_code(chunks, req.message.strip()), key=lambda c: c.kind != "profile")
     clock.add("retrieve", t)
 
-    history = [{"role": m.role, "content": m.content} for m in req.history[-settings.history_limit :]]
+    kept = req.history if _is_recap(req, question) else req.history[-settings.history_limit :]
+    history = [{"role": m.role, "content": m.content} for m in kept]
     messages = build_messages(req.channel, history, question, [c.as_context() for c in chunks], today_ist())
     previous = req.history[-1].content if req.history and req.history[-1].role == "assistant" else None
     return _Prepared(question, chunks, messages, previous)
