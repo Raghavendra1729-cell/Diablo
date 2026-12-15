@@ -49,6 +49,9 @@ The second line fills Qdrant from the pinned corpus the eval uses (my repos at f
 With the real model, start the gateway and Sasta Ollama first, make a key for Diablo in the gateway, then:
 
 ```
+# in the gateway folder
+docker compose exec -T gateway python -m scripts.seed_key --name diablo-local --rpm 120 --tpm 60000 --daily 5000000 --user-rpm 10
+
 export GATEWAY_KEY=<diablo key from the gateway>
 GIT_SHA=$(git rev-parse --short HEAD) docker compose -f docker-compose.yml -f docker-compose.connected.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.connected.yml exec api python -m src.indexing.cli index-corpus eval/corpus.yaml   # first time only
