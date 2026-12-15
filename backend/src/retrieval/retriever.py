@@ -12,6 +12,7 @@ REPO_NAMES_TTL_S = 60
 RRF_K = 2
 HYBRID_CANDIDATES = 2
 MIN_PARTS = 3
+MAX_PARTS = 6
 MAX_MULTI_PART_CHUNKS = 8
 _LEAD_IN = re.compile(r"^[^:?\n]{0,40}:\s+")
 _NUMBERED = re.compile(r"(?:^|\s)\(?\d{1,2}[).:]\s+")
@@ -162,10 +163,11 @@ def _one_search(query: str, top_k: int) -> list[RetrievedChunk]:
 def search_for_answer(query: str) -> list[RetrievedChunk]:
     """Repo files often outrank his own notes, even for a question the notes answer ("what's his email"), so
     when none of the top results is from his notes, his best note takes the last place. A message with three
-    or more questions is searched one question at a time, taking the best results of each in turn, because
-    one search over all of them found chunks for only some of the parts."""
+    to six questions is searched one question at a time, taking the best results of each in turn, because one
+    search over all of them found chunks for only some of the parts. More than six is one search, as before, so
+    a message full of question marks cannot make dozens of searches."""
     parts = question_parts(query)
-    if len(parts) < MIN_PARTS:
+    if not MIN_PARTS <= len(parts) <= MAX_PARTS:
         return _one_search(query, settings.top_k)
     budget = min(max(settings.top_k, 2 * len(parts)), MAX_MULTI_PART_CHUNKS)
     found = [_one_search(part, settings.top_k) for part in parts]

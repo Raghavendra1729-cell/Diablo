@@ -60,3 +60,11 @@ def test_a_lead_in_before_the_questions_is_not_searched():
         "what's his rating",
         "does he know Docker?",
     ]
+
+
+def test_a_message_with_many_questions_is_one_search(monkeypatch):
+    queries = []
+    monkeypatch.setattr(retriever, "retrieve", lambda q, *, top_k=None, kind=None, **_: queries.append(q) or [])
+    message = "what is it? " * 60
+    retriever.search_for_answer(message)
+    assert queries == [message]
