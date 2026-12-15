@@ -14,6 +14,8 @@ async def upsert_repo(
 ) -> dict:
     async with get_pool().connection() as conn:
         before = await repos.get(conn, full_name)
+        if before:
+            full_name = before["full_name"]
         repo = await repos.upsert(conn, full_name, enabled, include_paths, third_party_paths, own_work)
         if not enabled:
             await jobs.cancel_queued(conn, repo["id"], "repo disabled")

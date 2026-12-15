@@ -84,6 +84,10 @@ async def _succeed(pool: AsyncConnectionPool, job: dict, repo: dict, head: str, 
 async def _fail(pool: AsyncConnectionPool, job: dict, repo: dict, error: Exception) -> None:
     message = f"{type(error).__name__}: {error}"[:500]
     async with pool.connection() as conn:
+        enabled = (await repos.get_by_id(conn, repo["id"]))["enabled"]
+    if not enabled:
+        await asyncio.to_thread(vector_store.delete_repo, repo["full_name"])
+    async with pool.connection() as conn:
         if job["attempts"] >= settings.index_max_attempts or isinstance(error, github.TreeTruncated):
             if await jobs.fail(conn, job, message):
                 await repos.set_status(conn, repo["id"], "failed", message)

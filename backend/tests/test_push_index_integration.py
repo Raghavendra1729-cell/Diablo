@@ -517,6 +517,24 @@ def test_a_retry_after_a_partial_write_indexes_everything_again(pg, embed, store
     assert job and pgdb.query("select attempts from index_jobs order by id desc limit 1")[0]["attempts"] == 2
 
 
+def test_a_failure_after_the_repo_was_disabled_removes_its_points(pg, embed, store, gh, monkeypatch):
+    from src.vectordb import vector_store
+
+    repo = pgdb.add_repo(indexed_sha=BEFORE)
+    pgdb.add_job(repo)
+    gh.add("a.py", "a = 1\n")
+    real = worker.apply_changes
+
+    async def write_disable_crash(name, sha, changes, *rules):
+        await real(name, sha, changes, *rules)
+        pgdb.query("update repos set enabled = false where id = %s", (repo,))
+        raise RuntimeError("worker died")
+
+    monkeypatch.setattr(worker, "apply_changes", write_disable_crash)
+    pgdb.run(worker.process_one)
+    assert vector_store.repo_payloads("me/demo") == []
+
+
 def test_backoff_doubles_with_each_attempt(pg, embed, store, gh):
     repo = pgdb.add_repo(indexed_sha=BEFORE)
     job = pgdb.add_job(repo)
@@ -918,6 +936,15 @@ def test_disabling_a_repo_removes_its_points_and_its_indexed_sha(app, embed, sto
     pgdb.add_job(repo)
     pgdb.run(worker.process_one)
     assert gh.tree_calls == 3 and vector_store.repo_payloads("me/demo") != []
+
+
+def test_a_webhook_with_a_differently_cased_name_finds_the_repo_and_upsert_keeps_one_row(app, store):
+    pgdb.add_repo("Me/Demo")
+    assert push(app, repo="me/demo").status_code == 200
+    assert pgdb.query("select count(*) as n from index_jobs")[0]["n"] == 1
+    app.post("/admin/repos", json={"full_name": "me/demo", "include_paths": ["docs/"]}, headers=ADMIN)
+    rows = pgdb.query("select full_name, include_paths from repos")
+    assert rows == [{"full_name": "Me/Demo", "include_paths": ["docs/"]}]
 
 
 def _queued_kinds():

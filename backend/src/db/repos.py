@@ -2,7 +2,7 @@ from psycopg import AsyncConnection
 
 
 async def get(conn: AsyncConnection, full_name: str) -> dict | None:
-    cur = await conn.execute("select * from repos where full_name = %s", (full_name,))
+    cur = await conn.execute("select * from repos where lower(full_name) = lower(%s)", (full_name,))
     return await cur.fetchone()
 
 
