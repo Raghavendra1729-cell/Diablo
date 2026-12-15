@@ -106,6 +106,33 @@ def test_fetch_text_is_none_for_a_file_over_the_limit_without_reading_it(http_mo
     assert run(github.fetch_text(REPO, "sha1", "big.json")) == "x" * 50
 
 
+def test_fetch_text_caps_a_body_without_content_length(http_mock):
+    url = f"https://raw.githubusercontent.com/{REPO}/sha1/chunked.txt"
+
+    async def chunks():
+        yield b"x" * 30
+        yield b"x" * 30
+
+    http_mock.get(url).respond(content=chunks())
+    assert run(github.fetch_text(REPO, "sha1", "chunked.txt", 50)) is None
+
+
+def test_fetch_text_caps_the_decompressed_size_of_a_gzip_body(http_mock):
+    import gzip
+
+    url = f"https://raw.githubusercontent.com/{REPO}/sha1/bomb.txt"
+    packed = gzip.compress(b"x" * 100_000)
+    assert len(packed) < 1000
+    http_mock.get(url).respond(content=packed, headers={"content-encoding": "gzip"})
+    assert run(github.fetch_text(REPO, "sha1", "bomb.txt", 1000)) is None
+
+
+def test_fetch_text_ignores_a_malformed_content_length(http_mock):
+    url = f"https://raw.githubusercontent.com/{REPO}/sha1/odd.txt"
+    http_mock.get(url).respond(content=b"hello", headers={"content-length": "abc"})
+    assert run(github.fetch_text(REPO, "sha1", "odd.txt", 100)) == "hello"
+
+
 def test_fetch_text_returns_text_and_none_for_binary(http_mock):
     http_mock.get(f"https://raw.githubusercontent.com/{REPO}/sha1/src/a%20b.py").respond(text="print('é')\n")
     http_mock.get(f"https://raw.githubusercontent.com/{REPO}/sha1/bin.dat").respond(content=b"\xff\xfe\x00bad")

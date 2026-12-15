@@ -147,9 +147,20 @@ async def compare(repo: str, before: str, after: str) -> CompareResult:
 async def _read_capped(url: str, max_bytes: int | None) -> bytes | None:
     async with _client().stream("GET", url) as resp:
         _check(resp)
-        if max_bytes is not None and int(resp.headers.get("content-length", 0)) > max_bytes:
+        if max_bytes is None:
+            return await resp.aread()
+        try:
+            declared = int(resp.headers.get("content-length") or 0)
+        except ValueError:
+            declared = 0
+        if declared > max_bytes:
             return None
-        return await resp.aread()
+        body = bytearray()
+        async for chunk in resp.aiter_bytes():
+            body += chunk
+            if len(body) > max_bytes:
+                return None
+        return bytes(body)
 
 
 async def fetch_text(repo: str, sha: str, path: str, max_bytes: int | None = None) -> str | None:
