@@ -2,7 +2,7 @@
 Bengaluru, Karnataka | available on LinkedIn | available on LinkedIn
 LinkedIn | GitHub | LeetCode | CodeChef | AtCoder
 
-AI Engineer with deployed RAG pipelines, agentic Al systems, and scalable backend services used by real users. Solved 900+ LeetCode problems (max rating 1750, 365-day streak); ranked on Dean's List at Scaler with a 9.11 CGPA. Proficient across the full Al engineering stack LangChain, Qdrant, Gemini embeddings, vision-language models, FastAPI with a strong systems design foundation (LLD+ HLD). Seeking an AI Engineer internship.
+AI Engineer with deployed RAG pipelines, agentic Al systems, and scalable backend services used by real users. Solved 986 LeetCode problems (contest rating 1844, top 6.79%, 365-day streak); ranked on Dean's List at Scaler with a 9.07 CGPA. Proficient across the full Al engineering stack LangChain, Qdrant, Gemini embeddings, vision-language models, FastAPI with a strong systems design foundation (LLD+ HLD). Seeking an AI Engineer internship.
 
 ## Technical Skills
 * **Languages:** Python, Java, C++, TypeScript, JavaScript, SQL
@@ -24,7 +24,7 @@ AI Engineer with deployed RAG pipelines, agentic Al systems, and scalable backen
 * **Program:** Software Engineering UG Program
 * **Location:** Bengaluru, Karnataka
 * **Duration:** Aug 2024 - Aug 2028
-* **CGPA:** 9.11/10 | Honors: Dean's List
+* **CGPA:** 9.07/10 | Honors: Dean's List
 
 ## Work Experience
 
@@ -35,9 +35,9 @@ AI Engineer with deployed RAG pipelines, agentic Al systems, and scalable backen
 * Produced reusable step-by-step templates and walkthroughs, helping students build systematic debugging habits and write cleaner, modular code.
 
 ## Achievements & Coding Profiles
-* **LeetCode:** 900+ problems solved, Max Contest Rating 1750, 365-day active streak.
-* **Coding Profiles:** CodeChef: 3-Star Coder (Max Rating 1680), Codeforces: Pupil (Max Rating 1210), AtCoder: Max Rating 970.
-* **Hackathon:** Ranked 7th out of 150+ teams for "Hostel Hub", a scalable inventory management system.
+* **LeetCode:** 986 problems solved (350 easy, 552 medium, 84 hard), Contest Rating 1844 (also the max, top 6.79%, 15 contests), 365-day active streak.
+* **Coding Profiles:** CodeChef: 3-Star Coder (Highest Rating 1661), Codeforces: Pupil (Rating 1272, also the max), AtCoder: Rating 1126 (also the max, 34 rated contests).
+* **Hackathon:** Ranked 7th out of 150+ teams for "Hostel Hub", a scalable washing-machine booking and live availability system for hostel residents.
 * **Coding Contest:** Ranked 1st among all peers in an all-night algorithm sprint hosted by Scaler.
 
 ## Projects
@@ -53,12 +53,12 @@ AI Engineer with deployed RAG pipelines, agentic Al systems, and scalable backen
 * **Tech Stack:** Python, Playwright, Qwen2.5-VL-72B (Vision-Language Model), HuggingFace Inference API
 * **Links:** GitHub
 * Designed and shipped an autonomous agent that controls a real Chromium browser: screenshot -> 72B-parameter VLM inference -> JSON tool-call parsing -> Playwright execution -> loop until task completion, with zero human input mid-run.
-* Structured a 6-tool modular system (click, double-click, type, scroll-up, scroll-down, done) using a shared browser-state singleton; handles form filling, navigation, and multi-step web tasks end-to-end.
+* Structured a 7-tool modular system (click_on_screen, double_click, send_keys, press_key, scroll, wait, done) using a shared browser-state singleton; handles form filling, navigation, and multi-step web tasks end-to-end.
 
 ### Multithreaded HTTP/1.1 Server - Systems Programming
-* **Tech Stack:** Python, Socket Programming, Threading, gzip Compression
+* **Tech Stack:** Python, Socket Programming, Threading
 * **Links:** GitHub
-* Constructed a fully compliant HTTP/1.1 server from scratch: thread-pool concurrency, GET/POST routing, gzip compression, and directory-traversal security no frameworks used.
+* Constructed a fully compliant HTTP/1.1 server from scratch: thread-pool concurrency, GET/POST routing, keep-alive connections, and directory-traversal security no frameworks used.
 * Authored a 54-test regression suite covering malformed headers, path traversal attacks, large payloads, and concurrent stress loads, achieving 100% pass rate on all edge cases.
 
 ### Lost-n-Found - Full-Stack Real-Time Platform

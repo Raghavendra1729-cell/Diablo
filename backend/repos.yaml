@@ -1,0 +1,30 @@
+repos:
+  - repo: Raghavendra1729-cell/WEB-AUTOMATION-AGENT
+  - repo: Raghavendra1729-cell/SastaNotebookLm
+  - repo: Raghavendra1729-cell/WebCloner
+    # Pages cloned from other sites.
+    third_party_paths: [huggingface_clone/, scaler-clone/]
+  - repo: Raghavendra1729-cell/SGA-2
+  - repo: Raghavendra1729-cell/prompt-wars
+  - repo: Raghavendra1729-cell/Persona-Ai
+    # They speak as real people.
+    third_party_paths: [prompts.md, "persona ai backend/prompts.py", "persona ai frontend/src/data/personas.ts"]
+  - repo: Raghavendra1729-cell/devops-incident-responder
+  - repo: Raghavendra1729-cell/Portfolio
+  - repo: Raghavendra1729-cell/SST28-LLD101
+  - repo: Raghavendra1729-cell/Lost-n-Found
+  - repo: Raghavendra1729-cell/Raghavendra1729-cell
+  - repo: Raghavendra1729-cell/ecommerce
+  - repo: Raghavendra1729-cell/Saathi-App
+  - repo: Raghavendra1729-cell/Multithreaded-Http-Server
+  - repo: Raghavendra1729-cell/mlnotes
+  - repo: Raghavendra1729-cell/MiniJournal-DailyJournal
+  - repo: Raghavendra1729-cell/HostelHub
+    # A fork of a teammate's repo for a hackathon team project that is on the resume.
+    own_work: true
+  - repo: Raghavendra1729-cell/SmartMenuApp
+  - repo: Raghavendra1729-cell/OtakuNexus
+  - repo: Raghavendra1729-cell/ExpenseTracker
+  - repo: Raghavendra1729-cell/Typing-Speed
+  - repo: Raghavendra1729-cell/Diablo
+    include_paths: [backend/data/]

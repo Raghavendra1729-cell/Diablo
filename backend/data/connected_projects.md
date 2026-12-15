@@ -1,0 +1,31 @@
+# Sasta Ollama, the LLM gateway and Diablo
+
+These three projects of his work together. Diablo sends its model calls to his LLM gateway, which picks a provider for the model name, for example Sasta Ollama running the model on his Mac. All three speak the OpenAI chat completions format.
+
+## Sasta Ollama
+
+Sasta Ollama is a small LLM inference server for Apple Silicon that he wrote to understand what happens inside tools like Ollama and vLLM. It runs `mlx-community/Qwen2.5-3B-Instruct-4bit` on the Mac's GPU through Apple MLX, with a FastAPI server. The serving part is his own: the prefill and decode loop, a prefix KV cache for repeated system prompts, and continuous batching. Public repo: github.com/Raghavendra1729-cell/sasta-ollama.
+
+How its batching works: one GPU thread runs a loop. It admits the requests that are waiting, reads their prompts (several short prompts in one forward pass, a long prompt in 512-token chunks), then runs one decode step for every active request. Requests join the running batch as soon as their prompt is read and leave when they finish or the client goes away. The next step already runs on the GPU while the CPU sends out the tokens of the last one.
+
+His own batch KV cache: rows are left-padded so they share columns, and each row keeps its own position counter, so a request can join a running batch from position 0 and prefix-cache entries still fit.
+
+Correctness: at temperature 0 a request gives the same tokens alone and in a batch, except where the model's top two choices are within float16 rounding of each other. Tests on a fake model run on the CPU without weights, and a separate set of real-model tests checks same answer alone and in a batch, join, leave, cancel and the openai client.
+
+Other parts: OpenAI-compatible streaming and non-streaming, `usage`, `stop`, `/v1/models`; fields it does not implement, like `tools` or `response_format`, get a 400 that names the field. Bounded batch, queue and context, a 429 with `Retry-After` when the queue is full, cancel on client disconnect, a `/health` that never waits for the GPU, JSON logs with a request id. A React and TypeScript UI on the same port shows every generated token with its top-5 candidates, and a Load page shows the batch filling and emptying live.
+
+Limits he states: batching raises total throughput, not the speed of one request; first come, first served; one model on one Mac, not hosted anywhere. He wrote it to learn how inference servers work. On his own load test (MacBook Air M2, 15 December 2026, two scenarios called `distinct` and `shared-system`) Sasta Ollama gave more total tokens per second and a lower median time to first token than `mlx_lm.server` at every user count in both scenarios. `mlx_lm.server` had shorter longest pauses between streamed chunks at 2 and 4 users in the `distinct` scenario; he thinks a request joining his batch pauses the running ones while its prompt is read, but he did not isolate it. He did not run `mlx_lm.server` on his long-prompt scenario, so there is no comparison there. Prompts of about 2,300 tokens sent in a burst are slow on his server.
+
+## LLM gateway
+
+Every model call in his projects goes through his LLM gateway. It takes OpenAI-style chat completion requests with a gateway key, checks the key, applies rate limits and a daily token budget, picks a provider for the model name, streams the answer back, and records the token usage of each request in Postgres. He built it to keep provider keys, rate limits, budgets and failover in one place instead of in each app. It is written in Python with FastAPI, Postgres, Redis and Docker Compose, with a React and TypeScript dashboard. The gateway has no public GitHub repo yet and has never been deployed.
+
+- Keys: each app gets a `gw_` key and only its sha256 is stored. A key has requests per minute, tokens per minute, a daily token budget and an optional per-user limit.
+- Limits: one Lua script in Redis checks all the buckets together and takes from all of them or none. A 429 says which limit was hit and has a `Retry-After`.
+- Routing and failover: a model alias (`main`, `small`) maps to an ordered list of providers (Sasta Ollama, the Hugging Face router, mock providers for tests). If a provider fails before the first byte reaches the client, the next one is tried. Providers behind an open circuit breaker are skipped.
+- Usage: one row per request in Postgres with tokens, provider, status and timings, written through a bounded queue.
+- Dashboard: today's numbers, one lane per provider, keys and budgets, the request log, provider events and refused requests.
+
+## How Diablo uses them
+
+Diablo calls the gateway with its own gateway key and sends the alias `main` for chat turns, which the gateway sends to the Hugging Face router first and then to Sasta Ollama on his Mac. While no Hugging Face token is set in the gateway, as on his laptop today, `main` reaches Sasta Ollama. When the gateway refuses a request with a 429, Diablo shows the visitor how long to wait.
