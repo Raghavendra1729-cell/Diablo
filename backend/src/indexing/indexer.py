@@ -88,7 +88,8 @@ def _point(
 
 async def _prose_points(run: _Run, path: str, blob_sha: str, text: str) -> list[models.PointStruct]:
     chunks = chunk_prose(text)
-    search_texts = [f"{run.short_repo} {path}\n{c.text}" for c in chunks]
+    texts = [f"{c.heading}\n{c.text}" if c.heading else c.text for c in chunks]
+    search_texts = [f"{run.short_repo} {path}\n{t}" for t in texts]
     dense, sparse = await asyncio.to_thread(_embed, search_texts)
     common = {"sha": run.sha, "blob_sha": blob_sha, "kind": kind_of(path), "origin": run.origin(path)}
     return [
@@ -98,9 +99,9 @@ async def _prose_points(run: _Run, path: str, blob_sha: str, text: str) -> list[
             c.index,
             d,
             s,
-            {**common, "start_line": c.start_line, "end_line": c.end_line, "text": c.text},
+            {**common, "start_line": c.start_line, "end_line": c.end_line, "text": t},
         )
-        for c, d, s in zip(chunks, dense, sparse)
+        for c, t, d, s in zip(chunks, texts, dense, sparse)
     ]
 
 

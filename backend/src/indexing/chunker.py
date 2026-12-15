@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 from src.config import settings
@@ -11,6 +12,7 @@ class Chunk:
     text: str
     start_line: int
     end_line: int
+    heading: str = ""
 
 
 def _pieces(text: str, start: int, end: int, separators: list[str], size: int) -> list[tuple[int, int]]:
@@ -56,8 +58,35 @@ def _spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
+_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+
+
+def _headings(text: str) -> list[tuple[int, int, str]]:
+    """(offset, level, title) of every markdown heading outside code fences."""
+    found, offset, fenced = [], 0, False
+    for line in text.splitlines(keepends=True):
+        if line.lstrip().startswith(("```", "~~~")):
+            fenced = not fenced
+        elif not fenced and (m := _HEADING.match(line)):
+            found.append((offset, len(m.group(1)), m.group(2)))
+        offset += len(line)
+    return found
+
+
+def _heading_at(headings: list[tuple[int, int, str]], start: int) -> str:
+    """The headings a chunk starting at start sits under, so a chunk cut from the middle of a section
+    still says what it is about."""
+    path: list[tuple[int, str]] = []
+    for offset, level, title in headings:
+        if offset >= start:
+            break
+        path = [p for p in path if p[0] < level] + [(level, title)]
+    return " > ".join(title for _, title in path)
+
+
 def chunk_prose(text: str) -> list[Chunk]:
     chunks = []
+    headings = _headings(text)
     for start, end in _spans(text):
         piece = text[start:end]
         body = piece.strip()
@@ -67,5 +96,5 @@ def chunk_prose(text: str) -> list[Chunk]:
         end = start + len(body)
         start_line = text.count("\n", 0, start) + 1
         end_line = text.count("\n", 0, end - 1) + 1
-        chunks.append(Chunk(len(chunks), body, start_line, end_line))
+        chunks.append(Chunk(len(chunks), body, start_line, end_line, _heading_at(headings, start)))
     return chunks

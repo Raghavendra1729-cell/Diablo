@@ -89,3 +89,13 @@ def test_a_long_unbroken_token_is_cut_at_chunk_size(monkeypatch):
     monkeypatch.setattr(settings, "chunk_size", 50)
     monkeypatch.setattr(settings, "chunk_overlap", 0)
     assert [len(c.text) for c in chunk_prose("z" * 120)] == [50, 50, 20]
+
+
+def test_a_chunk_cut_from_a_section_keeps_its_headings(monkeypatch):
+    monkeypatch.setattr(settings, "chunk_size", 60)
+    monkeypatch.setattr(settings, "chunk_overlap", 0)
+    text = "# Three projects\n\n## Sasta Ollama\n\n" + "It batches requests. " * 6 + "\n\n```\n# not a heading\n```\n"
+    chunks = chunk_prose(text)
+    assert chunks[0].heading == "" and chunks[0].text.startswith("# Three projects")
+    assert {c.heading for c in chunks[1:]} == {"Three projects > Sasta Ollama"}
+    assert chunks[-1].text.startswith("# not a heading")

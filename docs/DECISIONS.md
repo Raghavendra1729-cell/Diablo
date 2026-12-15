@@ -126,6 +126,7 @@ Each entry is one choice I made, what I turned down, and why.
 
 - **Choice:** `src/indexing/chunker.py` splits prose itself: headings first, then paragraphs, lines and words, 1000 characters with 200 overlap.
 - **Rejected:** `langchain-text-splitters`, which pulled in about a dozen packages for one function.
+- **Headings travel with the chunk:** a chunk cut from the middle of a section starts with the headings it sits under ("Sasta Ollama, the LLM gateway and Diablo > Sasta Ollama"), in the stored text and in what is embedded. Without it, the chunk about batching in my notes never said it was about Sasta Ollama, and an answer called it "a project unnamed in the context". Files already indexed are skipped by blob sha, so an existing index only picks this up after its doc and note points are deleted and indexed again.
 
 ## Secrets are not indexed
 
