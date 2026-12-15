@@ -9,7 +9,7 @@ pinned: false
 
 # Diablo
 
-Diablo answers questions about my resume and my GitHub repos, in a web chat or on a phone call, and books an interview on my calendar when someone asks. In the web chat every answer lists the files it was built from, linked to the commit that was indexed.
+Diablo answers questions about my resume and my GitHub repos, in a web chat or on a phone call, and books an interview on my calendar when someone asks. In the web chat an answer lists the files it was built from, linked to the commit that was indexed.
 
 ![The LeetCode question answered, with the notes files it came from listed under it](docs/images/answer.png)
 
@@ -47,17 +47,17 @@ Ports can be moved with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` an
 
 ## What it looks like
 
-These screenshots are from the running app on my laptop, connected to the gateway. There is no automated browser test.
+These screenshots are from the running app on my laptop, connected to the gateway. A time shown in a screenshot is one request, not a measurement; the measured numbers are under "Measured results". There is no automated browser test.
 
 | | |
 |---|---|
 | ![Welcome screen](docs/images/welcome.png) | The welcome screen: four starting questions, and the repos in the index on the right. |
-| ![A project answer](docs/images/project-answer.png) | A question about one project's caching, answered from its README and one code file. |
+| ![A project answer](docs/images/project-answer.png) | The answer to a question about one project's caching. The next screenshot shows what that answer was built from. |
 | ![A private question](docs/images/private-question.png) | A question about salary is not answered and lists no sources; the next question is answered as usual. |
-| ![How this was answered](docs/images/how-answered.png) | "How this was answered": the time each step took and the passages the model was given. |
-| ![Status page](docs/images/status.png) | The status page: version, how fresh the index is, the holdout eval numbers, answer latency and the gateway's providers. |
+| ![How this was answered](docs/images/how-answered.png) | "How this was answered" for that answer: the time each step took and the passages the model was given (my notes, README chunks and two code windows). |
+| ![Status page](docs/images/status.png) | The top of the status page: version, how fresh the index is and the holdout eval numbers. Answer latency and the gateway's providers are further down the page. |
 | ![Phone width](docs/images/phone.png) | The same chat at phone width. |
-| ![Dark mode](docs/images/dark.png) | Dark mode follows the system setting. This is one question with six parts. |
+| ![Dark mode](docs/images/dark.png) | Dark mode follows the system setting. This is one message with several questions in it. |
 
 The project in the second screenshot is in my live index but not in the pinned eval corpus, so a fresh `index-corpus` run does not have it ([docs/DECISIONS.md](docs/DECISIONS.md), "The live index has repos the eval corpus does not").
 
@@ -117,5 +117,6 @@ GitHub push webhook -> Postgres job queue -> index worker -> Qdrant
 - Push to index is built and tested with GitHub faked; no real webhook is registered, so there is no push-to-searchable time.
 - Voice works in tests with requests shaped like Vapi's; no real Vapi call has been made.
 - The small model sometimes answers a follow-up weakly even when the right context is retrieved.
+- Answers can be wrong. In the live checks with the local 3B model one of three voice answers was wrong ([live-checks.md](backend/eval/results/live-checks.md)), and an acceptance test with recruiter-style questions on the connected stack got answers that made something up ([docs/incidents.md](docs/incidents.md)).
 
 Built with FastAPI, Qdrant, Postgres, fastembed, React with TypeScript and Tailwind, Vapi, Cal.com and Docker.
