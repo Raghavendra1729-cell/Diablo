@@ -1,94 +1,225 @@
-"""Async wrapper for strict structured output through Hugging Face Router."""
 import asyncio
 import logging
-from openai import OpenAI
-from starlette.concurrency import run_in_threadpool
-from src.api.schemas import LLMOutputSchema
-from src.config import (
-    LLM_BASE_URL,
-    LLM_MODEL,
-    LLM_MAX_TOKENS,
-    LLM_MAX_TOKENS_VOICE,
-    LLM_TEMPERATURE,
-    LLM_TEMPERATURE_VOICE,
-    LLM_TOP_P,
-    HF_TOKEN,
-)
+import time
+from collections import deque
+from dataclasses import dataclass
+from typing import AsyncIterator
+
+import httpx
+from openai import APIConnectionError, APIStatusError, AsyncOpenAI, RateLimitError
+from prometheus_client import Counter
+
+from src.config import settings
 
 logger = logging.getLogger(__name__)
 
-LLM_TIMEOUT_VOICE = 10   # aggressive; allows 2 tool turns inside 30s Vapi window
-LLM_TIMEOUT_WEB   = 25   # bound stalled provider calls before the browser gives up
+FALLBACKS = Counter("diablo_llm_fallback", "Model calls sent to the direct provider")
+CALLS = Counter("diablo_llm_calls", "Model calls", ["provider", "outcome"])
 
-_RESPONSE_FORMAT = {
-    "type": "json_schema",
-    "json_schema": {
-        "name": "diablo_response",
-        "schema": LLMOutputSchema.model_json_schema(),
-        "strict": True,
-    },
-}
+_clients: dict[str, AsyncOpenAI] = {}
+_fallback_times: deque[float] = deque()
 
 
-def get_client(timeout: int) -> OpenAI:
-    """Return OpenAI client configured for HF endpoint."""
-    # We create a new client or rely on connection pooling if possible.
-    # Creating a new client per request is fine here, or we can just pass timeout.
-    return OpenAI(
-        base_url=LLM_BASE_URL,
-        api_key=HF_TOKEN,
-        timeout=timeout,
-        max_retries=0,  # the SDK otherwise retries inside each application attempt
+class RateLimited(Exception):
+    def __init__(self, retry_after: int, reason: str = "rate_limit_exceeded"):
+        super().__init__(f"{reason}, retry after {retry_after}s")
+        self.retry_after = retry_after
+        self.reason = reason
+
+
+class ModelUnavailable(Exception):
+    pass
+
+
+class ModelBusy(Exception):
+    def __init__(self, retry_after: int):
+        super().__init__(f"no first token in time, retry after {retry_after}s")
+        self.retry_after = retry_after
+
+
+class GatewayDown(Exception):
+    """The gateway failed before any text arrived, so the direct provider may be tried."""
+
+    def __init__(self, reason: str, timed_out: bool = False):
+        super().__init__(reason)
+        self.timed_out = timed_out
+
+
+@dataclass
+class CallContext:
+    request_id: str
+    visitor_id: str
+    channel: str
+    provider: str | None = None
+    fallback: bool = False
+    finish_reason: str | None = None
+
+
+def _client(name: str) -> AsyncOpenAI:
+    if name not in _clients:
+        if name == "gateway":
+            url, key = settings.gateway_url, settings.gateway_key
+            timeout = httpx.Timeout(30, connect=settings.gateway_connect_timeout_s)
+        else:
+            url, key = settings.direct_llm_url, settings.hf_token
+            timeout = httpx.Timeout(30, connect=5)
+        _clients[name] = AsyncOpenAI(base_url=url, api_key=key or "none", timeout=timeout, max_retries=0)
+    return _clients[name]
+
+
+async def close_clients() -> None:
+    for client in _clients.values():
+        await client.close()
+    _clients.clear()
+
+
+def _retry_after(error: RateLimitError) -> int:
+    try:
+        return max(1, int(error.response.headers.get("retry-after", "")))
+    except ValueError:
+        return 30
+
+
+def _limit_reason(error: RateLimitError) -> str:
+    """The gateway's error code: rate_limit_exceeded, user_rate_limit_exceeded or budget_exceeded."""
+    body = error.body if isinstance(error.body, dict) else {}
+    inner = body.get("error") if isinstance(body.get("error"), dict) else body
+    code = inner.get("code")
+    return code if isinstance(code, str) and code else "rate_limit_exceeded"
+
+
+def _fallback_allowed() -> bool:
+    now = time.monotonic()
+    while _fallback_times and now - _fallback_times[0] > 60:
+        _fallback_times.popleft()
+    if len(_fallback_times) >= settings.fallback_max_per_minute:
+        return False
+    _fallback_times.append(now)
+    return True
+
+
+async def _start(name: str, model: str, messages: list[dict], max_tokens: int, temperature: float, **extra):
+    """Opens the stream and reads until the first chunk that has text.
+    Returns (stream, iterator, first text); the text is None if the stream ended without any."""
+    stream = await _client(name).chat.completions.create(
+        model=model,
+        messages=messages,
+        max_tokens=max_tokens,
+        temperature=temperature,
+        top_p=settings.top_p,
+        stream=True,
+        **extra,
     )
+    iterator = stream.__aiter__()
+    try:
+        async for chunk in iterator:
+            if _text(chunk):
+                return stream, iterator, _text(chunk)
+    except BaseException:
+        await stream.close()
+        raise
+    await stream.close()
+    return stream, iterator, None
 
 
-async def generate(messages: list[dict], max_retries: int | None = None, channel: str = "web") -> str:
-    """Send messages to LLM, return response text. Async with retry logic.
+def _text(chunk) -> str:
+    if chunk is None or not chunk.choices:
+        return ""
+    return chunk.choices[0].delta.content or ""
 
-    The blocking OpenAI HTTP call is offloaded to a threadpool thread via
-    ``run_in_threadpool``. Retry waits use ``asyncio.sleep`` so the event
-    loop stays free for other requests during backoff.
 
-    Voice channel uses tighter max_tokens (400) and slightly higher temperature
-    for natural-sounding short responses.
+async def _deltas(stream, iterator, first: str, ctx: CallContext) -> AsyncIterator[str]:
+    try:
+        yield first
+        async for chunk in iterator:
+            if _text(chunk):
+                yield _text(chunk)
+            if chunk.choices and chunk.choices[0].finish_reason:
+                ctx.finish_reason = chunk.choices[0].finish_reason
+    finally:
+        await stream.close()
 
-    max_retries is set to 1 (not 2) to prevent duplicate LLM costs during
-    Vapi retry storms. The in-flight lock in main.py is the primary defence.
-    """
-    if max_retries is None:
-        max_retries = 1 if channel == "voice" else 0
-    max_tokens = LLM_MAX_TOKENS_VOICE if channel == "voice" else LLM_MAX_TOKENS
-    temperature = LLM_TEMPERATURE_VOICE if channel == "voice" else LLM_TEMPERATURE
-    last_exc = None
-    for attempt in range(max_retries + 1):
-        try:
-            timeout = LLM_TIMEOUT_VOICE if channel == "voice" else LLM_TIMEOUT_WEB
-            client = get_client(timeout)
-            create_kwargs: dict = {
-                "model": LLM_MODEL,
-                "messages": messages,
-                "max_tokens": max_tokens,
-                "temperature": temperature,
-                "top_p": LLM_TOP_P,
-            }
-            if "minimax" not in LLM_MODEL.lower():
-                create_kwargs["response_format"] = _RESPONSE_FORMAT
 
-            response = await run_in_threadpool(
-                lambda: client.chat.completions.create(**create_kwargs)
-            )
-            content = response.choices[0].message.content
-            return (content or "").strip()
-        except Exception as exc:
-            last_exc = exc
-            exc_str = str(exc).lower()
-            if channel == "voice" and "timeout" in exc_str:
-                logger.warning("[llm] TimeoutError for voice channel. Using graceful fallback.")
-                return '{"response":"One moment — I am still consulting his records. Could you repeat your question?","tool_call":null,"ui":null}'
+async def _gateway(alias, messages, ctx, max_tokens, temperature) -> AsyncIterator[str]:
+    extra = {"user": ctx.visitor_id, "extra_headers": {"X-Request-Id": ctx.request_id}}
+    try:
+        stream, iterator, first = await asyncio.wait_for(
+            _start("gateway", alias, messages, max_tokens, temperature, **extra),
+            settings.gateway_first_token_timeout_s,
+        )
+    except RateLimitError as e:
+        CALLS.labels("gateway", "rate_limited").inc()
+        raise RateLimited(_retry_after(e), _limit_reason(e)) from e
+    except APIStatusError as e:
+        CALLS.labels("gateway", "error").inc()
+        if e.status_code >= 500:
+            raise GatewayDown(f"http {e.status_code}") from e
+        raise ModelUnavailable(f"gateway rejected the request with {e.status_code}") from e
+    except asyncio.TimeoutError as e:
+        CALLS.labels("gateway", "error").inc()
+        raise GatewayDown("no first token in time", timed_out=True) from e
+    except (APIConnectionError, httpx.TransportError) as e:
+        CALLS.labels("gateway", "error").inc()
+        raise GatewayDown(type(e).__name__) from e
+    if first is None:
+        CALLS.labels("gateway", "error").inc()
+        raise GatewayDown("stream ended before any text")
+    ctx.provider = "gateway"
+    try:
+        async for delta in _deltas(stream, iterator, first, ctx):
+            yield delta
+    except Exception as e:
+        CALLS.labels("gateway", "error").inc()
+        raise ModelUnavailable("gateway stream broke") from e
+    CALLS.labels("gateway", "ok").inc()
 
-            if attempt < max_retries:
-                wait = 2 ** attempt
-                logger.warning("[llm] Attempt %d failed, retrying in %ds: %s", attempt + 1, wait, exc)
-                await asyncio.sleep(wait)
-    logger.error("[llm] All %d attempts failed: %s", max_retries + 1, last_exc)
-    return '{"response":"I am experiencing a temporary issue. Please try again in a moment.","tool_call":null,"ui":null}'
+
+async def _direct(alias, messages, ctx, max_tokens, temperature) -> AsyncIterator[str]:
+    if not _fallback_allowed():
+        raise ModelUnavailable("fallback limit reached")
+    FALLBACKS.inc()
+    ctx.fallback = True
+    try:
+        stream, iterator, first = await _start(
+            "direct",
+            settings.direct_models[alias],
+            messages,
+            max_tokens,
+            temperature,
+        )
+        if first is None:
+            raise ModelUnavailable("direct stream ended before any text")
+        ctx.provider = "direct"
+        async for delta in _deltas(stream, iterator, first, ctx):
+            yield delta
+    except Exception as e:
+        CALLS.labels("direct", "error").inc()
+        raise ModelUnavailable("direct provider failed") from e
+    CALLS.labels("direct", "ok").inc()
+
+
+async def stream_chat(
+    alias: str, messages: list[dict], *, ctx: CallContext, max_tokens: int, temperature: float
+) -> AsyncIterator[str]:
+    ctx.provider = None
+    ctx.fallback = False
+    ctx.finish_reason = None
+    try:
+        async for delta in _gateway(alias, messages, ctx, max_tokens, temperature):
+            yield delta
+        return
+    except GatewayDown as e:
+        if not settings.hf_token:
+            if e.timed_out:
+                raise ModelBusy(settings.model_busy_retry_after_s) from e
+            raise ModelUnavailable("gateway is down and HF_TOKEN is not set") from e
+        logger.warning("gateway failed, trying the direct provider", extra={"reason": str(e)})
+    async for delta in _direct(alias, messages, ctx, max_tokens, temperature):
+        yield delta
+
+
+async def complete_chat(
+    alias: str, messages: list[dict], *, ctx: CallContext, max_tokens: int, temperature: float
+) -> str:
+    parts = [d async for d in stream_chat(alias, messages, ctx=ctx, max_tokens=max_tokens, temperature=temperature)]
+    return "".join(parts)
