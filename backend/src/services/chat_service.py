@@ -1,0 +1,314 @@
+import asyncio
+import contextlib
+import logging
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Awaitable, Callable
+
+from prometheus_client import Counter
+from starlette.concurrency import run_in_threadpool
+
+from src.config import settings
+from src.llm.llm_client import CallContext, stream_chat
+from src.llm.output_parser import parse_tool_call
+from src.llm.reply_stream import ReplyStream
+from src.llm.schemas import ToolCallSchema
+from src.prompts.prompt_templates import build_messages
+from src.retrieval.code_reader import with_code
+from src.retrieval.query import rewrite
+from src.retrieval.retriever import RetrievedChunk, repo_names, search_for_answer
+from src.schemas import ChatRequest, ChatResponse
+from src.services import booking
+from src.tools.calendar_tools import today_ist
+from src.tools.tool_executor import TOOLS, available_tools, execute_tool
+from src.utils.email_normalizer import extract_from_message, llm_fallback, wants_email_fix
+from src.utils.guardrails import check_guardrails, is_refusal
+
+logger = logging.getLogger(__name__)
+
+MODEL_OUTPUT = Counter("diablo_model_output", "Model replies by kind", ["outcome"])
+
+TokenCallback = Callable[[str], Awaitable[None]]
+StageCallback = Callable[[str], Awaitable[None]]
+
+MAX_MODEL_CALLS = 2
+NOT_FOUND_REPLY = "I could not find that."
+RETRY_WITHOUT_TOOLS = "That tool call was not valid. Answer the visitor's question from the context, without tools."
+BAD_TOOL_REPLY = "I could not do that step. Could you say it again?"
+EMPTY_REPLY = "I could not put an answer together. Could you ask it another way?"
+
+_bookings: set[asyncio.Task] = set()
+_SKIP_RETRIEVAL = re.compile(
+    r"^(hi|hello|hey|yes|no|ok|okay|correct|sure|thanks|thank you|"
+    r"book|schedule|who are you|what is your name)[^a-z]*$",
+    re.IGNORECASE,
+)
+
+
+_RECAP = re.compile(
+    r"\b(?:summari[sz]e|recap|sum up)\b.*\b(?:our|this|the|that)\s+(?:conversation|chat)"
+    r"(?=\s*(?:[.?!,]|$)|\s+(?:so far|above|again|we|in|for|you|and)\b)"
+    r"|\bwhat\s+(?:have\s+)?we(?:'ve|\s+have)?\s+(?:discussed|covered|talked\s+about|said)\b"
+    r"|\bwhat\s+you(?:'ve|\s+have)?\s+(?:told|said\s+to)\s+me\b"
+    r"|\beverything\s+(?:above|so\s+far|we\s+(?:discussed|covered|talked\s+about|said))\b"
+    r"|\b(?:summari[sz]e|recap|sum up)\b.*\bso\s+far\b(?=.*\b(?:conversation|chat|we|you\s+told\s+me)\b)"
+    r"|\bwhat\s+did\s+we\s+(?:discuss|cover|talk\s+about)\b",
+    re.IGNORECASE,
+)
+
+
+@dataclass
+class ChatOutcome:
+    response: ChatResponse
+    sources: list[dict] = field(default_factory=list)
+    context: list[RetrievedChunk] = field(default_factory=list)
+    timings: dict[str, int] = field(default_factory=dict)
+
+
+@dataclass
+class _Prepared:
+    question: str
+    chunks: list[RetrievedChunk]
+    messages: list[dict]
+    previous_reply: str | None = None
+
+
+@dataclass
+class _Turn:
+    prose: str
+    tool: ToolCallSchema | None
+    tool_text: str
+    truncated: bool
+
+
+class _Clock:
+    def __init__(self):
+        self.start = time.perf_counter()
+        self.ms: dict[str, int] = {}
+
+    def add(self, stage: str, since: float) -> None:
+        self.ms[stage] = self.ms.get(stage, 0) + round((time.perf_counter() - since) * 1000)
+
+    def elapsed(self) -> int:
+        return round((time.perf_counter() - self.start) * 1000)
+
+
+class _Speaker:
+    def __init__(self, on_token: TokenCallback | None):
+        self._on_token = on_token
+        self._parts: list[str] = []
+        self._gap = False
+
+    async def say(self, text: str) -> None:
+        if not text:
+            return
+        if self._gap:
+            shown = "".join(self._parts)
+            text, self._gap = "\n" * max(0, 2 - (len(shown) - len(shown.rstrip("\n")))) + text, False
+        self._parts.append(text)
+        if self._on_token:
+            await self._on_token(text)
+
+    def next_turn(self) -> None:
+        self._gap = bool(self.text)
+
+    @property
+    def text(self) -> str:
+        return "".join(self._parts).strip()
+
+
+def _source(c: RetrievedChunk) -> dict:
+    return {
+        "repo": c.repo,
+        "path": c.path,
+        "sha": c.sha,
+        "start_line": c.start_line,
+        "end_line": c.end_line,
+        "url": c.url,
+        "score": c.score,
+        "kind": c.kind,
+        "origin": c.origin,
+    }
+
+
+def _sources(chunks: list[RetrievedChunk]) -> list[dict]:
+    seen, sources = set(), []
+    for c in chunks:
+        key = (c.repo, c.path, c.start_line, c.end_line)
+        if key not in seen:
+            seen.add(key)
+            sources.append(_source(c))
+    return sources
+
+
+async def _fix_spoken_email(question: str, ctx: CallContext) -> str:
+    email, fragment = extract_from_message(question)
+    if not email and fragment:
+        email = await llm_fallback(fragment, ctx)
+        if email and email.upper() == "UNKNOWN":
+            email = None
+    return f"{question}\n[Email normalized: {email}]" if email else question
+
+
+def _search(req: ChatRequest, question: str) -> list[RetrievedChunk]:
+    return search_for_answer(rewrite(question, req.history[-settings.history_limit :], repo_names()))
+
+
+async def _retrieve(req: ChatRequest, question: str) -> list[RetrievedChunk]:
+    if req.history and _RECAP.search(question):
+        return []
+    if req.channel == "voice" and _SKIP_RETRIEVAL.match(question):
+        return []
+    try:
+        return await run_in_threadpool(_search, req, question)
+    except Exception:
+        logger.exception("retrieval failed")
+        return []
+
+
+async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepared:
+    question = req.message.strip()
+    if req.channel == "voice" and wants_email_fix(question, req.history):
+        question = await _fix_spoken_email(question, ctx)
+
+    t = time.perf_counter()
+    chunks = await _retrieve(req, question)
+    chunks = sorted(await with_code(chunks, req.message.strip()), key=lambda c: c.kind != "profile")
+    clock.add("retrieve", t)
+
+    history = [{"role": m.role, "content": m.content} for m in req.history[-settings.history_limit :]]
+    messages = build_messages(req.channel, history, question, [c.as_context() for c in chunks], today_ist())
+    previous = req.history[-1].content if req.history and req.history[-1].role == "assistant" else None
+    return _Prepared(question, chunks, messages, previous)
+
+
+async def _model_turn(messages: list[dict], ctx: CallContext, speaker: _Speaker, clock: _Clock) -> _Turn:
+    voice = ctx.channel == "voice"
+    gate = ReplyStream()
+    t = time.perf_counter()
+    stream = stream_chat(
+        "main",
+        messages,
+        ctx=ctx,
+        max_tokens=settings.max_tokens_voice if voice else settings.max_tokens,
+        temperature=settings.temperature_voice if voice else settings.temperature,
+    )
+    async with contextlib.aclosing(stream):
+        async for delta in stream:
+            clock.ms.setdefault("first_token", clock.elapsed())
+            await speaker.say(gate.feed(delta))
+    await speaker.say(gate.finish())
+    clock.add("model", t)
+
+    tool = parse_tool_call(gate.tool_text) if gate.tool_text else None
+    if tool and tool.name not in {t.name for t in available_tools(ctx.channel)}:
+        tool = None
+    MODEL_OUTPUT.labels("tool" if tool else "tool_invalid" if gate.tool_text else "prose").inc()
+    return _Turn(gate.text.strip(), tool, gate.tool_text, ctx.finish_reason == "length")
+
+
+async def _run_read_tool(
+    call: ToolCallSchema, channel: str, clock: _Clock
+) -> tuple[str, dict | None, RetrievedChunk | None]:
+    t = time.perf_counter()
+    result = await execute_tool(call)
+    clock.add("tools", t)
+    arguments = call.arguments.model_dump()
+    text = TOOLS[call.name].result_text(result, arguments, channel)
+    slots = result.data.get("slots") if result.success and result.data else None
+    ui = {"type": "booking", "date": arguments["date"], "slots": slots} if slots is not None else None
+    chunk = result.data.get("chunk") if result.success and result.data else None
+    return text, ui, chunk
+
+
+async def _make_booking(call: ToolCallSchema, channel: str, clock: _Clock) -> ChatResponse:
+    t = time.perf_counter()
+    result = await execute_tool(call)
+    clock.add("tools", t)
+    return await booking.finish_booking(call, result, channel)
+
+
+async def _book(call: ToolCallSchema, prep: _Prepared, channel: str, speaker: _Speaker, clock: _Clock) -> ChatResponse:
+    if booking.was_asked(call, prep.previous_reply) and booking.is_explicit_confirmation(prep.question):
+        task = asyncio.ensure_future(_make_booking(call, channel, clock))
+        _bookings.add(task)
+        task.add_done_callback(_bookings.discard)
+        reply = await asyncio.shield(task)
+    else:
+        reply = ChatResponse(response=booking.confirmation_message(call))
+    speaker.next_turn()
+    if reply.response not in speaker.text:
+        await speaker.say(reply.response)
+    return reply.model_copy(update={"response": speaker.text})
+
+
+def _fallback_reply(turn: _Turn, retried: bool) -> str:
+    if turn.tool and not retried:
+        return NOT_FOUND_REPLY
+    return BAD_TOOL_REPLY if turn.tool_text else EMPTY_REPLY
+
+
+async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock: _Clock) -> ChatResponse:
+    messages = prep.messages
+    ui = None
+    retried = False
+    for attempt in range(1, MAX_MODEL_CALLS + 1):
+        speaker.next_turn()
+        turn = await _model_turn(messages, ctx, speaker, clock)
+        tool = turn.tool
+        if retried:
+            break
+        if tool is None:
+            if turn.tool_text and not speaker.text and attempt < MAX_MODEL_CALLS:
+                retried = True
+                messages = [
+                    *messages,
+                    {"role": "assistant", "content": "TOOL: (not valid)"},
+                    {"role": "user", "content": RETRY_WITHOUT_TOOLS},
+                ]
+                continue
+            break
+        if TOOLS[tool.name].changes_state:
+            return await _book(tool, prep, ctx.channel, speaker, clock)
+        if attempt == MAX_MODEL_CALLS:
+            break
+        result_text, ui, chunk = await _run_read_tool(tool, ctx.channel, clock)
+        if chunk is not None:
+            prep.chunks.append(chunk)
+        called = f"{turn.prose}\n{turn.tool_text}".strip()
+        messages = [
+            *messages,
+            {"role": "assistant", "content": called},
+            {"role": "user", "content": f"{result_text}\n\nNow answer the visitor."},
+        ]
+    if not speaker.text:
+        await speaker.say(_fallback_reply(turn, retried))
+    if ui is None and booking.needs_calendar_ui(prep.question, ctx.channel):
+        ui = {"type": "calendar"}
+    return ChatResponse(response=speaker.text, ui=ui, truncated=turn.truncated)
+
+
+async def answer(
+    req: ChatRequest,
+    ctx: CallContext,
+    on_token: TokenCallback | None = None,
+    on_stage: StageCallback | None = None,
+) -> ChatOutcome:
+    clock = _Clock()
+
+    t = time.perf_counter()
+    blocked = check_guardrails(req.message)
+    clock.add("guardrails", t)
+    if blocked:
+        clock.ms["total"] = clock.elapsed()
+        return ChatOutcome(response=ChatResponse(response=blocked), timings=clock.ms)
+
+    prep = await _prepare(req, ctx, clock)
+    if on_stage:
+        await on_stage("writing")
+    response = await _converse(prep, ctx, _Speaker(on_token), clock)
+
+    clock.ms["total"] = clock.elapsed()
+    shown = [] if is_refusal(response.response) else prep.chunks
+    return ChatOutcome(response=response, sources=_sources(shown), context=prep.chunks, timings=clock.ms)
