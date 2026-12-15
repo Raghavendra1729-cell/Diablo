@@ -2,7 +2,7 @@
 
 ## Who he is
 Linga Seetha Rama Raghavendra is a student in Bengaluru, Karnataka. He studies Software Engineering at Scaler School of Technology (Aug 2024 - Aug 2028, CGPA 9.07/10, Dean's List) and Computer Science at BITS Pilani (Aug 2024 - Aug 2027, CGPA 9.0/10).
-His resume describes him as an AI Engineer with deployed RAG pipelines, agentic AI systems, and backend services used by real users.
+His resume describes him as an AI Engineer with deployed retrieval-augmented generation (RAG) pipelines, agentic AI systems, and backend services used by real users.
 
 ## Is he doing two degrees at once?
 Yes. He is doing two degrees at the same time, both started in Aug 2024: Software Engineering at Scaler School of Technology (to Aug 2028) and Computer Science at BITS Pilani (to Aug 2027).
@@ -29,11 +29,11 @@ His files do not describe an interview routine. What they show:
 - Teaching: as a Teaching Assistant Buddy at Scaler he has mentored 30+ students, with weekly debugging and code review sessions in Data Structures, Algorithms and Object-Oriented Programming.
 
 ## Most substantial projects
-- SastaNotebookLm: RAG app with 2000-character chunks, 400 overlap, 3072-dimension Gemini embeddings, Qdrant, top-10 retrieval; frontend on Vercel.
+- SastaNotebookLm: retrieval-augmented generation (RAG) app with 2000-character chunks, 400 overlap, 3072-dimension Gemini embeddings, Qdrant, top-10 retrieval; frontend on Vercel.
 - WEB-AUTOMATION-AGENT: Chromium agent that runs a screenshot, Qwen2.5-VL, Playwright loop with 7 actions.
 - Multithreaded-Http-Server: HTTP/1.1 server on raw sockets with a thread pool and 54 integration tests.
 - Lost-n-Found: MERN platform with Google OAuth, JWT sessions and Socket.IO chat.
-- Diablo: this portfolio assistant, with hybrid RAG, Qdrant, FastAPI and Cal.com interview scheduling.
+- Diablo: this portfolio assistant, with hybrid retrieval-augmented generation (RAG), Qdrant, FastAPI and Cal.com interview scheduling.
 - Sleep Quality Analytics Engine: Random Forest classifier with 86.0% accuracy (no public repo).
 
 ## Skills and programming languages

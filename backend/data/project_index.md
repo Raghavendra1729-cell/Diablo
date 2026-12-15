@@ -4,7 +4,7 @@ Repo names are exactly as on GitHub (user Raghavendra1729-cell). Each project's 
 
 ## Projects on his resume
 
-- SastaNotebookLm: Full-stack RAG app for uploading PDF or TXT documents and asking grounded questions with Gemini embeddings and Qdrant. Python, FastAPI, LangChain, React, TypeScript; frontend deployed on Vercel.
+- SastaNotebookLm: Full-stack retrieval-augmented generation (RAG) app for uploading PDF or TXT documents and asking grounded questions with Gemini embeddings and Qdrant. Python, FastAPI, LangChain, React, TypeScript; frontend deployed on Vercel.
 - WEB-AUTOMATION-AGENT: Vision-guided Chromium agent that turns screenshots into Playwright actions using Qwen2.5-VL and Hugging Face inference. It has 7 tools (click_on_screen, double_click, send_keys, press_key, scroll, wait, done). Its loop stops on `done`, a closed page, 25 steps, or too many repeated actions.
 - Multithreaded-Http-Server: Dependency-free Python HTTP/1.1 server with sockets, thread-pool concurrency, keep-alive, streaming, and 54 integration tests. It does not do compression, TLS, authentication, caching or HTTP/2.
 - Lost-n-Found: Full-stack lost-and-found platform on the MERN stack with Google OAuth, image listings, smart matching, and real-time chat (Socket.IO).
@@ -15,7 +15,7 @@ Repo names are exactly as on GitHub (user Raghavendra1729-cell). Each project's 
 ## Other projects with a public repo
 
 - sasta-ollama: Sasta Ollama, his own LLM inference server for Apple Silicon with continuous batching and a prefix KV cache.
-- Diablo: Voice and web-chat AI portfolio assistant using hybrid RAG, Qdrant, FastAPI, and Cal.com interview scheduling.
+- Diablo: Voice and web-chat AI portfolio assistant using hybrid retrieval-augmented generation (RAG), Qdrant, FastAPI, and Cal.com interview scheduling.
 - Portfolio: His portfolio, one page built with React, TypeScript and a small Node server.
 - WebCloner: Mini Agent, a CLI agent that thinks, calls tools and writes HTML, CSS and JS to clone websites. Its huggingface_clone/ and scaler-clone/ folders are cloned pages from other sites, not his own content.
 - Saathi-App: Accessible social well-being platform for seniors with reminders, prescriptions, events, voice commands, and real-time messaging. TypeScript.
@@ -32,7 +32,7 @@ Repo names are exactly as on GitHub (user Raghavendra1729-cell). Each project's 
 
 ## Projects without a public repo
 
-- LLM gateway: his gateway in front of Sasta Ollama and other model providers. It has no public repo yet.
+- LLM gateway: his gateway, which calls Sasta Ollama and other model providers. It has no public repo yet.
 
 ## Forks and coursework
 

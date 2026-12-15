@@ -1,6 +1,12 @@
 # Sasta Ollama, the LLM gateway and Diablo
 
-These three projects of his work together. Diablo sends its model calls to his LLM gateway, which picks a provider for the model name, for example Sasta Ollama running the model on his Mac. All three speak the OpenAI chat completions format.
+These three projects of his work together. The calls go in one direction, one hop at a time:
+
+1. Diablo calls the LLM gateway.
+2. The LLM gateway calls Sasta Ollama.
+3. Sasta Ollama runs the model on his Mac.
+
+Sasta Ollama never calls the gateway, and the gateway never calls Diablo. All three speak the OpenAI chat completions format.
 
 ## Sasta Ollama
 
@@ -25,6 +31,26 @@ Every model call in his projects goes through his LLM gateway. It takes OpenAI-s
 - Routing and failover: a model alias (`main`, `small`) maps to an ordered list of providers (Sasta Ollama, the Hugging Face router, mock providers for tests). If a provider fails before the first byte reaches the client, the next one is tried. Providers behind an open circuit breaker are skipped.
 - Usage: one row per request in Postgres with tokens, provider, status and timings, written through a bounded queue.
 - Dashboard: today's numbers, one lane per provider, keys and budgets, the request log, provider events and refused requests.
+
+## Endpoints
+
+Sasta Ollama (base URL `http://127.0.0.1:8000`):
+- `POST /v1/chat/completions`: chat completions in the OpenAI format, streaming or not.
+- `GET /v1/models`: the loaded model.
+- `GET /v1/stats`: live batch and cache numbers for the UI and the load test.
+- `POST /v1/cache/clear`: empties the prefix cache.
+- `GET /health`: liveness; it never waits for the GPU.
+- `GET /metrics`: Prometheus metrics.
+
+LLM gateway (base URL `http://localhost:8100`):
+- `POST /v1/chat/completions`: chat completions with a `gw_` key; `model` is an alias such as `main` or `small`.
+- `GET /v1/models`: the aliases.
+- `GET /v1/status`: the public provider list.
+- `GET /health` and `GET /ready`: alive, and Redis plus Postgres answer.
+- `GET /metrics`: Prometheus metrics.
+- `/admin/keys`, `/admin/usage/summary`, `/admin/refusals`, `/admin/requests`, `/admin/providers`: admin routes behind `X-Admin-Key`.
+
+Neither project has a `/usage` or `/stop` endpoint; token usage comes back inside the chat response.
 
 ## How Diablo uses them
 
