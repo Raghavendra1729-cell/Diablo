@@ -161,7 +161,7 @@ def test_stream_always_runs_as_the_web_channel(client, model, retrieval):
     assert resp.status_code == 200
     # voice skips retrieval for a bare greeting, web does not
     assert retrieval == ["hello"]
-    assert model.requests[0]["max_tokens"] == 600
+    assert model.requests[0]["max_tokens"] == 2000
 
 
 def test_a_recap_of_the_conversation_searches_nothing(client, model, retrieval):

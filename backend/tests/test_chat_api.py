@@ -534,7 +534,7 @@ def test_a_user_turn_in_the_history_is_at_most_2000_characters(client, model):
 def test_web_request_uses_the_web_token_limit(client, model):
     model.says("ok")
     stream_events(client, "What did he build?")
-    assert model.requests[0]["max_tokens"] == 600
+    assert model.requests[0]["max_tokens"] == 2000
     assert "response_format" not in model.requests[0]
 
 

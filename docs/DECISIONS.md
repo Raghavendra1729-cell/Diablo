@@ -147,9 +147,9 @@ Each entry is one choice I made, what I turned down, and why.
 - **Timeouts:** connect 3 s, first token 30 s.
 - **Gateway health:** The status page reads the gateway's `/v1/status`. An unreachable gateway shows `down`, because that is when calls fall back to direct.
 
-## Web answers are capped at 600 tokens, and a cut-off answer stays
+## Web answers are capped at 2000 tokens, and a cut-off answer stays
 
-- **Choice:** Web `max_tokens` is 600, voice 400. When the model stops on the token cap, the answer is kept as it streamed and `done` has `truncated: true`; the UI marks it as cut off.
+- **Choice:** Web `max_tokens` is 2000, voice 400. The hosted `main` model is a reasoning model and its reasoning tokens count against the cap, so 600 cut answers off or left no text at all. The prompt still asks for short answers, so the cap is only headroom. The gateway cap is 8192 and the local model context is 8192, so history gets 8192 less 2000 less the reserve. When the model stops on the token cap, the answer is kept as it streamed and `done` has `truncated: true`; the UI marks it as cut off.
 - **Rejected:** Retrying or repairing a cut-off answer. It usually runs into the same limit and doubles the wait. An overall deadline on the web path like the voice one: the token cap already bounds a turn.
 
 ## Rate limiting lives in the gateway, not in Diablo

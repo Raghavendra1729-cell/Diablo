@@ -30,7 +30,7 @@ Things that went wrong, what caused them and what I changed. Newest first. Most 
 
 - **What happened:** A question about which languages I use streamed for almost two minutes on the 3B model, then showed "formatting issue".
 - **Cause:** The model did not stop, so the reply hit the old 1500-token cap and the JSON was cut off. The repair call then resent the whole cut-off reply and ran to the cap again.
-- **What I changed:** Web `max_tokens` is 600. A reply that stops on the cap is kept as it streamed and marked `truncated: true`; nothing is retried or repaired.
+- **What I changed:** Web `max_tokens` is 2000. A reply that stops on the cap is kept as it streamed and marked `truncated: true`; nothing is retried or repaired.
 
 ## An answer credited someone else
 
