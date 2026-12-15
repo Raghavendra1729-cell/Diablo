@@ -326,28 +326,20 @@ async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock:
     return ChatResponse(response=speaker.text, ui=ui, truncated=turn.truncated)
 
 
-def _screen(history: list[Message]) -> tuple[list[Message], str | None]:
-    """Earlier turns come from the client, so they pass the same checks as the question. A question Diablo
-    refused is left out together with its refusal. One that was never refused did not happen here, so the
-    whole message gets the refusal. A reply that tries to override the rules is left out."""
+def _screen(history: list[Message]) -> list[Message]:
+    """Earlier turns come from the client, so nothing in them is trusted and nothing in them can get the
+    current message refused. A user turn the checks would refuse is left out with the replies after it,
+    whatever those say. A reply that tries to override the rules is left out."""
     kept: list[Message] = []
-    i = 0
-    while i < len(history):
-        m = history[i]
-        if m.role == "assistant":
-            if not detect_jailbreak(m.content):
+    dropping = False
+    for m in history:
+        if m.role == "user":
+            dropping = check_guardrails(m.content) is not None
+            if not dropping:
                 kept.append(m)
-            i += 1
-            continue
-        refusal = check_guardrails(m.content)
-        if refusal is None:
+        elif not dropping and not detect_jailbreak(m.content):
             kept.append(m)
-            i += 1
-        elif i + 1 < len(history) and history[i + 1].content.strip() == refusal:
-            i += 2
-        else:
-            return kept, refusal
-    return kept, None
+    return kept
 
 
 async def answer(
@@ -360,8 +352,8 @@ async def answer(
     speaker = _Speaker(on_token)
 
     t = time.perf_counter()
-    history, blocked = _screen(req.history)
-    blocked = check_guardrails(req.message) or blocked
+    blocked = check_guardrails(req.message)
+    history = [] if blocked else _screen(req.history)
     clock.add("guardrails", t)
     if blocked:
         if on_stage:

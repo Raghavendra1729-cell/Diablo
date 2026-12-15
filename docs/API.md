@@ -16,7 +16,7 @@ Request:
 
 `message` 1 to 2000 characters, `history` at most 20 turns, roles `user` and `assistant` only (a user turn up to 2000 characters, an assistant turn up to 12000). The channel is always web here. Visitor text is not HTML-stripped; the UI renders markdown without raw HTML.
 
-The history comes from the client, so it passes the same checks as the message. A user turn that the guardrails refuse is left out together with the reply after it when that reply is Diablo's refusal; if the reply is anything else, Diablo never saw that turn, and the whole request gets the refusal. An assistant turn that tries to change the rules is left out. The API serves no CORS headers unless `ALLOWED_ORIGINS` lists the site.
+The history comes from the client, so nothing in it is trusted. A user turn that the guardrails would refuse is left out of what the model sees, together with the replies after it, whatever they say. An assistant turn that tries to change the rules is left out. Only the message itself can get a request refused, never the history. The API serves no CORS headers unless `ALLOWED_ORIGINS` lists the site.
 
 Events, in order:
 
