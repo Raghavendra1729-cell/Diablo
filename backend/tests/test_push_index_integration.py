@@ -1183,6 +1183,6 @@ def test_the_shipped_repos_yaml_lists_every_repo_once_and_limits_diablo():
 
     entries = yaml.safe_load((Path(__file__).parent.parent / "repos.yaml").read_text())["repos"]
     names = [e["repo"] for e in entries]
-    assert len(names) == len(set(names)) == 22
+    assert len(names) == len(set(names)) == 27
     assert all(n.startswith("Raghavendra1729-cell/") for n in names)
     assert {e["repo"]: e.get("include_paths") for e in entries}["Raghavendra1729-cell/Diablo"] == ["backend/data/"]
