@@ -3,8 +3,11 @@ from pathlib import Path
 import pytest
 
 from src.utils.guardrails import (
+    ASK_HIM,
+    ASK_HIM_OR_BOOK,
     GUARDRAIL_RESPONSE,
     PRIVATE_RESPONSE,
+    UNKNOWN_RESPONSE,
     _name_words,
     check_guardrails,
     is_refusal,
@@ -284,10 +287,57 @@ def test_his_name_or_you_alone_is_not_refused(text):
         (PRIVATE_RESPONSE, "private"),
         ("His notes here don't cover that. You could ask him directly.", "not_covered"),
         ("He built an HTTP server in Python.", "answer"),
+        (UNKNOWN_RESPONSE, "not_covered"),
+        (f"{UNKNOWN_RESPONSE} {ASK_HIM_OR_BOOK}", "not_covered"),
+        ("That’s not something I discuss about him.", "private"),
     ],
 )
 def test_reply_kind(reply, kind):
     assert reply_kind(reply) == kind
+
+
+PARTIAL_ANSWERS = [
+    "His resume lists Python, Java, C++ and JavaScript, but the context does not say how many years he has used them.",
+    "He studies computer science. I don't have his grades.",
+    "The gateway is written in Python with FastAPI; I do not know which cloud it runs on.",
+    "He built the HTTP server in C++, though there is no information about its benchmarks.",
+    f"{UNKNOWN_RESPONSE} He did build a rate limiter in the gateway.",
+    "I don't have his exact start date, but he is open to an internship from the summer.",
+]
+
+
+@pytest.mark.parametrize("reply", PARTIAL_ANSWERS)
+def test_an_answer_that_names_a_gap_is_still_an_answer(reply):
+    assert reply_kind(reply) == "answer"
+    assert not is_refusal(reply)
+
+
+@pytest.mark.parametrize(
+    "reply, kind",
+    [
+        (PRIVATE_RESPONSE, "private"),
+        (f"{UNKNOWN_RESPONSE} {ASK_HIM}", "not_covered"),
+        (GUARDRAIL_RESPONSE, "off_topic"),
+    ],
+)
+def test_the_canned_replies_keep_their_kind(reply, kind):
+    assert reply_kind(reply) == kind
+    assert is_refusal(reply)
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "I don't have any information about his favourite food.",
+        "Sorry, the context does not mention that. You could ask him directly.",
+    ],
+)
+def test_one_sentence_that_only_declines_is_not_covered(reply):
+    assert reply_kind(reply) == "not_covered"
+
+
+def test_a_private_sentence_followed_by_facts_is_an_answer():
+    assert reply_kind("That's not something I discuss about him. He interned at a bank.") == "answer"
 
 
 FIRST_NAME = (_name_words() or ["he"])[0].capitalize()

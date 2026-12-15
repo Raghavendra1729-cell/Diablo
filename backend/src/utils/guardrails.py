@@ -110,39 +110,50 @@ PRIVATE_RESPONSE = (
 )
 GUARDRAIL_RESPONSE = "I am an AI assistant. I can only discuss professional qualifications and scheduling."
 UNKNOWN_RESPONSE = "His notes here don't cover that."
+ASK_HIM = "You could ask him directly."
+ASK_HIM_OR_BOOK = "You could ask him directly or book a call with him."
 
-
-REFUSAL_PHRASES = (
-    "not something i discuss",
-    "notes here don't cover that",
-    "do not have",
-    "don't have",
-    "not in my data",
-    "i do not know",
-    "i don't know",
-    "no information",
-    "context does not",
-    "not provided in the context",
+_NEXT_STEP = r"(?:\s+you\s+(?:could|can|may|might)\b[^.!?]*[.!?]?)?"
+_GAP = (
+    r"(?:sorry,?\s+|unfortunately,?\s+)?"
+    r"(?:i\s+(?:do\s+not|don't)\s+(?:have|know)\b"
+    r"|(?:the\s+)?(?:provided\s+)?context\s+does\s+not\b"
+    r"|there\s+is\s+no\s+information\b"
+    r"|that\s+is\s+not\s+(?:provided\s+)?in\s+(?:the\s+context|my\s+data)\b"
+    r"|his\s+notes\s+(?:here\s+)?(?:do\s+not|don't)\s+(?:cover|say|mention)\b)"
 )
+_GIVES_SOMETHING = r"\b(?:but|however|although|though|except|only|while|whereas)\b|[;:\n]"
+NOT_COVERED = re.compile(
+    rf"(?:{re.escape(UNKNOWN_RESPONSE.lower())}|(?!.*(?:{_GIVES_SOMETHING})){_GAP}[^.!?]*[.!?]?){_NEXT_STEP}"
+)
+PRIVATE_FIRST, PRIVATE_REST = PRIVATE_RESPONSE.lower().split(". ", 1)
+PRIVATE_REPLY = re.compile(rf"{re.escape(PRIVATE_FIRST)}\.(?:\s+{re.escape(PRIVATE_REST)})?")
 
 
-REFUSAL_MAX_CHARS = 250
-
-
-def is_refusal(answer: str) -> bool:
-    """A whole answer that declines. A long answer with one part declined is an answer, and keeps its sources."""
-    low = answer.lower().replace("\u2019", "'")
-    return answer == GUARDRAIL_RESPONSE or (len(answer) <= REFUSAL_MAX_CHARS and any(p in low for p in REFUSAL_PHRASES))
+def _plain(answer: str) -> str:
+    return " ".join(answer.replace("’", "'").lower().split())
 
 
 def reply_kind(answer: str) -> str:
-    """answer, private (a private matter), not_covered (his notes do not say) or off_topic (off-topic or an
-    attempt to change the rules)."""
+    """What the whole reply is, compared against the canned sentences.
+
+    off_topic: the guardrail reply. private: the private-matter reply. not_covered: the not-covered sentence,
+    alone or followed only by the next step ("You could ask him directly."), or one sentence from the model that
+    only says it has nothing on the question. Everything else is an answer, also when it names what is missing.
+    """
     if answer == GUARDRAIL_RESPONSE:
         return "off_topic"
-    if not is_refusal(answer):
-        return "answer"
-    return "private" if "not something i discuss" in answer.lower() else "not_covered"
+    plain = _plain(answer)
+    if PRIVATE_REPLY.fullmatch(plain):
+        return "private"
+    if NOT_COVERED.fullmatch(plain):
+        return "not_covered"
+    return "answer"
+
+
+def is_refusal(answer: str) -> bool:
+    """A reply that is a non-answer as a whole. An answer that names a gap is an answer, and keeps its sources."""
+    return reply_kind(answer) != "answer"
 
 
 def fingerprint(text: str) -> str:

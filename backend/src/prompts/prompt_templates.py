@@ -5,7 +5,7 @@ from functools import cache
 
 from src.config import settings
 from src.tools.tool_executor import Tool, available_tools
-from src.utils.guardrails import UNKNOWN_RESPONSE
+from src.utils.guardrails import ASK_HIM, ASK_HIM_OR_BOOK, UNKNOWN_RESPONSE
 
 _RULES = """You are Diablo, the assistant on a developer's personal website. Visitors ask about him: his background, skills and projects. With each question you get context from his resume and from his GitHub repositories.
 
@@ -65,7 +65,7 @@ def _tool_line(tool: Tool) -> str:
 @cache
 def _build(channel: str, booking: bool) -> str:
     tools = available_tools(channel)
-    ask_him = "You could ask him directly or book a call with him." if booking else "You could ask him directly."
+    ask_him = ASK_HIM_OR_BOOK if booking else ASK_HIM
     parts = [
         _RULES.replace("{unknown}", f"{UNKNOWN_RESPONSE} {ask_him}"),
         *([_READ_RULE] if any(t.name == "read_file" for t in tools) else []),
