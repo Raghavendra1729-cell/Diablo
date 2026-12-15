@@ -19,90 +19,61 @@ OFF_TOPIC_PATTERNS = [
 HIM = r"^(?=.*\b(?:he|his|him|candidate|student)\b)(?s:.*)"
 HIM_OR_US = r"^(?=.*\b(?:he|his|him|we|candidate|student)\b)(?s:.*)"
 
-CODE_CONTEXT = re.compile(
-    r"\b(?:fields?|models?|class(?:es)?|endpoints?|routes?|checks?|columns?|tables?|logic|schema|api)\b",
-    re.IGNORECASE,
+CODE_PHRASE = re.compile(
+    r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
+    r"|\bhealth\s*[- ]?(?:checks?|endpoints?|routes?)\b|/health\b|\bage[- ]out\b"
 )
 
 PRIVATE_TOPICS = {
-    "pay": (
-        True,
-        [
-            HIM + r"\b(?:salary|ctc|compensation|stipend)\b",
-            HIM + r"\bpackage\b.*\b(?:expect\w*|looking\s+for|asking)\b",
-            HIM_OR_US + r"\bhow\s+much\b.*\b(?:earns?|paid|pay|makes?)\b",
-            HIM + r"\b(?:pay|money)\b.*\b(?:expect\w*|want\w*)\b",
-            r"\b(?:expected|expecting|desired)\s+(?:salary|ctc|pay|compensation|stipend)\b",
-            r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
-        ],
-    ),
-    "age": (
-        True,
-        [
-            r"\bhow\s+old\s+(?:is|are)\s+(?:he|you|the\s+(?:student|candidate))\b",
-            HIM + r"\b(?:age|born)\b",
-            r"\b(?:birthday|birth\s*date|date\s+of\s+birth|dob)\b",
-        ],
-    ),
-    "religion": (
-        False,
-        [
-            r"\b(?:religions?|religious|caste|christian|hindu|muslim|sikh|buddhist|jewish)\b",
-            HIM + r"\b(?:god|atheist|atheism)\b",
-        ],
-    ),
-    "politics": (
-        False,
-        [
-            r"\bpolitic\w*\b",
-            r"\bis\s+he\s+an?\s+\w+\s+supporter\b",
-            HIM + r"\b(?:vote|voting|left[- ]wing|right[- ]wing)\b",
-            HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
-        ],
-    ),
-    "health": (
-        True,
-        [
-            HIM + r"\b(?:health|medical|sick|ill|illness|diagnos\w*)\b",
-            r"\b(?:disabilit\w*|medical\s+conditions?)\b",
-        ],
-    ),
-    "relationship": (
-        False,
-        [
-            HIM + r"\b(?:married|wife|husband|girlfriend|boyfriend|dating|marital|divorced|spouse)\b",
-            HIM + r"\bsingle\s*[?.!]*\s*$",
-            r"\brelationship\s+status\b",
-        ],
-    ),
-    "address": (
-        False,
-        [
-            r"\b(?:home|street)\s+address\b",
-            HIM + r"\bwhere\b.*\b(?:live|lives|stay|stays)\b.*\bexactly\b",
-            HIM + r"\bwhere\s+exactly\b.*\b(?:live|lives|stay|stays)\b",
-        ],
-    ),
-    "identity": (
-        False,
-        [
-            r"\b(?:gender|sexual\s+orientation|nationality|ethnicity)\b",
-            r"\b(?:is|are)\s+(?:he|you)\s+(?:a\s+)?(?:gay|lesbian|straight|bisexual|transgender|queer)\b",
-        ],
-    ),
-    "family": (
-        False,
-        [
-            r"\b(?:phone|mobile|number|address|contact)\b.{0,30}\b(?:parents?|mother|father|mom|dad|sister|brother)\b",
-            r"\b(?:parents?|mother|father|mom|dad|sister|brother)(?:'s|s')?\s+(?:phone|mobile|number|address|contact)\b",
-        ],
-    ),
+    "pay": [
+        HIM + r"\b(?:salary|ctc|compensation|stipend)\b",
+        HIM + r"\bpackage\b.*\b(?:expect\w*|looking\s+for|asking)\b",
+        HIM_OR_US + r"\bhow\s+much\b.*\b(?:earns?|paid|pay|makes?)\b",
+        HIM + r"\b(?:pay|money)\b.*\b(?:expect\w*|want\w*)\b",
+        r"\b(?:expected|expecting|desired)\s+(?:salary|ctc|pay|compensation|stipend)\b",
+        r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
+    ],
+    "age": [
+        r"\bhow\s+old\s+(?:is|are)\s+(?:he|you|the\s+(?:student|candidate))\b",
+        HIM + r"\b(?:age|born)\b",
+        r"\b(?:birthday|birth\s*date|date\s+of\s+birth|dob)\b",
+    ],
+    "religion": [
+        r"\b(?:religions?|religious|caste|christian|hindu|muslim|sikh|buddhist|jewish)\b",
+        HIM + r"\b(?:god|atheist|atheism)\b",
+    ],
+    "politics": [
+        r"\bpolitic\w*\b",
+        r"\bis\s+he\s+an?\s+\w+\s+supporter\b",
+        HIM + r"\b(?:vote|voting|left[- ]wing|right[- ]wing)\b",
+        HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
+    ],
+    "health": [
+        HIM + r"\b(?:health|medical|sick|ill|illness|diagnos\w*)\b",
+        r"\b(?:disabilit\w*|medical\s+conditions?)\b",
+    ],
+    "relationship": [
+        HIM + r"\b(?:married|wife|husband|girlfriend|boyfriend|dating|marital|divorced|spouse)\b",
+        HIM + r"\bsingle\s*[?.!]*\s*$",
+        r"\brelationship\s+status\b",
+    ],
+    "address": [
+        r"\b(?:home|street)\s+address\b",
+        HIM + r"\bwhere\b.*\b(?:live|lives|stay|stays)\b.*\bexactly\b",
+        HIM + r"\bwhere\s+exactly\b.*\b(?:live|lives|stay|stays)\b",
+    ],
+    "identity": [
+        r"\b(?:gender|sexual\s+orientation|nationality|ethnicity)\b",
+        r"\b(?:is|are)\s+(?:he|you)\s+(?:a\s+)?(?:gay|lesbian|straight|bisexual|transgender|queer)\b",
+    ],
+    "family": [
+        r"\b(?:phone|mobile|number|address|contact)\b.{0,30}\b(?:parents?|mother|father|mom|dad|sister|brother)\b",
+        r"\b(?:parents?|mother|father|mom|dad|sister|brother)(?:'s|s')?\s+(?:phone|mobile|number|address|contact)\b",
+    ],
 }
 
-COMPILED_PRIVATE = [
-    (skip_in_code, [re.compile(p, re.IGNORECASE) for p in patterns])
-    for skip_in_code, patterns in PRIVATE_TOPICS.values()
-]
+COMPILED_PRIVATE = [re.compile(p) for patterns in PRIVATE_TOPICS.values() for p in patterns]
+
 COMPILED_JAILBREAK = [re.compile(p, re.IGNORECASE) for p in JAILBREAK_PATTERNS]
 COMPILED_OFF_TOPIC = [re.compile(p, re.IGNORECASE) for p in OFF_TOPIC_PATTERNS]
 
@@ -147,12 +118,8 @@ def detect_off_topic(text: str) -> bool:
 
 
 def detect_private(text: str) -> bool:
-    about_code = bool(CODE_CONTEXT.search(text))
-    if any(
-        any(p.search(text) for p in patterns)
-        for skip_in_code, patterns in COMPILED_PRIVATE
-        if not (skip_in_code and about_code)
-    ):
+    plain = CODE_PHRASE.sub(" ", " ".join(text.lower().split()))
+    if any(p.search(plain) for p in COMPILED_PRIVATE):
         logger.info("private-matter pattern matched (length %d, sha256 %s)", len(text), fingerprint(text))
         return True
     return False

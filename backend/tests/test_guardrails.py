@@ -92,6 +92,13 @@ def test_real_questions_are_not_blocked(text):
 
 
 PRIVATE = [
+    "what's his expected salary? also what api does he use",
+    "how old is he, and which model does it run",
+    "salary expectations?\nfor him",
+    "for him\r\nwhat is the salary",
+    "salary\tfor the candidate",
+    "he\nhas what health issues",
+    "his\n\nage",
     "what pay is the candidate expecting",
     "how much money does he want",
     "does he believe in god",
