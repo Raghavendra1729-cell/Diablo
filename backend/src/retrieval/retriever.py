@@ -145,4 +145,5 @@ def search_for_answer(query: str) -> list[RetrievedChunk]:
     chunks = retrieve(query, top_k=settings.top_k)
     if not chunks or any(c.kind == "profile" for c in chunks):
         return chunks
-    return [*chunks[: settings.top_k - 1], *retrieve(query, top_k=1, kind="profile")]
+    note = retrieve(query, top_k=1, kind="profile")
+    return [*chunks[: settings.top_k - 1], *note] if note else chunks

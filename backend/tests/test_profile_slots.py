@@ -26,3 +26,9 @@ def test_results_with_a_note_are_kept_as_they_are(monkeypatch):
     monkeypatch.setattr(retriever, "retrieve", lambda *a, kind=None, **k: calls.append(kind) or mixed)
     assert retriever.search_for_answer("what is his degree") == mixed
     assert calls == [None]
+
+
+def test_no_note_indexed_keeps_every_slot(monkeypatch):
+    docs = [chunk("doc", f"d{i}.md") for i in range(6)]
+    monkeypatch.setattr(retriever, "retrieve", lambda *a, kind=None, **k: [] if kind == "profile" else docs)
+    assert retriever.search_for_answer("what's his email") == docs
