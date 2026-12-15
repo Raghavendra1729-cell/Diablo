@@ -26,5 +26,10 @@ repos:
   - repo: Raghavendra1729-cell/OtakuNexus
   - repo: Raghavendra1729-cell/ExpenseTracker
   - repo: Raghavendra1729-cell/Typing-Speed
+  - repo: Raghavendra1729-cell/kyrosaga
+  - repo: Raghavendra1729-cell/Typeahead-System
+  - repo: Raghavendra1729-cell/Khaao
+  - repo: Raghavendra1729-cell/razor_pay-hackathon
+  - repo: Raghavendra1729-cell/CSES-BOOKMARKER
   - repo: Raghavendra1729-cell/Diablo
     include_paths: [backend/data/]

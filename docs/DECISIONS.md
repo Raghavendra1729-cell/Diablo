@@ -234,6 +234,11 @@ Each entry is one choice I made, what I turned down, and why.
 - **Readiness is polled twice** (header dot and the composer's "waking up" line each call `/ready`, once a minute when up). Sharing it would need a context for one boolean; two cheap polls were simpler.
 - **The trace drawer and the mobile panel are one `Sheet` dialog**: focus moves in, Tab stays inside, Escape closes, and focus goes back to the opener.
 
+## The live index has repos the eval corpus does not
+
+- **Choice:** The live collection indexes five repos that are not in the pinned `eval/corpus.yaml`: kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon and CSES-BOOKMARKER. They are listed in `repos.yaml`.
+- **Why:** I want recruiters to get answers about these from their READMEs, not only from a one-line GitHub description. I did not add them to the corpus because the eval numbers are only comparable while the corpus stays the same.
+
 ## Cut on purpose
 
 - Conversations and messages tables, thumbs up and down: nobody logs in, and keeping visitor text is a privacy cost with no use yet.

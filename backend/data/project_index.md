@@ -29,18 +29,18 @@ Repo names are exactly as on GitHub (user Raghavendra1729-cell). Each project's 
 - Typing-Speed: Typing speed test in plain HTML, CSS and JavaScript.
 - mlnotes: Machine learning notes, starting with decision trees.
 - Raghavendra1729-cell: His GitHub profile README.
+- kyrosaga: Multimodal product catalogue intelligence system with FastAPI, React and PostgreSQL with pgvector. GitHub shows its earlier name as PrismSearch. Repo https://github.com/Raghavendra1729-cell/kyrosaga
+- Typeahead-System: Distributed typeahead search demo with FastAPI, Redis sharding, PostgreSQL batching, and time-decayed ranking. Repo https://github.com/Raghavendra1729-cell/Typeahead-System
+- Khaao: Mobile-first canteen ordering PWA with student and shopkeeper flows, real-time SSE updates, Go, React, and PostgreSQL. Repo https://github.com/Raghavendra1729-cell/Khaao
+- razor_pay-hackathon: PaisaMatch AI: reconciles orders, settlements and bank deposits with fixed rules and uses an LLM only for unclear references. Repo https://github.com/Raghavendra1729-cell/razor_pay-hackathon
+- CSES-BOOKMARKER: Chrome extension for CSES bookmarks, notes, solve timers, backups, and on-demand AI submission reviews. Repo https://github.com/Raghavendra1729-cell/CSES-BOOKMARKER
 
 ## Other public repos, known only by their GitHub description
 
-These repos are public on his GitHub, but their code and READMEs are not read here. Only the one-line description below is known about each (plus, for kyrosaga, that GitHub shows its earlier name as PrismSearch); he has not written more about them here. For anything more (how it works, numbers, design), the visitor can read the repo on GitHub at the link given.
+These repos are public on his GitHub, but their code and READMEs are not read here. Only the one-line description below is known about each; he has not written more about them here. For anything more (how it works, numbers, design), the visitor can read the repo on GitHub at the link given.
 
-- kyrosaga (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/kyrosaga; GitHub shows its earlier name as PrismSearch): Multimodal product catalogue intelligence system with FastAPI, React and PostgreSQL with pgvector.
-- Typeahead-System (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/Typeahead-System): Distributed typeahead search demo with FastAPI, Redis sharding, PostgreSQL batching, and time-decayed ranking.
-- Khaao (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/Khaao): Mobile-first canteen ordering PWA with student and shopkeeper flows, real-time SSE updates, Go, React, and PostgreSQL.
-- razor_pay-hackathon (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/razor_pay-hackathon): PaisaMatch AI: reconciles orders, settlements and bank deposits with fixed rules and uses an LLM only for unclear references.
 - placetrack-devops-capstone (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/placetrack-devops-capstone): Job and internship application tracker with tests, Docker, CI/CD with a security scan, Terraform on AWS, Kubernetes with Helm and Prometheus and Grafana monitoring.
 - CPP_SERVER (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/CPP_SERVER): bserve: a threaded C++ file server for a small binary protocol with an 8 byte frame header.
-- CSES-BOOKMARKER (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/CSES-BOOKMARKER): Chrome extension for CSES bookmarks, notes, solve timers, backups, and on-demand AI submission reviews.
 - CSES-Solutions (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/CSES-Solutions): GNU C++17 solutions for the CSES Problem Set, organized by topic with one standalone file per problem.
 - templates (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/templates): Contest-ready GNU C++17 templates for graphs, trees, strings, math, range queries, and common data structures.
 - KalKaregaAjKar (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/KalKaregaAjKar): Private mobile-first study and workout planner with editable gym plans, progress history, and reminders.
