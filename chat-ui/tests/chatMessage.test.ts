@@ -5,7 +5,7 @@ import type { ChatMessage } from '@/lib/chatMessage'
 import type { ChatResult, StreamError, StreamEvent } from '@/api/types'
 import { announcementFor, applyStreamEvent, failureOutcome, isTooLongAnswer, newTurn } from '@/lib/chatMessage'
 
-const result: ChatResult = { response: 'Hi', ui: null, bookingConfirmed: false, bookingDetails: null, truncated: false }
+const result: ChatResult = { response: 'Hi', kind: 'answer', ui: null, bookingConfirmed: false, bookingDetails: null, truncated: false }
 const details = { booking_id: 'b1', date: 'd', time: 't', email: 'e', meet_url: null }
 const err = (
   code: StreamError['code'],
@@ -37,7 +37,7 @@ describe('applyStreamEvent', () => {
     expect(applyStreamEvent({ type: 'sources', sources: [] }, '', 'q')).toEqual({ sources: [] })
   })
 
-  it('done replaces the text and copies booking fields', () => {
+  it('done replaces the text and copies the kind and booking fields', () => {
     const patch = applyStreamEvent(
       { type: 'done', result: { ...result, bookingConfirmed: true, bookingDetails: details } },
       'draft',
@@ -45,6 +45,7 @@ describe('applyStreamEvent', () => {
     )
     expect(patch).toEqual({
       content: 'Hi',
+      kind: 'answer',
       state: 'done',
       ui: null,
       bookingConfirmed: true,

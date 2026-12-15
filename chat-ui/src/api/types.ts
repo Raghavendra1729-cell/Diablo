@@ -24,8 +24,12 @@ export interface BookingDetails {
   meet_url?: string | null
 }
 
+// What the backend says a reply is (docs/API.md, the done event).
+export type ReplyKind = 'answer' | 'private' | 'not_covered' | 'off_topic'
+
 export interface ChatResult {
   response: string
+  kind: ReplyKind
   ui: ChatUi | null
   bookingConfirmed: boolean
   bookingDetails: BookingDetails | null

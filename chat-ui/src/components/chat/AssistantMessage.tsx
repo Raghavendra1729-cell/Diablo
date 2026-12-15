@@ -1,6 +1,6 @@
 import { memo, type ReactNode } from 'react'
 import { RotateCcw } from 'lucide-react'
-import type { Stage } from '@/api/types'
+import type { ReplyKind, Stage } from '@/api/types'
 import { isNonAnswer, stageText, type ChatMessage } from '@/lib/chatMessage'
 import type { Suggestion } from '@/lib/suggestions'
 import { BookingForm } from '../widgets/BookingForm'
@@ -8,6 +8,12 @@ import { BookingReceipt } from '../widgets/BookingReceipt'
 import { Markdown } from './Markdown'
 import { MessageActions } from './MessageActions'
 import { SourceList } from './SourceList'
+
+const NON_ANSWER_NOTE: Record<Exclude<ReplyKind, 'answer'>, string> = {
+  private: 'A private matter, so it is not answered here and no sources are listed.',
+  not_covered: 'Not answered from his notes or repositories, so no sources are listed.',
+  off_topic: 'Outside what this assistant answers, so no sources are listed.',
+}
 
 interface Props {
   msg: ChatMessage
@@ -104,7 +110,7 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
           <div className="answer font-serif text-prose text-ink">
             <Markdown text={msg.content} />
           </div>
-          <p className="text-xs text-muted">Not answered from his notes or repositories, so no sources are listed.</p>
+          <p className="text-xs text-muted">{NON_ANSWER_NOTE[msg.kind as Exclude<ReplyKind, 'answer'>]}</p>
         </div>
       ) : (
         <div className="answer max-w-[68ch] font-serif text-prose text-ink" data-streaming={state === 'streaming' ? '' : undefined}>

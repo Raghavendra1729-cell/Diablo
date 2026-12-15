@@ -58,7 +58,6 @@ export function useChatStream() {
           if (!alive()) return
           if (event.type === 'status') {
             setStage(event.stage)
-            if (event.stage === 'retrieving') patch(replyId, { searched: true })
             continue
           }
           const change = applyStreamEvent(event, streamed, message)

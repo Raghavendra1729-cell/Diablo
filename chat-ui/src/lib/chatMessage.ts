@@ -1,5 +1,5 @@
 import { ApiError, isAbort } from '@/api/client'
-import type { BookingDetails, ChatResult, ChatUi, Source, Stage, StreamEvent } from '@/api/types'
+import type { BookingDetails, ChatResult, ChatUi, ReplyKind, Source, Stage, StreamEvent } from '@/api/types'
 import { ANSWER_CUT_OFF,
   GENERIC_FAILURE,
   MODEL_UNAVAILABLE,
@@ -32,8 +32,7 @@ export interface ChatMessage {
   bookingConfirmed?: boolean
   bookingDetails?: BookingDetails | null
   retryText?: string
-  // True once the 'retrieving' stage was seen, so an empty source list means "searched, found nothing".
-  searched?: boolean
+  kind?: ReplyKind
 }
 
 export function newTurn(id: number, message: string, now: number): [ChatMessage, ChatMessage] {
@@ -64,18 +63,8 @@ export function announcementFor(last: ChatMessage | undefined, stage: Stage | nu
 export const stageText = (stage: Stage | null) =>
   stage === 'writing' ? 'Writing the answer' : 'Searching his notes and repositories'
 
-// The backend sends an empty source list exactly when it treats the reply as a refusal
-// or an "I don't know" (docs/API.md). A reply that never searched (a greeting) is not one.
 export function isNonAnswer(m: ChatMessage): boolean {
-  return (
-    m.role === 'assistant' &&
-    m.state === 'done' &&
-    m.searched === true &&
-    Array.isArray(m.sources) &&
-    m.sources.length === 0 &&
-    !m.ui &&
-    !m.bookingConfirmed
-  )
+  return m.role === 'assistant' && m.state === 'done' && m.kind !== undefined && m.kind !== 'answer'
 }
 
 export function isTooLongAnswer(result: ChatResult): boolean {
@@ -107,6 +96,7 @@ export function applyStreamEvent(
     case 'done':
       return {
         content: event.result.response,
+        kind: event.result.kind,
         state: isTooLongAnswer(event.result) ? 'cutoff' : 'done',
         note: isTooLongAnswer(event.result) ? ANSWER_CUT_OFF : undefined,
         ui: event.result.ui,

@@ -16,7 +16,6 @@ describe('KnowledgePanel', () => {
     indexed_sha: at ? 'abcdef123456' : null,
     indexed_at: at,
     status,
-    last_error: null,
   })
 
   it('orders repos newest first with never-indexed last', () => {

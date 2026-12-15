@@ -70,3 +70,13 @@ describe('parseSources', () => {
     expect(parseSources('nope')).toEqual([])
   })
 })
+
+describe('reply kind', () => {
+  it('reads kind from done and treats a missing or unknown one as an answer', () => {
+    expect(parseChatResponse({ response: 'x', kind: 'private' }).kind).toBe('private')
+    expect(parseChatResponse({ response: 'x', kind: 'not_covered' }).kind).toBe('not_covered')
+    expect(parseChatResponse({ response: 'x', kind: 'off_topic' }).kind).toBe('off_topic')
+    expect(parseChatResponse({ response: 'x' }).kind).toBe('answer')
+    expect(parseChatResponse({ response: 'x', kind: 'nope' }).kind).toBe('answer')
+  })
+})

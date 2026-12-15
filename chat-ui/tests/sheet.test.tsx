@@ -69,17 +69,17 @@ describe('Sheet', () => {
 describe('KnowledgePanel', () => {
   const data: IndexStatus = {
     repos: [
-      { full_name: 'a/orderbook', indexed_sha: 'a1b2c3d4', indexed_at: new Date().toISOString(), status: 'ok', last_error: null },
-      { full_name: 'a/broken', indexed_sha: null, indexed_at: null, status: 'failed', last_error: 'clone timed out' },
+      { full_name: 'a/orderbook', indexed_sha: 'a1b2c3d4', indexed_at: new Date().toISOString(), status: 'ok' },
+      { full_name: 'a/broken', indexed_sha: null, indexed_at: null, status: 'failed' },
     ],
     jobs: { queued: 0, running: 0, failed: 1 },
     chunks: 120,
   }
 
-  it('never says chunks and shows the failure text', () => {
+  it('never says chunks and marks a failed repo', () => {
     const { container } = render(<KnowledgePanel data={data} unavailable={false} />)
     expect(container.textContent).not.toMatch(/chunks/i)
-    expect(screen.getByText('clone timed out')).toBeTruthy()
+    expect(screen.getByText('failed')).toBeTruthy()
   })
 
   it('shows a tel link only when a number is set', () => {

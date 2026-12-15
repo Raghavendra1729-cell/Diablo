@@ -1,4 +1,4 @@
-import type { BookingDetails, ChatResult, ChatUi, Source, SourceKind } from '@/api/types'
+import type { BookingDetails, ChatResult, ChatUi, ReplyKind, Source, SourceKind } from '@/api/types'
 
 const KINDS = ['profile', 'doc', 'repo_card', 'file_card', 'code']
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
@@ -40,6 +40,8 @@ function parseBooking(details: unknown): BookingDetails {
   return { booking_id, date, time, email, meet_url: typeof meet_url === 'string' ? meet_url : null }
 }
 
+const REPLY_KINDS: ReplyKind[] = ['answer', 'private', 'not_covered', 'off_topic']
+
 export function parseChatResponse(data: unknown): ChatResult {
   if (!isObject(data) || typeof data.response !== 'string' || !data.response.trim()) {
     throw new Error('The server returned an invalid chat response.')
@@ -48,6 +50,7 @@ export function parseChatResponse(data: unknown): ChatResult {
   const bookingConfirmed = Boolean(data.booking_confirmed)
   return {
     response: data.response.trim(),
+    kind: REPLY_KINDS.includes(data.kind as ReplyKind) ? (data.kind as ReplyKind) : 'answer',
     ui,
     bookingConfirmed,
     bookingDetails: bookingConfirmed ? parseBooking(data.booking_details) : null,

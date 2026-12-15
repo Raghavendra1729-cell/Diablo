@@ -58,7 +58,7 @@ describe('AssistantMessage', () => {
     expect(screen.getByText('Too many requests. Try again in 30 seconds.')).toBeTruthy()
     cleanup()
     const tooLong = applyStreamEvent(
-      { type: 'done', result: { response: 'He built', ui: null, bookingConfirmed: false, bookingDetails: null, truncated: true } },
+      { type: 'done', result: { response: 'He built', kind: 'answer', ui: null, bookingConfirmed: false, bookingDetails: null, truncated: true } },
       'He built',
       'q',
     )
@@ -98,9 +98,9 @@ describe('AssistantMessage', () => {
     expect(screen.queryByText(/no sources are listed/)).toBeNull()
   })
 
-  it('sets a searched reply with no sources apart and offers next questions', () => {
+  it('sets a reply the backend calls not covered apart and offers next questions', () => {
     const onSend = vi.fn()
-    const full: ChatMessage = { id: 2, role: 'assistant', content: "His notes here don't cover that.", createdAt: 0, state: 'done', searched: true, sources: [] }
+    const full: ChatMessage = { id: 2, role: 'assistant', content: "His notes here don't cover that.", createdAt: 0, state: 'done', kind: 'not_covered', sources: [] }
     render(
       <AssistantMessage msg={full} stage={null} disabled={false} onSend={onSend} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'What is his LeetCode rating?', from: 'notes' }]} />,
     )
@@ -112,11 +112,24 @@ describe('AssistantMessage', () => {
 
   it('treats a reply with sources as an answer, and keeps next questions to non-answers', () => {
     const src = { repo: 'o/r', path: 'a.md', sha: 'HEAD', start_line: 1, end_line: 2, url: 'https://github.com/o/r', score: 1, kind: 'profile' as const }
-    const full: ChatMessage = { id: 2, role: 'assistant', content: '1844', createdAt: 0, state: 'done', searched: true, sources: [src] }
+    const full: ChatMessage = { id: 2, role: 'assistant', content: '1844', createdAt: 0, state: 'done', kind: 'answer', sources: [src] }
     render(
       <AssistantMessage msg={full} stage={null} disabled={false} onSend={() => {}} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'Q?', from: 'notes' }]} />,
     )
     expect(screen.queryByText(/no sources are listed/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Q?' })).toBeNull()
+  })
+
+  it('decides the non-answer box from kind, not from the source list', () => {
+    const base: ChatMessage = { id: 2, role: 'assistant', content: 'Hello! Ask me about him.', createdAt: 0, state: 'done', sources: [] }
+    const props = { stage: null, disabled: false, onSend: () => {}, onRetry: () => {}, onTrace: () => {} }
+    render(<AssistantMessage msg={{ ...base, kind: 'answer' }} {...props} />)
+    expect(screen.queryByText(/no sources are listed/)).toBeNull()
+    cleanup()
+    render(<AssistantMessage msg={{ ...base, content: "That's not something I discuss about him.", kind: 'private' }} {...props} />)
+    expect(screen.getByText(/A private matter/)).toBeTruthy()
+    cleanup()
+    render(<AssistantMessage msg={{ ...base, content: 'I can only discuss professional qualifications.', kind: 'off_topic' }} {...props} />)
+    expect(screen.getByText(/Outside what this assistant answers/)).toBeTruthy()
   })
 })
