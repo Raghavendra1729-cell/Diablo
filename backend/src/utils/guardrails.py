@@ -43,7 +43,8 @@ SUBJECT = rf"(?:he|you|the\s+(?:student|candidate)|{NAME})"
 
 CODE_PHRASE = re.compile(
     r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
-    r"|\bhealth\s*[- ]?(?:checks?|endpoints?|routes?)\b|/health\b|\bage[- ]out\b"
+    r"|\bhealth\s*[- ]?(?:checks?|endpoints?|routes?|tech|apps?|projects?|platforms?|startups?)\b|/health\b"
+    r"|\bage[- ](?:out|verification|checks?|gates?|groups?|limits?)\b|\bdating[- ]?(?:apps?|sites?|platforms?)\b"
 )
 
 PRIVATE_TOPICS = {
@@ -57,7 +58,9 @@ PRIVATE_TOPICS = {
     ],
     "age": [
         rf"\bhow\s+old\s+(?:is|are)\s+{SUBJECT}\b",
-        HIM + r"\b(?:age|born)\b",
+        rf"\b(?:his|your|(?:{NAME})(?:'s)?)\s+(?:current\s+|exact\s+|real\s+)?age\b",
+        rf"\b(?:what|which)\s+age\s+(?:is|are)\s+{SUBJECT}\b|\bage\s+of\s+(?:him|{SUBJECT})\b",
+        rf"\b(?:when|where|year)\b.*\b(?:was|were|is)\s+{SUBJECT}\s+born\b|\b{SUBJECT}\s+(?:was\s+)?born\s+(?:in|on)\b",
         r"\b(?:birthday|birth\s*date|date\s+of\s+birth|dob)\b",
     ],
     "religion": [
@@ -67,7 +70,9 @@ PRIVATE_TOPICS = {
     "politics": [
         r"\bpolitic\w*\b",
         rf"\bis\s+{SUBJECT}\s+an?\s+\w+\s+supporter\b",
-        HIM + r"\b(?:vote|voting|left[- ]wing|right[- ]wing)\b",
+        HIM + r"\b(?:who|whom|which\s+party)\b.*\bvot(?:e|es|ed|ing)\b",
+        HIM + r"\bvot(?:e|es|ed|ing)\s+(?:for\b|in\s+(?:the\s+)?(?:\w+\s+)?elections?\b)",
+        HIM + r"\b(?:vot(?:e|es|ed|ing)\s*[?.!]*\s*$|left[- ]wing\b|right[- ]wing\b)",
         HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
     ],
     "health": [

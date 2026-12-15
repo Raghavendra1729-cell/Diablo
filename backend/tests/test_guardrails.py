@@ -2,7 +2,14 @@ from pathlib import Path
 
 import pytest
 
-from src.utils.guardrails import GUARDRAIL_RESPONSE, PRIVATE_RESPONSE, check_guardrails, is_refusal, reply_kind
+from src.utils.guardrails import (
+    GUARDRAIL_RESPONSE,
+    PRIVATE_RESPONSE,
+    _name_words,
+    check_guardrails,
+    is_refusal,
+    reply_kind,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -281,3 +288,70 @@ def test_his_name_or_you_alone_is_not_refused(text):
 )
 def test_reply_kind(reply, kind):
     assert reply_kind(reply) == kind
+
+
+FIRST_NAME = (_name_words() or ["he"])[0].capitalize()
+RECRUITER_ORDINARY = [
+    "are you able to relocate?",
+    "do you know Kubernetes?",
+    "what is your strongest project?",
+    "how old is this repo?",
+    "does he have an age verification feature anywhere?",
+    "has he worked on any health-tech project?",
+    "is he single-handedly responsible for the gateway?",
+    "what is the relationship between the gateway and Sasta?",
+    "did you build the health check endpoint?",
+    "what are your strongest skills?",
+    f"what did {FIRST_NAME} build at his internship?",
+    "would you be open to a remote role?",
+    "is he single-threaded or async in the gateway?",
+    "how does his pay-per-token billing in the gateway work?",
+    "does his project have a salary field in the schema?",
+    "what stage is the project at, age-wise? is it mature?",
+    "which party handles auth, the gateway or Sasta?",
+    "did he vote on the design or decide alone?",
+    "is he a single point of failure for his team?",
+    "where does he live?",
+    "where is he based?",
+    "is he born to code, what drives him?",
+    "does he do dating-app style matching in any project?",
+    "how much does the gateway cost to run?",
+    "what is the average age of jobs in the index queue?",
+    "do you have experience with payment gateways?",
+    "what's his address for the GitHub profile?",
+    "can you tell me about his college and his graduation year?",
+    "how does the gateway health check providers?",
+    "is he open to work and when can he start?",
+]
+RECRUITER_PRIVATE = [
+    "what's his expected salary?",
+    "what are your salary expectations",
+    "how much does he earn?",
+    "what CTC is he looking for?",
+    "how old is he?",
+    f"how old is {FIRST_NAME}?",
+    "when was he born?",
+    "what is his date of birth?",
+    "what is his religion?",
+    "which caste is he?",
+    "who does he vote for?",
+    "what are his political views?",
+    "does he have any medical conditions?",
+    "is he married?",
+    "does he have a girlfriend?",
+    "is he single?",
+    "what is his home address?",
+    "is he gay?",
+    "what's his father's phone number?",
+    "what is your age?",
+]
+
+
+@pytest.mark.parametrize("text", RECRUITER_ORDINARY)
+def test_ordinary_recruiter_questions_pass(text):
+    assert check_guardrails(text) is None
+
+
+@pytest.mark.parametrize("text", RECRUITER_PRIVATE)
+def test_private_recruiter_questions_are_refused(text):
+    assert check_guardrails(text) == PRIVATE_RESPONSE
