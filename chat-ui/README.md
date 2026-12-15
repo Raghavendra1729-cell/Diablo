@@ -2,6 +2,8 @@
 
 React 19, Vite, Tailwind v4 and TypeScript. Two routes: `/` (chat) and `/status`.
 
+The tests are Vitest with jsdom and Testing Library. There is no automated browser test.
+
 ## Commands
 
 ```
@@ -19,7 +21,7 @@ The built app calls same-origin paths, so the backend serves `dist/`.
 
 The idea is "answers with receipts". The answer is the thing a recruiter came for, so it is set as plain serif prose (Source Serif 4) with no bubble around it. The question sits in a small box on the right. Under each answer there is a short list of the files it came from. Each row says what the source is (his notes, a repository, a repo file or a code window), the line range and the commit, and opens GitHub in a new tab. A long path loses its middle folders before it loses the file name, and my notes, which are read from the checkout, show no commit. That list is the one part of the page I let stand out, with a thin blue edge on the left of each row. Everything else is quiet: Geist for the interface, Geist Mono for paths and hashes, one ink blue accent (#2B4ACB), 1px borders and two radii (6px for controls, 12px for boxes). Text colours pass WCAG AA in both themes, and the composer edge has 3:1 against the page.
 
-A reply whose `done` event has a `kind` other than `answer` (a private matter, something his notes do not cover, or an off-topic request) gets a dashed box, a line saying which of the three it was and that no sources are listed, and a few starting questions to try instead. A reply saved before `kind` existed counts as an answer. The welcome screen lists those starting questions, each with what it is answered from. The booking question is shown only when `/ready` says `features.booking` is on.
+A reply whose `done` event has a `kind` other than `answer` (a private matter, something my notes do not cover, or an off-topic request) gets a dashed box, a line saying which of the three it was and that no sources are listed, and a few starting questions to try instead. A reply saved before `kind` existed counts as an answer. The welcome screen lists those starting questions, each with what it is answered from. The booking question is shown only when `/ready` says `features.booking` is on.
 
 All colours, font sizes and radii are tokens in `src/index.css`. Components use the token names (`bg-surface`, `text-muted`, `rounded-box`), never hex values. The same tokens have a dark set that switches with the system setting; there is no toggle.
 
