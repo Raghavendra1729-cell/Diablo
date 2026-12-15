@@ -1,0 +1,161 @@
+import asyncio
+import json
+import logging
+import time
+
+import httpx
+
+from src.config import BASE_DIR, settings
+from src.db import stats
+from src.db.pool import get_pool
+from src.vectordb import vector_store
+
+logger = logging.getLogger(__name__)
+
+EVAL_RESULT = BASE_DIR / "eval" / "results" / "latest.json"
+GATEWAY_CACHE_S = 15
+STATUS_CACHE_S = 5
+_gateway_cache: tuple[float, dict] | None = None
+_status_cache: tuple[float, dict] | None = None
+
+
+async def index_status() -> dict:
+    body = {"repos": [], "jobs": {"queued": None, "running": None, "failed": None}, "chunks": None}
+    try:
+        async with get_pool().connection() as conn:
+            repos = await stats.repo_rows(conn)
+            counts = await stats.job_counts(conn)
+        body["repos"] = [{**r, "indexed_at": r["indexed_at"].isoformat() if r["indexed_at"] else None} for r in repos]
+        body["jobs"] = {k: counts.get(k, 0) for k in ("queued", "running", "failed")}
+    except Exception as e:
+        logger.warning("index status: database unavailable: %s", e)
+    try:
+        body["chunks"] = await asyncio.to_thread(vector_store.count)
+    except Exception as e:
+        logger.warning("index status: qdrant unavailable: %s", e)
+    return body
+
+
+def _int(value) -> int | None:
+    return None if value is None else round(value)
+
+
+def _eval_result() -> dict | None:
+    try:
+        data = json.loads(EVAL_RESULT.read_text())
+        keys = (
+            "git_sha",
+            "git_dirty",
+            "run_at",
+            "k",
+            "holdout_n",
+            "holdout_hit_rate",
+            "holdout_mrr",
+            "code_read_n",
+            "code_read_hit_rate",
+        )
+        return {k: data[k] for k in keys}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _provider_list(body) -> list[dict] | None:
+    items = body.get("providers") if isinstance(body, dict) else None
+    if not isinstance(items, list):
+        return None
+    out = []
+    for p in items:
+        if not (
+            isinstance(p, dict)
+            and isinstance(p.get("name"), str)
+            and isinstance(p.get("healthy"), bool)
+            and isinstance(p.get("last_seen"), (str, type(None)))
+        ):
+            return None
+        out.append({"name": p["name"], "healthy": p["healthy"], "last_seen": p["last_seen"]})
+    return out
+
+
+async def _gateway_state() -> dict:
+    global _gateway_cache
+    now = time.monotonic()
+    if _gateway_cache and now - _gateway_cache[0] < GATEWAY_CACHE_S:
+        return _gateway_cache[1]
+    url = settings.gateway_url.removesuffix("/").removesuffix("/v1") + "/v1/status"
+    result = {"state": "unknown", "providers": None}
+    try:
+        async with httpx.AsyncClient(timeout=1) as client:
+            resp = await client.get(url)
+        if resp.status_code >= 500:
+            result["state"] = "down"
+        elif resp.status_code == 200:
+            providers = _provider_list(resp.json())
+            if providers is not None:
+                result = {"state": "up", "providers": providers}
+    except httpx.HTTPError:
+        result["state"] = "down"
+    except Exception:
+        pass
+    _gateway_cache = (now, result)
+    return result
+
+
+async def status() -> dict:
+    global _status_cache
+    now = time.monotonic()
+    if _status_cache and now - _status_cache[0] < STATUS_CACHE_S:
+        return _status_cache[1]
+    body = await _build_status()
+    _status_cache = (now, body)
+    return body
+
+
+def _rounded(value: float | None) -> float | None:
+    return None if value is None else round(value, 1)
+
+
+async def _indexed_repo_count() -> int | None:
+    try:
+        return len(await asyncio.to_thread(vector_store.repo_names))
+    except Exception as e:
+        logger.warning("status: qdrant unavailable: %s", e)
+        return None
+
+
+async def _build_status() -> dict:
+    index = {"repos": await _indexed_repo_count(), "last_indexed_at": None}
+    index["push_to_searchable_s"] = {"p50": None, "p95": None, "n": 0}
+    latency = {"first_token": {"p50": None, "p95": None}, "total": {"p50": None, "p95": None}, "n": 0}
+    fallbacks = None
+    errors = None
+    try:
+        async with get_pool().connection() as conn:
+            last = await stats.last_indexed_at(conn)
+            push = await stats.push_to_searchable(conn)
+            lat = await stats.chat_latency(conn)
+            errors = await stats.errors_24h(conn)
+        index["last_indexed_at"] = last.isoformat() if last else None
+        index["push_to_searchable_s"] = {"p50": _rounded(push["p50"]), "p95": _rounded(push["p95"]), "n": push["n"]}
+        latency = {
+            "first_token": {"p50": _int(lat["ft50"]), "p95": _int(lat["ft95"])},
+            "total": {"p50": _int(lat["t50"]), "p95": _int(lat["t95"])},
+            "n": lat["n"],
+        }
+        fallbacks = lat["fallbacks"]
+    except Exception as e:
+        logger.warning("status: database unavailable: %s", e)
+    features = {"booking": bool(settings.cal_api_key), "voice": bool(settings.vapi_secret)}
+    if settings.voice_number:
+        features["voice_number"] = settings.voice_number
+    return {
+        "version": settings.git_sha,
+        "index": index,
+        "eval": _eval_result(),
+        "latency_ms": latency,
+        "providers": {
+            "gateway": {"url_configured": bool(settings.gateway_url), **await _gateway_state()},
+            "fallbacks_24h": fallbacks,
+            "errors_24h": errors,
+        },
+        "features": features,
+    }

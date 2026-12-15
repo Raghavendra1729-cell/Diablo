@@ -1,0 +1,45 @@
+import hmac
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+
+from src.api.schemas import ReindexRequest, RepoUpsert
+from src.config import settings
+from src.services import admin_service
+
+
+def require_admin(x_admin_key: str = Header("")) -> None:
+    if not settings.admin_key:
+        raise HTTPException(404, "Not Found")
+    if not hmac.compare_digest(x_admin_key.encode(), settings.admin_key.encode()):
+        raise HTTPException(401, "Wrong admin key")
+
+
+router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
+
+
+@router.post("/repos")
+async def upsert_repo(body: RepoUpsert):
+    repo = await admin_service.upsert_repo(
+        body.full_name, body.enabled, body.include_paths, body.third_party_paths, body.own_work
+    )
+    return {k: repo[k] for k in ("full_name", "enabled", "include_paths")}
+
+
+@router.post("/reindex")
+async def reindex(body: ReindexRequest):
+    job_id = await admin_service.queue_full(body.repo)
+    if job_id is None:
+        raise HTTPException(404, "Unknown repo")
+    return {"job_id": job_id}
+
+
+@router.get("/jobs")
+async def list_jobs(status: str | None = None):
+    return await admin_service.list_jobs(status)
+
+
+@router.post("/jobs/{job_id}/retry")
+async def retry_job(job_id: int):
+    if not await admin_service.retry_job(job_id):
+        raise HTTPException(409, "Only a failed job can be retried")
+    return {"job_id": job_id, "status": "queued"}
