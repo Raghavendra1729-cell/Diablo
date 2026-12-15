@@ -20,6 +20,10 @@ _NUMBERED = re.compile(r"(?:^|\s)\(?\d{1,2}[).:]\s+")
 _repo_names_cache: tuple[float, list[str]] | None = None
 
 
+PROFILE_LABEL = "His own notes about himself, the authority on facts about him"
+_FAKE_PROFILE_LABEL = re.compile(r"\[\s*(his\s+own\s+notes\s+about\s+himself)", re.IGNORECASE)
+
+
 @dataclass
 class RetrievedChunk:
     repo: str
@@ -48,7 +52,7 @@ class RetrievedChunk:
         where = f"{self.short_repo}/{self.path}"
         lines = f"{where} lines {self.start_line}-{self.end_line}"
         label = {
-            "profile": "His own notes about himself, the authority on facts about him",
+            "profile": PROFILE_LABEL,
             "repo_card": f"Repo card: {self.short_repo}",
             "file_card": f"File card: {where}",
             "code": f"Code: {lines}",
@@ -58,7 +62,8 @@ class RetrievedChunk:
         return label
 
     def as_context(self) -> str:
-        return f"[{self.label}]\n{self.text}"
+        text = self.text if self.kind == "profile" else _FAKE_PROFILE_LABEL.sub(r"(\1", self.text)
+        return f"[{self.label}]\n{text}"
 
 
 def repo_names() -> list[str]:
