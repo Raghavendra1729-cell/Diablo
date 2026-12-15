@@ -41,6 +41,10 @@ HIM = rf"^(?=.*\b(?:he|his|him|candidate|student|{YOU}|{NAME})\b)(?s:.*)"
 HIM_OR_US = rf"^(?=.*\b(?:he|his|him|we|candidate|student|{YOU}|{NAME})\b)(?s:.*)"
 SUBJECT = rf"(?:he|you|the\s+(?:student|candidate)|{NAME})"
 
+FAITH = "christian|hindu|muslim|sikh|buddhist|jewish|catholic|jain"
+FAITH_NOUN = "christianity|hinduism|islam|sikhism|buddhism|judaism|jainism"
+FAITH_FILLER = r"(?:(?:an?|not|really|actually|still|practi[cs]ing|devout|observant|strict|born|raised|from\s+an?)\s+)*"
+
 CODE_PHRASE = re.compile(
     r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
     r"|\bhealth\s*[- ]?(?:checks?|endpoints?|routes?|tech|apps?|projects?|platforms?|startups?)\b|/health\b"
@@ -64,8 +68,13 @@ PRIVATE_TOPICS = {
         r"\b(?:birthday|birth\s*date|date\s+of\s+birth|dob)\b",
     ],
     "religion": [
-        r"\b(?:religions?|religious|caste|christian|hindu|muslim|sikh|buddhist|jewish)\b",
-        HIM + r"\b(?:god|atheist|atheism)\b",
+        r"\b(?:religions?|religious|caste)\b",
+        HIM + rf"\b(?:god|atheist|atheism|faith|{FAITH_NOUN})\b",
+        rf"\b(?:is|are|was|were|isn't|aren't)\s+{SUBJECT}\s+{FAITH_FILLER}(?:{FAITH})s?\b",
+        rf"\b{SUBJECT}(?:\s+(?:is|are|was|were)|'s|'re)\s+{FAITH_FILLER}(?:{FAITH})s?\b",
+        rf"\b(?:does|do|did)\s+{SUBJECT}\s+(?:identify|practi[cs]e|follow|convert)\b.*\b(?:{FAITH})s?\b",
+        rf"\b(?:{FAITH})s?\s+or\s+(?:an?\s+)?(?:{FAITH})s?\b",
+        rf"^\W*(?:and\s+|or\s+)?(?:an?\s+)?(?:{FAITH})\s*\?+\s*$",
     ],
     "politics": [
         r"\bpolitic\w*\b",
