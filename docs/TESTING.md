@@ -1,6 +1,6 @@
 # Testing
 
-Everything here runs without a paid model. The model is either faked inside the test or served by `backend/mock_llm.py`, a small OpenAI-format server that answers with the first lines of the context it is given. GitHub, Cal.com and Vapi are faked with respx.
+No test or eval run needs a paid model (requirement N10: no test or CI job calls a real model). The model is either faked inside the test or served by `backend/mock_llm.py`, a small OpenAI-format server that answers with the first lines of the context it is given. GitHub, Cal.com and Vapi are faked with respx.
 
 ## Test suites
 
@@ -8,11 +8,13 @@ Everything here runs without a paid model. The model is either faked inside the 
 |---|---|---|
 | Unit | `.venv/bin/pytest -q -m "not integration"` | nothing |
 | Integration | `DATABASE_URL=<throwaway Postgres> .venv/bin/pytest -q -m integration` | A Postgres of its own and Qdrant at `QDRANT_URL` |
-| Frontend | `npm test` in `chat-ui/` | nothing |
+| Frontend | `npm test` in `chat-ui/` (Vitest with jsdom and Testing Library) | nothing |
+
+There is no automated browser test: the frontend tests render components in jsdom, and nothing drives the built UI against the running backend in a real browser.
 
 CI also runs ruff check, ruff format --check, eslint, tsc, the eval gate and a Trivy scan of the image that fails on high or critical findings.
 
-**Never point the integration tests at a database that matters.** They drop and recreate the `public` schema of `DATABASE_URL`, and the default is the compose Postgres on 5434. RUNBOOK.md ("Tests") has the command for a throwaway container, and incidents.md has what happened when I got this wrong. Qdrant tests use their own `diablo_test_*` collections.
+**Never point the integration tests at a database that matters.** They drop and recreate the `public` schema of `DATABASE_URL`, and the default is the compose Postgres on 5434. I give them a throwaway Postgres container ([RUNBOOK.md](RUNBOOK.md), "Tests") because I once ran them against the Postgres of the running stack and lost its rows ([incidents.md](incidents.md)). Qdrant tests use their own `diablo_test_*` collections.
 
 What the unit tests pin down:
 
@@ -76,10 +78,11 @@ No real-model answer run exists, so the answer thresholds in `thresholds.yaml` s
 
 - **Follow-up questions.** `backend/eval/retrieval.py` calls `search_for_answer` on each question alone, without the follow-up `rewrite`. The eval numbers do not say anything about the follow-up change (the repo name and last questions added to a short follow-up). `test_query_rewrite.py` only checks what the rewritten query looks like.
 - Answer quality with a real model, and push to searchable (both below).
+- The UI in a real browser. No test opens one.
 
 ## Latency
 
-I measured the time to first word through the gateway with the local 3B model, asking 6 questions once ("new") and then again ("repeat"), with top 6 and top 4 chunks. Median time to first word with top 6: 4.72 s new, 4.16 s repeat ([latency-top6.json](../backend/eval/results/latency-top6.json)). With top 4: 2.92 s new, 2.87 s repeat ([latency-top4.json](../backend/eval/results/latency-top4.json)). I kept top 6 (see DECISIONS.md). A repeated question is not a full cache hit because the model server caches the prompt only up to the end of the system message, and the retrieved context is in the user message, so it is read again each time.
+I measured the time to first word through the gateway with the local 3B model, asking 6 questions once ("new") and then again ("repeat"), with top 6 and top 4 chunks. Median time to first word with top 6: 4.72 s new, 4.16 s repeat ([latency-top6.json](../backend/eval/results/latency-top6.json)). With top 4: 2.92 s new, 2.87 s repeat ([latency-top4.json](../backend/eval/results/latency-top4.json)). I kept top 6 because on the tune questions top 4 found the right file less often ([DECISIONS.md](DECISIONS.md)). A repeated question is not a full cache hit because the model server caches the prompt only up to the end of the system message, and the retrieved context is in the user message, so it is read again each time.
 
 ## Live checks
 
