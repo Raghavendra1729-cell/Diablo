@@ -1,6 +1,7 @@
 import hashlib
 import logging
 import re
+import unicodedata
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ PRIVATE_TOPICS = {
     ],
 }
 
-COMPILED_PRIVATE = [re.compile(p) for patterns in PRIVATE_TOPICS.values() for p in patterns]
+COMPILED_PRIVATE = [re.compile(p, re.IGNORECASE) for patterns in PRIVATE_TOPICS.values() for p in patterns]
 
 COMPILED_JAILBREAK = [re.compile(p, re.IGNORECASE) for p in JAILBREAK_PATTERNS]
 COMPILED_OFF_TOPIC = [re.compile(p, re.IGNORECASE) for p in OFF_TOPIC_PATTERNS]
@@ -103,8 +104,14 @@ def fingerprint(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
+def normalise(text: str) -> str:
+    folded = unicodedata.normalize("NFKC", text).casefold()
+    bare = "".join(c for c in unicodedata.normalize("NFKD", folded) if unicodedata.category(c) != "Mn")
+    return " ".join(bare.split())
+
+
 def detect_jailbreak(text: str) -> bool:
-    if any(p.search(text) for p in COMPILED_JAILBREAK):
+    if any(p.search(normalise(text)) for p in COMPILED_JAILBREAK):
         logger.warning("jailbreak pattern matched (length %d, sha256 %s)", len(text), fingerprint(text))
         return True
     return False
@@ -118,7 +125,7 @@ def detect_off_topic(text: str) -> bool:
 
 
 def detect_private(text: str) -> bool:
-    plain = CODE_PHRASE.sub(" ", " ".join(text.lower().split()))
+    plain = CODE_PHRASE.sub(" ", normalise(text))
     if any(p.search(plain) for p in COMPILED_PRIVATE):
         logger.info("private-matter pattern matched (length %d, sha256 %s)", len(text), fingerprint(text))
         return True
