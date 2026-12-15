@@ -6,7 +6,7 @@ These three projects of his work together. The order is Diablo, then the LLM gat
 2. The LLM gateway calls Sasta Ollama.
 3. Sasta Ollama runs the model on his Mac.
 
-Sasta Ollama never calls the gateway, and the gateway never calls Diablo. All three speak the OpenAI chat completions format.
+All three speak the OpenAI chat completions format.
 
 ## Sasta Ollama
 
@@ -20,7 +20,7 @@ Correctness: at temperature 0 a request gives the same tokens alone and in a bat
 
 Other parts: OpenAI-compatible streaming and non-streaming, `usage`, `stop`, `/v1/models`; fields it does not implement, like `tools` or `response_format`, get a 400 that names the field. Bounded batch, queue and context, a 429 with `Retry-After` when the queue is full, cancel on client disconnect, a `/health` that never waits for the GPU, JSON logs with a request id. A React and TypeScript UI on the same port shows every generated token with its top-5 candidates, and a Load page shows the batch filling and emptying live.
 
-Limits he states: batching raises total throughput, not the speed of one request; first come, first served; one model on one Mac, not hosted anywhere. He wrote it to learn how inference servers work. On his own load test (MacBook Air M2, 15 December 2026, two scenarios called `distinct` and `shared-system`) Sasta Ollama gave more total tokens per second and a lower median time to first token than `mlx_lm.server` at every user count in both scenarios. `mlx_lm.server` had shorter longest pauses between streamed chunks at 2 and 4 users in the `distinct` scenario; he thinks a request joining his batch pauses the running ones while its prompt is read, but he did not isolate it. He did not run `mlx_lm.server` on his long-prompt scenario, so there is no comparison there. Prompts of about 2,300 tokens sent in a burst are slow on his server.
+Limits he states: batching raises total throughput, not the speed of one request; first come, first served; one model on one Mac, not hosted anywhere. He wrote it to learn how inference servers work. On his own load test (MacBook Air M2, 15 December 2026, two scenarios called `distinct` and `shared-system`) Sasta Ollama gave more total tokens per second and a lower median time to first token than `mlx_lm.server` at every user count in both scenarios. `mlx_lm.server` had shorter longest pauses between streamed chunks at 2 and 4 users in the `distinct` scenario; he thinks a request joining his batch pauses the running ones while its prompt is read, but he did not isolate it. On his long-prompt scenario (`long-burst`: 5, then 8, prompts of about 2,300 tokens sent at once) the result is mixed. He is ahead on total tokens per second at 5 users, on median time to first token at both 5 and 8 users, and on the longest wait at 5 users. `mlx_lm.server` is ahead on total tokens per second at 8 users, on the longest wait at 8 users, and on pauses between streamed chunks at both. The two runs were made about three hours apart, so the state of the Mac may differ, and at 8 users `mlx_lm.server` had a few connection errors. Long prompts sent in a burst are slow on his server.
 
 ## LLM gateway
 
@@ -52,7 +52,7 @@ The endpoints of the LLM gateway (base URL `http://localhost:8100`):
 - `GET /metrics`: Prometheus metrics.
 - `/admin/keys`, `/admin/usage/summary`, `/admin/refusals`, `/admin/requests`, `/admin/providers`: admin routes behind `X-Admin-Key`.
 
-Neither project has a `/usage` or `/stop` endpoint; token usage comes back inside the chat response.
+Token usage comes back in the `usage` field of the chat completion response.
 
 ## How Diablo uses them
 
