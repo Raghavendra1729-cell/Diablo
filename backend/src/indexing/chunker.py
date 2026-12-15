@@ -58,7 +58,14 @@ def _spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-_HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
+_HEADING = re.compile(r"^(#{1,6})[ \t]+(.*)$")
+
+
+def _title(rest: str) -> str:
+    """A heading's text without a closing run of hashes ("## Title ##"), which needs a space before it."""
+    text = rest.strip()
+    bare = text.rstrip("#")
+    return bare.rstrip() if bare == "" or bare[-1] in " \t" else text
 
 
 def _headings(text: str) -> list[tuple[int, int, str]]:
@@ -67,8 +74,8 @@ def _headings(text: str) -> list[tuple[int, int, str]]:
     for line in text.splitlines(keepends=True):
         if line.lstrip().startswith(("```", "~~~")):
             fenced = not fenced
-        elif not fenced and (m := _HEADING.match(line)):
-            found.append((offset, len(m.group(1)), m.group(2)))
+        elif not fenced and (m := _HEADING.match(line.rstrip("\r\n"))) and (title := _title(m.group(2))):
+            found.append((offset, len(m.group(1)), title))
         offset += len(line)
     return found
 

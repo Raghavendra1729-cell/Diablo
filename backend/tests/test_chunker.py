@@ -1,3 +1,5 @@
+import time
+
 from src.config import settings
 from src.indexing import chunker
 from src.indexing.chunker import chunk_prose
@@ -99,3 +101,20 @@ def test_a_chunk_cut_from_a_section_keeps_its_headings(monkeypatch):
     assert chunks[0].heading == "" and chunks[0].text.startswith("# Three projects")
     assert {c.heading for c in chunks[1:]} == {"Three projects > Sasta Ollama"}
     assert chunks[-1].text.startswith("# not a heading")
+
+
+def test_heading_titles_drop_a_closing_run_of_hashes():
+    text = "## Title ##\n# A # B\n### Spaces   \n## C#\n#\n"
+    assert [(level, title) for _, level, title in chunker._headings(text)] == [
+        (2, "Title"),
+        (1, "A # B"),
+        (3, "Spaces"),
+        (2, "C#"),
+    ]
+
+
+def test_a_long_line_of_hashes_and_spaces_is_read_quickly():
+    line = "# " + "# " * 25_000 + " x"
+    start = time.perf_counter()
+    chunker._headings(line + "\n")
+    assert time.perf_counter() - start < 0.5
