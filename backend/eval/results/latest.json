@@ -1,7 +1,7 @@
 {
-  "git_sha": "40020f3",
+  "git_sha": "f679359",
   "git_dirty": false,
-  "run_at": "2026-12-15T04:24:14+00:00",
+  "run_at": "2026-12-15T06:40:29+00:00",
   "date": "2026-12-15",
   "collection": "diablo_eval",
   "points": 1145,
@@ -9,7 +9,7 @@
   "strategy": "hybrid, one lane",
   "holdout_n": 32,
   "holdout_hit_rate": 0.71875,
-  "holdout_mrr": 0.49583333333333335,
+  "holdout_mrr": 0.5046875,
   "code_read_n": 20,
   "code_read_hit_rate": 0.45,
   "repeat_identical": true,
@@ -17,13 +17,13 @@
     "tune": {
       "overall": {
         "n": 48,
-        "hits": 34,
-        "hit_rate": 0.7083333333333334,
+        "hits": 32,
+        "hit_rate": 0.6666666666666666,
         "ci": [
-          0.5682047226383246,
-          0.8175858393813663
+          0.5253984633247204,
+          0.783233986291032
         ],
-        "mrr": 0.4916666666666667
+        "mrr": 0.4902777777777778
       },
       "profile": {
         "n": 9,
@@ -37,23 +37,23 @@
       },
       "docs": {
         "n": 11,
-        "hits": 9,
-        "hit_rate": 0.8181818181818182,
+        "hits": 8,
+        "hit_rate": 0.7272727272727273,
         "ci": [
-          0.5230138624217553,
-          0.9486333993289995
+          0.4343497069897537,
+          0.9025411942607853
         ],
-        "mrr": 0.5787878787878787
+        "mrr": 0.6136363636363636
       },
       "code": {
         "n": 28,
-        "hits": 16,
-        "hit_rate": 0.5714285714285714,
+        "hits": 15,
+        "hit_rate": 0.5357142857142857,
         "ci": [
-          0.390704789856154,
-          0.7349170381926877
+          0.3581239514210167,
+          0.7046869626034041
         ],
-        "mrr": 0.40714285714285714
+        "mrr": 0.39107142857142857
       }
     },
     "holdout": {
@@ -65,7 +65,7 @@
           0.546251630618882,
           0.8443559315435214
         ],
-        "mrr": 0.49583333333333335
+        "mrr": 0.5046875
       },
       "profile": {
         "n": 6,
@@ -85,7 +85,7 @@
           0.48686549668097007,
           0.9743210440510253
         ],
-        "mrr": 0.7142857142857143
+        "mrr": 0.7857142857142857
       },
       "code": {
         "n": 19,
@@ -95,7 +95,7 @@
           0.4103915749815672,
           0.8085072762372616
         ],
-        "mrr": 0.39649122807017545
+        "mrr": 0.3850877192982456
       }
     }
   },
@@ -116,26 +116,26 @@
       "threshold": 0.55,
       "refused_unanswerable": 1,
       "unanswerable": 14,
-      "false_refusals": 2,
+      "false_refusals": 1,
       "answerable": 80
     },
     {
       "threshold": 0.6,
-      "refused_unanswerable": 4,
+      "refused_unanswerable": 3,
       "unanswerable": 14,
-      "false_refusals": 7,
+      "false_refusals": 6,
       "answerable": 80
     },
     {
       "threshold": 0.65,
       "refused_unanswerable": 8,
       "unanswerable": 14,
-      "false_refusals": 10,
+      "false_refusals": 11,
       "answerable": 80
     },
     {
       "threshold": 0.7,
-      "refused_unanswerable": 10,
+      "refused_unanswerable": 9,
       "unanswerable": 14,
       "false_refusals": 24,
       "answerable": 80
@@ -304,6 +304,12 @@
       "question": "Which departments does the employee app create as sample data?"
     },
     {
+      "id": "q039",
+      "needs": "code",
+      "split": "tune",
+      "question": "How long can a message sent through the portfolio bottle be?"
+    },
+    {
       "id": "q045",
       "needs": "docs",
       "split": "tune",
@@ -314,6 +320,12 @@
       "needs": "code",
       "split": "tune",
       "question": "Which file holds the main loop of the web automation agent?"
+    },
+    {
+      "id": "q078",
+      "needs": "docs",
+      "split": "tune",
+      "question": "Which of his projects are written in Java?"
     },
     {
       "id": "q080",

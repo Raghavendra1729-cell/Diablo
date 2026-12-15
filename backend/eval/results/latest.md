@@ -1,4 +1,4 @@
-I ran this on 2026-12-15 against the collection diablo_eval (1145 points), code 40020f3.
+I ran this on 2026-12-15 against the collection diablo_eval (1145 points), code f679359.
 The search returns the top 6 chunks for each question. Hit rate is the share of questions where an expected file is in what comes back, and the bracket is a Wilson 95% interval. I only changed settings by looking at the tune questions; holdout is for checking afterwards.
 I ran the whole set twice in a row and the rankings were identical.
 
@@ -6,10 +6,10 @@ I ran the whole set twice in a row and the rankings were identical.
 
 | questions need | result |
 |---|---|
-| overall | 0.71 (0.57 to 0.82), MRR 0.49, n=48 |
+| overall | 0.67 (0.53 to 0.78), MRR 0.49, n=48 |
 | profile | 1.00 (0.70 to 1.00), MRR 0.65, n=9 |
-| docs | 0.82 (0.52 to 0.95), MRR 0.58, n=11 |
-| code | 0.57 (0.39 to 0.73), MRR 0.41, n=28 |
+| docs | 0.73 (0.43 to 0.90), MRR 0.61, n=11 |
+| code | 0.54 (0.36 to 0.70), MRR 0.39, n=28 |
 
 ### holdout
 
@@ -17,8 +17,8 @@ I ran the whole set twice in a row and the rankings were identical.
 |---|---|
 | overall | 0.72 (0.55 to 0.84), MRR 0.50, n=32 |
 | profile | 0.83 (0.44 to 0.97), MRR 0.56, n=6 |
-| docs | 0.86 (0.49 to 0.97), MRR 0.71, n=7 |
-| code | 0.63 (0.41 to 0.81), MRR 0.40, n=19 |
+| docs | 0.86 (0.49 to 0.97), MRR 0.79, n=7 |
+| code | 0.63 (0.41 to 0.81), MRR 0.39, n=19 |
 
 Provenance: 0 of 94 questions came back with a third-party item while its repo was not named in the question.
 
@@ -34,10 +34,10 @@ This check has only 20 questions, so its interval is wide.
 | score below | unanswerable refused | answerable falsely refused |
 |---|---|---|
 | 0.50 | 0/14 | 0/80 |
-| 0.55 | 1/14 | 2/80 |
-| 0.60 | 4/14 | 7/80 |
-| 0.65 | 8/14 | 10/80 |
-| 0.70 | 10/14 | 24/80 |
+| 0.55 | 1/14 | 1/80 |
+| 0.60 | 3/14 | 6/80 |
+| 0.65 | 8/14 | 11/80 |
+| 0.70 | 9/14 | 24/80 |
 | 0.75 | 12/14 | 42/80 |
 | 0.80 | 13/14 | 64/80 |
 
@@ -74,7 +74,7 @@ I checked why search then read found the fact in only 6 of 20 questions. In 13 o
 
 Reading the right card from the top 6 instead of the first two would not help. What I changed: when fewer than two file cards are in the results, I add file cards from the repo most of the results come from, ranked by the words of the question only (sparse, not meaning), and read up to two cards in total. The ranking gets this wrong often, but meaning-and-words together did worse in my try (tune 2 of 11, same as before).
 
-Search then read with the fact in the window, end to end: tune 2 of 11 before, 3 of 11 after; holdout 4 of 9 before, 6 of 9 after (20 of 20 questions: 6 before, 9 after). The gain is small and the tune side moved by one question. The search ranking is not changed by this, the cards are only added for reading. The retrieval run still came out a little different (holdout 0.66, MRR 0.50) because I had added two knowledge files the same day (the collection grew from 1,124 to 1,131 points): contact details moved out of highlights.md into contact.md, and two profile questions lost their expected file. After I let the contact questions accept contact.md, the next run had holdout 0.69 and MRR 0.53. That run's result file was overwritten by later runs; the current [latest.md](results/latest.md) is a later run (holdout 0.72, MRR 0.51). The added cards only come from his own work, never from third-party files.
+Search then read with the fact in the window, end to end: tune 2 of 11 before, 3 of 11 after; holdout 4 of 9 before, 6 of 9 after (20 of 20 questions: 6 before, 9 after). The gain is small and the tune side moved by one question. The search ranking is not changed by this, the cards are only added for reading. The retrieval run still came out a little different (holdout 0.66, MRR 0.50) because I had added two knowledge files the same day (the collection grew from 1,124 to 1,131 points): contact details moved out of highlights.md into contact.md, and two profile questions lost their expected file. After I let the contact questions accept contact.md, the next run had holdout 0.69 and MRR 0.53. That run's result file was overwritten by later runs; the current [latest.md](results/latest.md) was a later run (holdout 0.72, MRR 0.51 at the time). The added cards only come from his own work, never from third-party files.
 
 ### a place for my notes (2026-12-15)
 
@@ -88,3 +88,14 @@ Search then read with the fact in the window, end to end: tune 2 of 11 before, 3
 | at least two notes, in the last places | 0.65, 0.47 | 0.69, 0.49 |
 
 Keeping only notes when a note ranks first dropped docs questions on tune from 0.91 to 0.64, so I did not keep it. One note in the last place found every profile question on tune (9 of 9, before 8 of 9) and lost one docs question; holdout did not change. I kept that one. The same day I added a list of my other public repos with their GitHub descriptions to project_index.md, so a question about a repo that is not indexed finds a line about it; the run after that is in [latest.md](results/latest.md) (holdout 0.72, MRR 0.50).
+
+### which sources to show under an answer (2026-12-15)
+
+The list under an answer showed every chunk that went into the prompt, so "what's his email?" listed contact.md and seven repo docs that have nothing to do with it. I tried showing only my notes plus the chunks of repos the answer names by name, or only my notes when it names no repo, and everything when that would leave nothing. I asked 15 questions (facts, projects, the gateway and Sasta Ollama, email, TA work, RAG) and judged each source by hand against the answer.
+
+| | sources shown | do not back the answer | backing sources dropped |
+|---|---|---|---|
+| every chunk | 99 | 25 | |
+| notes + repos the answer names | 78 | 4 | 0 |
+
+I judged "before" and "after" on two separate runs of the same questions against the hosted model (the answers were close but not word for word), and also applied the new rule to the "before" answers: it dropped the same 21 and nothing that backed an answer. What is left: config and HTML file cards of a repo the answer does name, and a repo whose name is a common word ("portfolio assistant" keeps the Portfolio README). Kept.

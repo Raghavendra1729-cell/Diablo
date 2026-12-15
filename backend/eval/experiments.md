@@ -56,3 +56,7 @@ The list under an answer showed every chunk that went into the prompt, so "what'
 | notes + repos the answer names | 78 | 4 | 0 |
 
 I judged "before" and "after" on two separate runs of the same questions against the hosted model (the answers were close but not word for word), and also applied the new rule to the "before" answers: it dropped the same 21 and nothing that backed an answer. What is left: config and HTML file cards of a repo the answer does name, and a repo whose name is a common word ("portfolio assistant" keeps the Portfolio README). Kept.
+
+### headings in prose chunks (2026-12-15)
+
+Each prose chunk now starts with the headings it sits under, so a chunk from the middle of a section still says which section it is from. I rebuilt the eval collection's doc and profile chunks from the pinned corpus and ran the eval again. Holdout hit rate stayed 0.72 and MRR went from 0.50 to 0.505 (one question moved up a place). Tune hit rate went from 0.71 to 0.67, MRR stayed 0.49. The groups are small and one question is about 0.02 of tune hit rate, so I read this as no clear change and kept the headings, because they help a reader of the sources. The corpus did not change; the five repos added to the live index are not in it.
