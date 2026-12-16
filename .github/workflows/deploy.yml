@@ -137,7 +137,9 @@ jobs:
 
       - name: Roll back
         id: rollback
-        if: failure() && steps.verify.outcome == 'failure'
+        # Only after a deploy. After a failed manual rollback, another rollback would go back to the
+        # version that was just rolled away from (the state file swaps current and previous).
+        if: failure() && steps.verify.outcome == 'failure' && env.ACTION == 'deploy'
         run: |
           "$RUNNER_TEMP/vm" "rollback"
 
