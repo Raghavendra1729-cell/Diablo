@@ -169,7 +169,14 @@ write_prometheus_token() {
     rm -f "$file"
     (umask 077; env_get METRICS_TOKEN | tr -d '\n' >"$file")
     chmod 600 "$file"
+    # The Prometheus image runs as the user nobody (65534) and could not read a mode 600 file that
+    # belongs to us. The owner changes, the mode stays 600. Needs sudo without a password (the
+    # Oracle Ubuntu image has it). Prometheus mounts the file by itself, so it is restarted to read the new copy.
+    sudo -n chown 65534:65534 "$file" 2>/dev/null ||
+      say "WARN could not change the owner of $file (needs sudo without a password), Prometheus may not read it"
     say "wrote the metrics token for Prometheus to the gateway's monitoring folder (mode 600)"
+    prom=$(docker ps -q --filter "label=com.docker.compose.service=prometheus" | head -n1 || true)
+    if [ -n "$prom" ]; then docker restart "$prom" >/dev/null && say "restarted prometheus so it reads the token"; fi
   else
     say "no $dir, so no Prometheus token written"
   fi
