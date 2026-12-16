@@ -1,0 +1,57 @@
+# Thresholds are starting points; tune them after real traffic.
+groups:
+  - name: diablo
+    rules:
+      - alert: DiabloDown
+        expr: up{job="diablo"} == 0
+        for: 5m
+        annotations:
+          summary: Metrics cannot be scraped (service down, asleep, or the key is wrong)
+
+      - alert: ModelCallsFailing
+        expr: |
+          sum(rate(diablo_llm_calls_total{outcome="error"}[10m]))
+            / sum(rate(diablo_llm_calls_total[10m])) > 0.2
+        for: 10m
+        annotations:
+          summary: More than a fifth of model calls fail. Visitors see model_unavailable
+
+      - alert: ChatErrorRateHigh
+        expr: |
+          sum(rate(diablo_chat_requests_total{outcome!="ok"}[10m]))
+            / sum(rate(diablo_chat_requests_total[10m])) > 0.1
+        for: 10m
+        annotations:
+          summary: More than a tenth of chat requests end in an error
+
+      - alert: SlowFirstToken
+        expr: histogram_quantile(0.95, sum by (le) (rate(diablo_first_token_seconds_bucket[10m]))) > 8
+        for: 10m
+        annotations:
+          summary: The p95 time to the first token is above 8 seconds; the model server is slow
+
+      - alert: GatewayFallingBack
+        expr: increase(diablo_llm_fallback_total[15m]) > 0
+        annotations:
+          summary: Calls are going to the direct provider. Expected with no gateway; with one it means the gateway is down
+
+      - alert: DirectCapRefusing
+        expr: increase(diablo_llm_fallback_refused_total[15m]) > 0
+        annotations:
+          summary: The direct per-minute cap refused calls; visitors got model_unavailable
+
+      - alert: IndexJobsFailing
+        expr: increase(diablo_index_jobs_total{status="failed"}[1h]) > 0
+        annotations:
+          summary: A job used up its attempts. New pushes are not searchable; see /admin/jobs?status=failed
+
+      - alert: PushSlowToSearchable
+        expr: histogram_quantile(0.95, sum by (le) (rate(diablo_push_to_searchable_seconds_bucket[1h]))) > 300
+        for: 30m
+        annotations:
+          summary: Pushes take longer than 5 minutes to become searchable
+
+      - alert: WebhooksRejected
+        expr: increase(diablo_webhooks_total{result="rejected"}[1h]) > 0
+        annotations:
+          summary: Bad signature on a delivery. The secret differs between GitHub and the server

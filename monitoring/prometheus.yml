@@ -1,0 +1,30 @@
+# Scrape Diablo's /metrics with the admin key sent as a bearer token.
+# monitoring/metrics_token holds only the ADMIN_KEY value (no newline needed) and is not in git.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  # Local: Diablo on the host at port 8200, Prometheus in Docker.
+  - job_name: diablo
+    metrics_path: /metrics
+    scrape_interval: 15s
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/metrics_token
+    static_configs:
+      - targets: ["host.docker.internal:8200"]
+
+  # Deployed Space instead (use this block and delete the local one above):
+  # - job_name: diablo
+  #   scheme: https
+  #   metrics_path: /metrics
+  #   scrape_interval: 15s
+  #   authorization:
+  #     type: Bearer
+  #     credentials_file: /etc/prometheus/metrics_token
+  #   static_configs:
+  #     - targets: ["raghav-1729-diablo-ai-agent.hf.space"]
