@@ -1,6 +1,6 @@
 # Deploy and monitor
 
-This is the one page for putting Diablo on the internet and watching it. Nothing here has run against a real host yet: the deploy workflow has never run, CI has never run, and no Prometheus or Grafana file ships in the repo. Where something is not in the repo yet, I say so and give the exact text to add.
+This is the one page for putting Diablo on the internet and watching it. Nothing here has run against a real host yet: the deploy workflow has never run and CI has never run. The Prometheus scrape job, the alert rules and a Grafana dashboard are in `monitoring/`; I ran them against my local backend only. Where something is not in the repo yet, I say so.
 
 The settings table is in [RUNBOOK.md](RUNBOOK.md#settings-and-secrets). The endpoints are in [API.md](API.md).
 
@@ -14,7 +14,7 @@ The settings table is in [RUNBOOK.md](RUNBOOK.md#settings-and-secrets). The endp
 | Hosted Postgres | `DATABASE_URL` | Any hosted Postgres |
 | `HF_TOKEN` | The direct model path, and the token the deploy workflow uses to push to the Space (a separate secret, in the GitHub `production` environment) | huggingface.co settings |
 | `VISITOR_ID_SALT` | Salt for the hashed visitor id. The code warns at start if it is still the default | `openssl rand -hex 32` |
-| `ADMIN_KEY` | Opens `/admin` and `/metrics`. At least 32 characters, or both are off (404) | `openssl rand -hex 32` |
+| `ADMIN_KEY` | Opens `/admin` and `/metrics` (header `X-Admin-Key` or `Authorization: Bearer`). At least 32 characters, or both are off (404) | `openssl rand -hex 32` |
 | `ALLOWED_ORIGINS` | Empty when the UI and API share an origin, which is the Space (the backend serves the built UI). Otherwise the exact page origin, no path, never `*` | Not random |
 | `TRUST_PROXY` | `true` on the Space, `false` locally | Not random |
 | `CAL_API_KEY`, `CAL_EVENT_TYPE_ID` | Optional. Booking is on only when the key is set and the id is a number | Cal.com |
@@ -92,27 +92,23 @@ Review the file now and then. An old entry may have a fix by now.
 | `diablo_index_jobs_total` | counter | `status` (`done`, `failed`, `retry`) | Index jobs that ended |
 | `diablo_push_to_searchable_seconds` | histogram | none, buckets 5 to 1800 s | Seconds from a push job queued to searchable |
 | `diablo_index_secret_skips_total` | counter | none | Files left out because they matched the secrets filter |
+| `diablo_chat_requests_total` | counter | `outcome` (`ok`, or the error code: `model_unavailable`, `model_busy`, `rate_limited`, `internal`, `cancelled`), `kind` (`answer`, `private`, `not_covered`, `off_topic`; `none` when the request failed) | Chat requests, web and voice, by how they ended and what the reply was |
+| `diablo_first_token_seconds` | histogram | none, buckets 0.25 to 30 s | Seconds from the request to the first streamed token |
+| `diablo_answer_seconds` | histogram | none, buckets 0.5 to 60 s | Seconds from the request to the finished answer |
+| `diablo_retrieval_seconds` | histogram | none, buckets 0.05 to 5 s | Seconds spent retrieving context (not recorded for a blocked question) |
+| `diablo_tool_calls_total` | counter | `tool` (`check_availability`, `book_meeting`, `read_file`), `result` (`ok`, `error`) | Tool calls the model asked for |
+| `diablo_llm_fallback_refused_total` | counter | none | Direct calls refused by the `FALLBACK_MAX_PER_MINUTE` cap |
+| `diablo_build_info` | gauge | `version` | Always 1; the label is the deployed version (the sha from `backend/VERSION`) |
+
+The three timing histograms are filled from the timings the chat service already measures (the same ones in the `done` event and the trace), when the reply is recorded. No label holds a visitor id, an address or any message text.
 
 Python process metrics from `prometheus_client` (`process_*`, `python_*`) are in the output too.
 
-Not measured at all (not in the repo yet): requests per outcome, time to first token, retrieval time, and refusals by kind. The chat service does record `latency_ms` (`retrieve`, `first_token`, `total`) and `kind` in each `done` event, and `/v1/status` shows first-token and total p50 and p95 from the database. To get them as metrics, add to `backend/src/services/chat_service.py` next to `MODEL_OUTPUT`, and observe them where the `done` event is built:
-
-```python
-from prometheus_client import Counter, Histogram
-
-CHAT_DONE = Counter("diablo_chat_done", "Finished chat replies by kind", ["kind"])
-FIRST_TOKEN = Histogram("diablo_first_token_seconds", "Seconds to the first streamed token",
-                        buckets=(0.5, 1, 2, 4, 8, 16, 30))
-RETRIEVE = Histogram("diablo_retrieve_seconds", "Seconds to retrieve context",
-                     buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5))
-# at the done event:  CHAT_DONE.labels(kind).inc();  FIRST_TOKEN.observe(first_token_ms / 1000);  RETRIEVE.observe(retrieve_ms / 1000)
-```
-
-The panels and alerts below that use these names are marked.
+Still not measured (not in the repo yet): a per-channel split of requests (web or voice), the model token counts, and the cost of a call. A request cancelled by the visitor is counted as `cancelled` but has no timing.
 
 ### Protection
 
-`/metrics` and every `/admin` route need `ADMIN_KEY` of at least 32 characters, sent as the header `X-Admin-Key`. If `ADMIN_KEY` is empty or shorter, they answer 404. With the key set, a missing or wrong key gets 401.
+`/metrics` and every `/admin` route need `ADMIN_KEY` of at least 32 characters, sent as the header `X-Admin-Key`, or as `Authorization: Bearer <ADMIN_KEY>`, because Prometheus can send only `Authorization` from a file. Both are compared in constant time, and `/admin` routes accept either form since they share the check. If `ADMIN_KEY` is empty or shorter, they answer 404. With the key set, a missing or wrong key gets 401.
 
 ### Other health and status endpoints
 
@@ -124,162 +120,56 @@ The panels and alerts below that use these names are marked.
 | `GET /v1/index/status` | none | Per-repo indexed sha and time, job counts (`queued`, `running`, `failed`), chunk count |
 | `GET /admin/jobs?status=failed` | `X-Admin-Key` | The last 100 index jobs with the error text. Retry with `POST /admin/jobs/{id}/retry` |
 
-## 4. Prometheus
+## 4. Prometheus, alerts and the dashboard
 
-A Hugging Face Space runs one container and cannot run a Prometheus sidecar. So Prometheus runs somewhere else (my laptop, a small VM) and scrapes the public `/metrics` over HTTPS with the key. Nothing in the repo does this yet.
+Files in `monitoring/`:
 
-`prometheus/prometheus.yml` (not in the repo yet). One catch first:
+| File | What it is |
+|---|---|
+| `prometheus.yml` | The `diablo` scrape job with the bearer token read from a file. Local target `host.docker.internal:8200`; a commented block for the Space (`https`, port 443) |
+| `alerts.yml` | Alert rules, only on metric names listed above. Checked with `promtool check rules` and `check config` from the `prom/prometheus` image |
+| `grafana/dashboards/diablo.json` | The "Diablo" dashboard, 15 s refresh, data source uid `prometheus` |
+| `metrics_token` | Not in git (listed in `.gitignore`). Create it yourself with only the `ADMIN_KEY` value in it |
 
-Prometheus cannot send a custom header from a file, only `Authorization`. `/metrics` reads `X-Admin-Key`, so a plain scrape job cannot authenticate. The two honest options:
+The key goes in the file, never in the YAML. A Hugging Face Space cannot run a Prometheus sidecar, so for the deployed Space Prometheus runs somewhere else and scrapes the public `/metrics` over HTTPS.
 
-1. Put a tiny reverse proxy in front of Prometheus that adds `X-Admin-Key` from a file (an nginx container with `proxy_set_header X-Admin-Key ...` and `proxy_pass https://<space host>`), and scrape the proxy.
-2. Add a second accepted header in `require_admin` in `backend/src/api/admin.py` so that `Authorization: Bearer <key>` also works, then use `authorization: {credentials_file: /etc/prometheus/admin_key}`.
+### Way 1: the gateway's monitoring stack on the same machine
 
-I would take option 2, since it is a few lines and then the job is complete. The scrape file, with `alerts.yml` loaded:
+The gateway project has `docker-compose.monitoring.yml` with Prometheus on 127.0.0.1:9090 and Grafana on 127.0.0.1:3001, and it already has an optional `diablo` job that reads `monitoring/diablo_token`. To use my files there (paths relative to `~/Desktop/gateway`):
 
-```yaml
-global:
-  scrape_interval: 15s
-rule_files:
-  - /etc/prometheus/alerts.yml
-scrape_configs:
-  - job_name: diablo
-    scrape_interval: 15s
-    scheme: https
-    metrics_path: /metrics
-    authorization:
-      type: Bearer
-      credentials_file: /etc/prometheus/admin_key   # a file holding only the ADMIN_KEY value
-    static_configs:
-      - targets: ["raghav-1729-diablo-ai-agent.hf.space"]
+1. Write the key: `printf %s "$ADMIN_KEY" > monitoring/diablo_token` (the backend must run with that `ADMIN_KEY`, at least 32 characters).
+2. Dashboard: copy `diablo/monitoring/grafana/dashboards/diablo.json` to `gateway/monitoring/grafana/dashboards/diablo.json`. Grafana reads that folder, and the data source already has uid `prometheus`.
+3. Alerts: copy `diablo/monitoring/alerts.yml` to `gateway/monitoring/diablo_alerts.yml`, mount it in the `prometheus` service as `/etc/prometheus/diablo_alerts.yml`, and add that path under `rule_files` in `gateway/monitoring/prometheus.yml` next to the gateway's own `alerts.yml`.
+4. Scrape job: the gateway's `prometheus.yml` already has the `diablo` job with the same target and bearer file, so nothing to copy. If you replace it, take the job block from `diablo/monitoring/prometheus.yml`, change `credentials_file` to `/etc/prometheus/diablo_token`.
+5. Restart Prometheus and Grafana with `docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d prometheus grafana`.
+
+### Way 2: any Prometheus and Grafana, for the deployed Space
+
+1. Put the Space's `ADMIN_KEY` in `monitoring/metrics_token`.
+2. In `monitoring/prometheus.yml` use the commented Space block instead of the local one.
+3. Run Prometheus with `prometheus.yml` and `alerts.yml` at `/etc/prometheus/` and the token at `/etc/prometheus/metrics_token`. Example:
+
+```
+docker run -d --name diablo-prometheus -p 127.0.0.1:9091:9090 \
+  -v $PWD/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro \
+  -v $PWD/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro \
+  -v $PWD/monitoring/metrics_token:/etc/prometheus/metrics_token:ro \
+  prom/prometheus
 ```
 
-The option 2 change is not in the repo yet. Until it is, use option 1. Do not put the key in the YAML itself, and keep the file out of git.
+4. In Grafana add a Prometheus data source with uid `prometheus`, then Dashboards, Import, upload `diablo.json`.
 
-### Compose override
-
-`docker-compose.monitoring.yml` (not in the repo yet), used with `docker compose -f docker-compose.monitoring.yml up -d` on the machine that watches the Space:
-
-```yaml
-services:
-  prometheus:
-    image: prom/prometheus:latest
-    command: ["--config.file=/etc/prometheus/prometheus.yml"]
-    volumes:
-      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
-      - ./prometheus/admin_key:/etc/prometheus/admin_key:ro
-      - prometheus_data:/prometheus
-    ports:
-      - "127.0.0.1:9090:9090"
-volumes:
-  prometheus_data:
-```
-
-If instead you run it next to the repo's own Compose stack on a VM, use `-f docker-compose.yml -f docker-compose.monitoring.yml` and the target is `api:7860` with `scheme: http`. Pin the image to a version once you pick one.
+Neither Prometheus nor Grafana may face the internet without auth; bind them to 127.0.0.1 and use an SSH tunnel or a login proxy. Pin image versions once you pick them.
 
 ### Alert rules
 
-`prometheus/alerts.yml` (not in the repo yet). The thresholds are starting points I would tune after seeing real traffic.
+`monitoring/alerts.yml` has: `DiabloDown`, `ModelCallsFailing`, `ChatErrorRateHigh`, `SlowFirstToken` (p95 above 8 s), `GatewayFallingBack`, `DirectCapRefusing`, `IndexJobsFailing`, `PushSlowToSearchable` and `WebhooksRejected`. The thresholds are starting points I would tune after seeing real traffic.
 
-```yaml
-groups:
-  - name: diablo
-    rules:
-      - alert: DiabloDown
-        expr: up{job="diablo"} == 0
-        for: 5m
-        annotations:
-          summary: Metrics cannot be scraped (service down, asleep, or the key is wrong)
+### Dashboard panels
 
-      - alert: ModelCallsFailing
-        expr: |
-          sum(rate(diablo_llm_calls_total{outcome="error"}[10m]))
-            / sum(rate(diablo_llm_calls_total[10m])) > 0.2
-        for: 10m
-        annotations:
-          summary: More than a fifth of model calls fail. Visitors see model_unavailable
+Chat requests per second by outcome, replies by kind, first token p50 and p95, answer time p50 and p95, retrieval p95, model calls by provider and outcome, fallbacks and cap refusals, tool calls, index jobs by status, push to searchable p95, webhooks by result, and the build version.
 
-      - alert: GatewayFallingBack
-        expr: increase(diablo_llm_fallback_total[15m]) > 0
-        annotations:
-          summary: Calls are going to the direct provider. Expected when there is no gateway; with one it means the gateway is down, and the per-minute cap now applies
-
-      - alert: IndexJobsFailing
-        expr: increase(diablo_index_jobs_total{status="failed"}[1h]) > 0
-        annotations:
-          summary: A job used up its attempts. New pushes are not searchable; see /admin/jobs?status=failed
-
-      - alert: PushSlowToSearchable
-        expr: |
-          histogram_quantile(0.95, sum by (le) (rate(diablo_push_to_searchable_seconds_bucket[1h]))) > 300
-        for: 30m
-        annotations:
-          summary: Pushes take longer than 5 minutes to become searchable
-
-      - alert: WebhooksRejected
-        expr: increase(diablo_webhooks_total{result="rejected"}[1h]) > 0
-        annotations:
-          summary: Bad signature on a delivery. The secret differs between GitHub and the server
-```
-
-`ModelCallsFailing` is the only error-rate alert I can build now, and it counts model calls, not chat requests. A call blocked by the direct cap is not counted in `diablo_llm_calls_total`, so a cap hit shows only in `/v1/status` `errors_24h` and the logs. With the histogram added above, a first-token alert would be:
-
-```yaml
-      - alert: SlowFirstToken   # needs diablo_first_token_seconds (not in the repo yet)
-        expr: histogram_quantile(0.95, sum by (le) (rate(diablo_first_token_seconds_bucket[10m]))) > 8
-        for: 10m
-        annotations:
-          summary: The p95 time to the first token is high; the model server is slow
-```
-
-## 5. Grafana
-
-Add it to the same monitoring file (not in the repo yet):
-
-```yaml
-  grafana:
-    image: grafana/grafana:latest
-    environment:
-      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    secrets:
-      - grafana_admin
-    volumes:
-      - grafana_data:/var/lib/grafana
-    ports:
-      - "127.0.0.1:3000:3000"
-    depends_on:
-      - prometheus
-secrets:
-  grafana_admin:
-    file: ./grafana/admin_password
-```
-
-(and `grafana_data:` under `volumes:`). Data source: Connections, Data sources, Add, Prometheus, URL `http://prometheus:9090`, Save and test.
-
-No dashboard JSON ships in the repo. Build these panels by hand, then export the dashboard JSON and commit it.
-
-| Panel | PromQL |
-|---|---|
-| Model calls by outcome | `sum by (outcome) (rate(diablo_llm_calls_total[5m]))` |
-| Gateway vs direct calls | `sum by (provider) (rate(diablo_llm_calls_total[5m]))` |
-| Model error share | `sum(rate(diablo_llm_calls_total{outcome="error"}[5m])) / sum(rate(diablo_llm_calls_total[5m]))` |
-| Fallbacks per hour | `increase(diablo_llm_fallback_total[1h])` |
-| Model output kind | `sum by (outcome) (rate(diablo_model_output_total[15m]))` |
-| Index jobs by status | `sum by (status) (increase(diablo_index_jobs_total[1h]))` |
-| Push to searchable, p95 | `histogram_quantile(0.95, sum by (le) (rate(diablo_push_to_searchable_seconds_bucket[1h])))` |
-| Webhooks by result | `sum by (result) (increase(diablo_webhooks_total[1h]))` |
-
-These need the histograms and counter from section 3 (not in the repo yet), so I left them out of the table until they exist:
-
-- Chat replies by kind (`answer`, `private`, `not_covered`, `off_topic`): `sum by (kind) (rate(diablo_chat_done_total[5m]))`. This is also the refusals-by-kind panel.
-- First token, p50 and p95: `histogram_quantile(0.95, sum by (le) (rate(diablo_first_token_seconds_bucket[5m])))`
-- Retrieval, p95: `histogram_quantile(0.95, sum by (le) (rate(diablo_retrieve_seconds_bucket[5m])))`
-
-Neither Prometheus nor Grafana may face the internet without auth. The snippets bind to 127.0.0.1 on purpose. To reach them from elsewhere, use an SSH tunnel or a reverse proxy with a login.
-
-## 6. Deploy steps
+## 5. Deploy steps
 
 ### To the Hugging Face Space
 
@@ -364,5 +254,5 @@ The app logs one JSON object per line to stdout: `ts`, `level`, `logger`, `msg`,
 - Booking: tested against a fake Cal.com only; no live booking.
 - Voice: `vapi_setup.py` has never been run, and no real Vapi call has been made.
 - Webhooks: tested with GitHub faked; `register_webhooks.py` has never run against GitHub and no real webhook is registered.
-- Monitoring: no Prometheus, Grafana or alert file in the repo, and no metric for requests, first token, retrieval or refusals.
+- Monitoring: the files in `monitoring/` have been checked against my local backend only. Nothing has scraped the deployed Space, and no alert has been delivered anywhere (there is no Alertmanager).
 - A hosted gateway: there is none, so a deployment today is direct-only with the process-wide cap.
