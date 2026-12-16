@@ -16,7 +16,14 @@ BACKUP_DIR="${BACKUP_DIR:-/srv/backups}"
 DEST="$BACKUP_DIR/$APP"
 TAG=""
 
-die() { printf 'backup: %s\n' "$*" >&2; exit 1; }
+# backups.log, tab separated, the same columns as the gateway's backup.sh:
+#   utc app file OK|FAILED detail      (detail is "<size> bytes" or the error)
+NAME="-"
+log_line() {
+  printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$APP" "$NAME" "$1" "$2" \
+    >> "$BACKUP_DIR/backups.log" 2>/dev/null || true
+}
+die() { printf 'backup: %s\n' "$*" >&2; log_line FAILED "$*"; exit 1; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -75,5 +82,5 @@ SIZE=$(wc -c < "$DEST/$NAME" | tr -d ' ')
 find "$DEST" -maxdepth 1 -type f -name "$APP-*Z.dump" -mtime +14 -delete
 find "$DEST" -maxdepth 1 -type f -name "$APP-*Z-*.dump" -mtime +30 -delete
 
-printf '%s\t%s\t%s\t%s\tok\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$APP" "$NAME" "$SIZE" >> "$BACKUP_DIR/backups.log"
+log_line OK "$SIZE bytes"
 printf 'backup: wrote %s (%s bytes)\n' "$DEST/$NAME" "$SIZE"
