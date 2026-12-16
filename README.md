@@ -4,6 +4,8 @@
 
 Diablo answers questions about me: my projects, my GitHub repos and their code, my competitive programming profiles, my education, and booking a call with me. Ratings, recent submissions and what I pushed lately are fetched live when someone asks, so they are never older than a few minutes. Questions about code are answered from an index of my repos, and each answer lists the files it used. Anything not about me (general coding help, homework, other people) gets a one-line no.
 
+![The chat page: a question about how the gateway handles failover, answered from the index with the files it used listed under Sources](docs/images/answer.png)
+
 I built it because a recruiter does not have time to read twenty repos, and a resume line like "built a multithreaded HTTP server" says nothing about how well.
 
 ## Try it
@@ -16,6 +18,14 @@ Open the live link and click one of the example questions on the right, or ask:
 - "I'd like to book a call with him" (Cal.com, times in IST)
 
 The Status page shows answers served, latency, tool calls and their success rate, each live source with the time it was fetched, every indexed repo with its index time, the webhook state and the eval scores.
+
+![The Status page on the live site](docs/images/status.png)
+
+| Empty chat with the guide on the right | On a phone |
+|---|---|
+| ![Empty chat](docs/images/chat.png) | ![Phone](docs/images/phone.png) |
+
+Screenshots from the live site on 2026-12-17. I hid the voice number in them.
 
 
 ## How it works
