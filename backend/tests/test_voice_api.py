@@ -675,3 +675,14 @@ def test_streamed_links_and_split_markers_are_spoken_clean(client, model):
     resp = vapi(client, [user("Where is the code?")], stream=True)
     spoken = spoken_stream(resp)
     assert spoken.strip() == "See the repo and bold text.\nitem one"
+
+
+def test_spoken_text_drops_web_addresses_citations_and_fences():
+    from src.llm.output_parser import VoiceMarkdownStripper, strip_voice_markdown
+
+    assert strip_voice_markdown("See **llm-gateway** at https://github.com/x/y [1] now.") == "See llm-gateway at now."
+    stripper = VoiceMarkdownStripper()
+    pieces = ["His repo is at ht", "tps://git", "hub.com/a/b and it [", "2] uses ```py", "thon code."]
+    spoken = "".join(stripper.feed(p) for p in pieces) + stripper.finish()
+    assert "http" not in spoken and "github" not in spoken and "[" not in spoken and "`" not in spoken
+    assert spoken.endswith("code.")

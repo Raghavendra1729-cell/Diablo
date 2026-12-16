@@ -30,10 +30,14 @@ _EMPHASIS = re.compile(r"`|\*\*|__")
 _LINE_MARK = re.compile(r"(?<=\n)(?:\*+|#+) ")
 _FIRST_LINE_MARK = re.compile(r"(?:\A|(?<=\n))(?:\*+|#+) ")
 _MARKER_TAIL = re.compile(r"[*_#]+$")
+# Bare web addresses, citation marks like [1] and code fences are never read aloud.
+_UNSPOKEN = re.compile(r"(?:https?://|www\.)\S+|\[\d+\]|```\w*")
+# The end of a piece that could still grow into one of those, held back until it is known.
+_UNSPOKEN_TAIL = re.compile(r"(?:(?<!\]\()(?:https?://|www\.)\S*|\bh(?:t(?:t(?:p(?:s)?)?)?)?|\bw(?:w(?:w)?)?|\[\d*|`{1,3}\w*)$")
 
 
 def _speak(text: str, line_start: bool) -> str:
-    text = _EMPHASIS.sub("", _LINK.sub(r"\1", text))
+    text = re.sub(r"(?<=\S) {2,}(?=\S)", " ", _EMPHASIS.sub("", _UNSPOKEN.sub("", _LINK.sub(r"\1", text))))
     return (_FIRST_LINE_MARK if line_start else _LINE_MARK).sub("", text)
 
 
@@ -55,6 +59,9 @@ class VoiceMarkdownStripper:
         tail = _MARKER_TAIL.search(text, 0, cut)
         if tail:
             cut = tail.start()
+        unspoken = _UNSPOKEN_TAIL.search(text, 0, cut)
+        if unspoken:
+            cut = unspoken.start()
         self._held = text[cut:]
         return self._emit(text[:cut])
 
