@@ -4,8 +4,6 @@ import { useState } from 'react'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { Sheet } from '@/components/Sheet'
 import { TraceDrawer } from '@/components/trace/TraceDrawer'
-import { KnowledgePanel } from '@/components/panel/KnowledgePanel'
-import type { IndexStatus } from '@/api/types'
 
 afterEach(() => {
   cleanup()
@@ -63,29 +61,5 @@ describe('Sheet', () => {
     expect(document.activeElement).toBe(close)
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
     expect(document.activeElement).toBe(last)
-  })
-})
-
-describe('KnowledgePanel', () => {
-  const data: IndexStatus = {
-    repos: [
-      { full_name: 'a/orderbook', indexed_sha: 'a1b2c3d4', indexed_at: new Date().toISOString(), status: 'ok' },
-      { full_name: 'a/broken', indexed_sha: null, indexed_at: null, status: 'failed' },
-    ],
-    jobs: { queued: 0, running: 0, failed: 1 },
-    chunks: 120,
-  }
-
-  it('never says chunks and marks a failed repo', () => {
-    const { container } = render(<KnowledgePanel data={data} unavailable={false} />)
-    expect(container.textContent).not.toMatch(/chunks/i)
-    expect(screen.getByText('failed')).toBeTruthy()
-  })
-
-  it('shows a tel link only when a number is set', () => {
-    const { rerender } = render(<KnowledgePanel data={data} unavailable={false} />)
-    expect(screen.queryByRole('link')).toBeNull()
-    rerender(<KnowledgePanel data={data} unavailable={false} voiceNumber="+1 555 0100" />)
-    expect(screen.getByRole('link').getAttribute('href')).toBe('tel:+15550100')
   })
 })

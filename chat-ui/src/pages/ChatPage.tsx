@@ -5,11 +5,11 @@ import { EmptyState } from '@/components/chat/EmptyState'
 import { AssistantMessage } from '@/components/chat/AssistantMessage'
 import { UserMessage } from '@/components/chat/UserMessage'
 import { Sheet } from '@/components/Sheet'
-import { KnowledgePanel } from '@/components/panel/KnowledgePanel'
+import { usePanel } from '@/components/panel/PanelContext'
+import { SidePanel } from '@/components/panel/SidePanel'
 import { TraceDrawer } from '@/components/trace/TraceDrawer'
 import { useChatStream } from '@/hooks/useChatStream'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { useIndexStatus } from '@/hooks/useIndexStatus'
 import { useReadiness } from '@/hooks/useReadiness'
 import { useStatusReport } from '@/hooks/useStatusReport'
 import { announcementFor } from '@/lib/chatMessage'
@@ -20,10 +20,9 @@ const footerButton = 'min-h-8 cursor-pointer rounded-control px-2 text-xs text-m
 
 export default function ChatPage() {
   const { messages, streaming, stage, send, retry, stop, reset } = useChatStream()
-  const index = useIndexStatus()
   const readiness = useReadiness()
   const status = useStatusReport()
-  const [panelOpen, setPanelOpen] = useState(false)
+  const { open: panelOpen, setOpen: setPanelOpen } = usePanel()
   const [traceId, setTraceId] = useState<string | null>(null)
   const [away, setAway] = useState(false)
   const scroller = useRef<HTMLElement>(null)
@@ -97,13 +96,25 @@ export default function ChatPage() {
   )
   useDocumentTitle(chatTitle(asked[0]))
 
-  const voiceNumber = status.data?.features.voice_number
+  const askFromPanel = (text: string) => {
+    setPanelOpen(false)
+    onSend(text)
+  }
+  const panel = (showHeading: boolean) => (
+    <SidePanel
+      showHeading={showHeading}
+      suggestions={suggestions}
+      onAsk={askFromPanel}
+      askDisabled={streaming}
+      voiceNumber={status.data?.features.voice_number}
+    />
+  )
   const lastIndex = messages.length - 1
   const announcement = announcementFor(messages[lastIndex], stage)
 
   return (
     <>
-      <div className="mx-auto flex min-h-0 w-full max-w-[1120px] flex-1">
+      <div className="flex min-h-0 w-full flex-1">
         <div className="relative flex min-w-0 flex-1 flex-col">
           <main ref={scroller} onScroll={onScroll} className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
             <h1 className="sr-only">Chat with Diablo</h1>
@@ -111,7 +122,7 @@ export default function ChatPage() {
               {announcement}
             </div>
             {empty ? (
-              <EmptyState suggestions={suggestions} onSelect={onSend} voiceNumber={voiceNumber} />
+              <EmptyState onOpenPanel={() => setPanelOpen(true)} />
             ) : (
               <div ref={content} className="mx-auto w-full max-w-[720px] space-y-8 pb-4">
                 {messages.map((msg, i) =>
@@ -157,22 +168,19 @@ export default function ChatPage() {
                     New chat
                   </button>
                 )}
-                <button type="button" onClick={() => setPanelOpen(true)} className={`${footerButton} lg:hidden`}>
-                  What I know
-                </button>
               </>
             }
           />
         </div>
 
-        <aside aria-label="What I know" className="hidden lg:block lg:w-72 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:p-6">
-          <KnowledgePanel data={index.data} unavailable={index.failed} voiceNumber={voiceNumber} />
+        <aside aria-label="What Diablo can do" className="hidden lg:block lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:bg-surface lg:p-5">
+          {panel(true)}
         </aside>
       </div>
 
       {panelOpen && (
-        <Sheet title="What I know" onClose={() => setPanelOpen(false)}>
-          <KnowledgePanel data={index.data} unavailable={index.failed} voiceNumber={voiceNumber} showHeading={false} />
+        <Sheet title="What I can do" onClose={() => setPanelOpen(false)}>
+          {panel(false)}
         </Sheet>
       )}
       {traceId && <TraceDrawer key={traceId} requestId={traceId} onClose={closeTrace} />}

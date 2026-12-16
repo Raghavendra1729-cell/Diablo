@@ -102,7 +102,7 @@ describe('AssistantMessage', () => {
     const onSend = vi.fn()
     const full: ChatMessage = { id: 2, role: 'assistant', content: "His notes here don't cover that.", createdAt: 0, state: 'done', kind: 'not_covered', sources: [] }
     render(
-      <AssistantMessage msg={full} stage={null} disabled={false} onSend={onSend} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'What is his LeetCode rating?', from: 'notes' }]} />,
+      <AssistantMessage msg={full} stage={null} disabled={false} onSend={onSend} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'What is his LeetCode rating?' }]} />,
     )
     expect(screen.getByText(/no sources are listed/)).toBeTruthy()
     expect(screen.queryByText('Sources')).toBeNull()
@@ -114,7 +114,7 @@ describe('AssistantMessage', () => {
     const src = { repo: 'o/r', path: 'a.md', sha: 'HEAD', start_line: 1, end_line: 2, url: 'https://github.com/o/r', score: 1, kind: 'profile' as const }
     const full: ChatMessage = { id: 2, role: 'assistant', content: '1844', createdAt: 0, state: 'done', kind: 'answer', sources: [src] }
     render(
-      <AssistantMessage msg={full} stage={null} disabled={false} onSend={() => {}} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'Q?', from: 'notes' }]} />,
+      <AssistantMessage msg={full} stage={null} disabled={false} onSend={() => {}} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'Q?' }]} />,
     )
     expect(screen.queryByText(/no sources are listed/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Q?' })).toBeNull()

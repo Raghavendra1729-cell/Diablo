@@ -1,7 +1,9 @@
 import { getJson } from './client'
-import type { IndexStatus, ServiceStatus } from './types'
+import type { IndexStatus, LiveReport, ServiceStatus } from './types'
 
 export const getStatus = (signal?: AbortSignal) => getJson<ServiceStatus>('/v1/status', signal)
+
+export const getLive = (signal?: AbortSignal) => getJson<LiveReport>('/v1/live', signal)
 
 export const getIndexStatus = (signal?: AbortSignal) =>
   getJson<IndexStatus>('/v1/index/status', signal)

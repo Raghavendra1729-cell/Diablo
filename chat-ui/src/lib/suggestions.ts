@@ -1,16 +1,14 @@
 export interface Suggestion {
   text: string
-  // What the answer is drawn from, so a visitor sees the range of what can be asked.
-  from: string
   booking?: boolean
 }
 
 export const SUGGESTIONS: Suggestion[] = [
-  { text: 'Where does Linga study, and what are his grades?', from: 'resume' },
-  { text: 'Which of his projects use FastAPI?', from: 'repositories' },
-  { text: 'How does his HTTP server limit how many requests it handles at once?', from: 'readme' },
-  { text: 'What is his LeetCode rating?', from: 'notes' },
-  { text: 'Book an interview with Linga', from: 'calendar', booking: true },
+  { text: 'What are his current competitive programming ratings?' },
+  { text: 'What problems has he solved recently?' },
+  { text: 'What is he building right now?' },
+  { text: 'Explain how his llm-gateway project works' },
+  { text: "I'd like to book a call with him", booking: true },
 ]
 
 export function suggestionsFor({ booking, asked = [] }: { booking: boolean; asked?: string[] }): Suggestion[] {

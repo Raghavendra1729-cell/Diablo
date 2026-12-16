@@ -1,4 +1,5 @@
 import { Link, NavLink } from 'react-router'
+import { PanelRight } from 'lucide-react'
 import { useReadiness, type Readiness } from '@/hooks/useReadiness'
 
 const READINESS: Record<Readiness, { dot: string; label: string; ariaLabel: string }> = {
@@ -31,13 +32,13 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
       : 'text-muted hover:text-ink'
   }`
 
-export function Header() {
+export function Header({ onOpenPanel }: { onOpenPanel?: () => void }) {
   const { state } = useReadiness()
   const readiness = READINESS[state]
 
   return (
     <header className="shrink-0 h-14 bg-paper border-b border-line px-4 sm:px-6 z-20">
-      <div className="h-full max-w-[1120px] mx-auto flex items-center justify-between gap-4">
+      <div className="h-full flex items-center justify-between gap-4">
         <div className="flex items-baseline gap-3 min-w-0">
           <span className="text-base font-semibold text-ink shrink-0">Diablo</span>
           <span className="hidden sm:inline text-sm text-muted truncate">
@@ -53,6 +54,17 @@ export function Header() {
               Status
             </NavLink>
           </nav>
+          {onOpenPanel && (
+            <button
+              type="button"
+              onClick={onOpenPanel}
+              aria-label="Open what Diablo can do and example questions"
+              className="flex min-h-9 cursor-pointer items-center gap-1.5 rounded-control border border-line px-2.5 text-sm text-ink hover:border-accent lg:hidden"
+            >
+              <PanelRight className="size-4" aria-hidden="true" />
+              Guide
+            </button>
+          )}
           <Link
             to="/status"
             aria-label={readiness.ariaLabel}

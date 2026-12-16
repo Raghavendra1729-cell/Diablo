@@ -124,4 +124,44 @@ export interface ServiceStatus {
     errors_24h?: { model_unavailable?: number; model_busy?: number; rate_limited?: number } | null
   }
   features: { booking: boolean; voice: boolean; voice_number?: string | null }
+  // New in the live-data release. Optional so an older backend still renders.
+  usage?: { answers_24h: number | null; answers_7d: number | null; answers_total: number | null } | null
+  tools?: {
+    calls_7d: number | null
+    ok_7d: number | null
+    success_rate_7d: number | null
+    by_tool: { name: string; calls: number; ok: number }[]
+  } | null
+  webhooks?: { enabled: boolean; last_received_at: string | null; received_7d: number | null } | null
+  tool_eval?: null | {
+    run_at: string
+    git_sha: string
+    n: number
+    tool_selection_accuracy: number | null
+    live_fact_rate: number | null
+    latency_p50_ms: number | null
+    latency_p95_ms: number | null
+  }
+}
+
+export interface LiveProfile {
+  site: 'codeforces' | 'leetcode' | 'atcoder' | 'codechef'
+  label: string
+  handle: string
+  url: string
+  ok: boolean
+  rating: number | null
+  max_rating: number | null
+  rank: string | null
+  solved: number | null
+  fetched_at: string | null
+}
+
+export interface LiveReport {
+  fetched_at: string | null
+  cp: LiveProfile[]
+  github: {
+    public_repos: number | null
+    latest_push: { repo: string; url: string; pushed_at: string } | null
+  } | null
 }

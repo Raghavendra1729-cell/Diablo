@@ -7,22 +7,13 @@ import { SUGGESTIONS, suggestionsFor } from '@/lib/suggestions'
 afterEach(cleanup)
 
 describe('EmptyState', () => {
-  it('shows the tel link only when a number is set', () => {
-    render(<EmptyState suggestions={[]} onSelect={() => {}} />)
-    expect(screen.queryByRole('link')).toBeNull()
-    cleanup()
-    render(<EmptyState suggestions={[]} onSelect={() => {}} voiceNumber="+91 98765 43210" />)
-    expect(screen.getByRole('link').getAttribute('href')).toBe('tel:+919876543210')
-    cleanup()
-    render(<EmptyState suggestions={[]} onSelect={() => {}} voiceNumber="call us" />)
-    expect(screen.queryByRole('link')).toBeNull()
-  })
-
-  it('sends a suggestion when it is picked', () => {
-    const onSelect = vi.fn()
-    render(<EmptyState suggestions={suggestionsFor({ booking: false })} onSelect={onSelect} />)
-    fireEvent.click(screen.getByRole('button', { name: /LeetCode rating/ }))
-    expect(onSelect).toHaveBeenCalledWith('What is his LeetCode rating?')
+  it('offers the panel button only when a handler is given', () => {
+    const { rerender } = render(<EmptyState />)
+    expect(screen.queryByRole('button')).toBeNull()
+    const onOpenPanel = vi.fn()
+    rerender(<EmptyState onOpenPanel={onOpenPanel} />)
+    fireEvent.click(screen.getByRole('button', { name: /example questions/ }))
+    expect(onOpenPanel).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -34,10 +25,14 @@ describe('suggestionsFor', () => {
     expect(suggestionsFor({ booking: true })).toContainEqual(booking)
   })
 
-  it('labels the HTTP server question by the README it is answered from', () => {
-    const starter = SUGGESTIONS.find((s) => /HTTP server/.test(s.text))!
-    expect(starter.from).toBe('readme')
-    expect(SUGGESTIONS.map((s) => s.from)).not.toContain('code')
+  it('has the five example questions', () => {
+    expect(SUGGESTIONS.map((s) => s.text)).toEqual([
+      'What are his current competitive programming ratings?',
+      'What problems has he solved recently?',
+      'What is he building right now?',
+      'Explain how his llm-gateway project works',
+      "I'd like to book a call with him",
+    ])
   })
 
   it('leaves out questions already asked', () => {

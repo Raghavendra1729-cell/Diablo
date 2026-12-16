@@ -21,3 +21,15 @@ export function secondsAgo(since: number, now: number = Date.now()): string {
 }
 
 export const fmtDuration = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`)
+
+export const DASH = '—'
+
+export const fmtPercent = (v: number | null | undefined) =>
+  v === null || v === undefined ? NOT_MEASURED : `${Math.round(v * 100)}%`
+
+// "09:05" in the visitor's time zone, or "not measured yet" when the time is missing or not a date.
+export function fmtClock(iso: string | null | undefined): string {
+  const d = iso ? new Date(iso) : null
+  if (!d || Number.isNaN(d.getTime())) return NOT_MEASURED
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false })
+}
