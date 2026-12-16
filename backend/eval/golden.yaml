@@ -622,7 +622,7 @@
   - repo: Raghavendra1729-cell/Diablo
     path: backend/data/resume.md
   facts:
-  - '9.07'
+  - '9.03'
   - Dean's List
 - id: q047
   question: What does he do as a teaching assistant?
@@ -635,8 +635,8 @@
   - repo: Raghavendra1729-cell/Diablo
     path: backend/data/resume.md
   facts:
-  - Teaching Assistant Buddy
-  - 30+ students
+  - Teaching Assistant
+  - 30 students
 - id: q048
   question: How good is he at competitive programming on LeetCode?
   answerable: true
@@ -700,7 +700,7 @@
     path: backend/data/resume.md
   facts:
   - Aug 2024 - Aug 2027
-  - 9.0/10
+  - 8.93/10
 - id: q053
   question: Which of his projects is built for elderly people?
   answerable: true
