@@ -33,3 +33,5 @@ repos:
   - repo: Raghavendra1729-cell/CSES-BOOKMARKER
   - repo: Raghavendra1729-cell/Diablo
     include_paths: [backend/data/]
+  - repo: Raghavendra1729-cell/llm-gateway
+  - repo: Raghavendra1729-cell/sasta-ollama
