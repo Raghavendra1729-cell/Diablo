@@ -94,4 +94,4 @@ The eval collection `diablo_eval` had 1145 points in the recorded run ([latest.j
 
 ## Push to searchable
 
-The push flow is built and tested locally with GitHub faked; it has not been deployed, and no real GitHub webhook has been registered. So there is no push-to-searchable number from real deliveries yet; the status page fills `push_to_searchable_s` once push jobs run.
+The push flow is built and tested locally with GitHub faked; it is deployed, but no real GitHub webhook is registered yet. So there is no push-to-searchable number from real deliveries yet; the status page fills `push_to_searchable_s` once push jobs run.

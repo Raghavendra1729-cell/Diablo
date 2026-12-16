@@ -73,7 +73,7 @@ The text that is embedded is the short repo name, the path and the text, so a qu
 
 ## A push, step by step
 
-This is built and tested locally with GitHub faked; it has not been deployed, and no real GitHub webhook has been registered.
+This is built and tested locally with GitHub faked; it is deployed, but no real GitHub webhook is registered yet.
 
 1. GitHub sends a push. The webhook reads at most 5 MB of body, checks `X-Hub-Signature-256`, stores the delivery id (a repeat returns `duplicate`), ignores other branches, deleted branches and unknown or disabled repos, and queues a job. If a job for that repo is already queued it answers `already_queued` and adds nothing.
 2. The worker claims the oldest runnable job and marks the other queued jobs of that repo done, because one run to the head covers them all.

@@ -108,7 +108,7 @@ cd backend
 GITHUB_TOKEN=... GITHUB_WEBHOOK_SECRET=... PUBLIC_URL=https://<host> .venv/bin/python scripts/register_webhooks.py --check
 ```
 
-The script is tested against a fake GitHub only; it has never been run against GitHub. The push flow as a whole is built and tested locally with GitHub faked; it has not been deployed, and no real GitHub webhook has been registered.
+The script is tested against a fake GitHub only; it has never been run against GitHub. The push flow as a whole is built and tested locally with GitHub faked; it is deployed, but no real GitHub webhook is registered yet.
 
 ## Rebuild the whole index
 

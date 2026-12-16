@@ -1,6 +1,6 @@
 # Deploy and monitor
 
-This is the one page for putting Diablo on a VM and watching it. Nothing here has run against a real VM yet: the deploy workflow has never run, CI has never run, and I have not seen a real certificate or a real GitHub or Vapi call. What I did run locally is listed under "What was run and what was not" at the end. The Prometheus scrape job, the alert rules and a Grafana dashboard are in `monitoring/`.
+This is the one page for putting Diablo on a VM and watching it. It is deployed: I ran `scripts/vm-setup.sh` and then `scripts/deploy.sh` on the VM over ssh, and the site has real certificates. The GitHub deploy workflow has not run yet (`DEPLOY_ENABLED` is off), and no real Vapi call has been made. What I did run locally is listed under "What was run and what was not" at the end. The Prometheus scrape job, the alert rules and a Grafana dashboard are in `monitoring/`.
 
 The settings table is in [RUNBOOK.md](RUNBOOK.md#settings-and-secrets). The endpoints are in [API.md](API.md).
 
@@ -279,16 +279,26 @@ Run on my laptop (arm64, the same architecture as the VM), with the gateway's te
 - The gateway's Prometheus on the `monitor` network scraping `diablo:8200` with `METRICS_TOKEN`; that token got 401 on `/admin/jobs`.
 - The notes in `backend/data/` indexed from disk inside the container, offline, which also showed fastembed and onnxruntime working in the image.
 
-Not run, because it needs the real VM or the internet: Let's Encrypt certificates, the ssh step and the GitHub workflow, `scripts/vm-setup.sh`, `scripts/first-index.sh` (it needs GitHub), the Oracle firewall, and `docker build` of the whole `Dockerfile` from scratch (it downloads the embedding models from the internet; CI's `docker` job builds it). In the local deploys the image was `diablo:local` plus the current `backend/`, so `Dockerfile` itself was checked only by reading.
+In the local deploys the image was `diablo:local` plus the current `backend/`, so the `Dockerfile` itself was only checked by reading on the laptop; the VM built it for real (below).
+
+On the VM (Ubuntu 24.04, Oracle Cloud Always Free ARM):
+
+- `scripts/vm-setup.sh`, then `scripts/deploy.sh` over ssh. The VM built the image `diablo-app:38f1f92` from the whole `Dockerfile`.
+- Diablo is served at https://diablo-raghav.duckdns.org next to the gateway, with real Let's Encrypt certificates from the gateway's Caddy.
+- `scripts/first-index.sh` against real GitHub: 27 repos indexed, no failed jobs.
+- A real chat through the site answered with sources, going Diablo to the gateway to Hugging Face.
+- The gateway's Prometheus on the VM scrapes the deployed Diablo with `METRICS_TOKEN`, and the target is up.
+
+Not run: the GitHub deploy workflow and its ssh step.
 
 ### What is not built yet or not tested live
 
-- Deploy: the workflow has never run; no VM is serving this version.
-- CI: never run, because nothing is pushed. That includes the Trivy step.
-- Booking: tested against a fake Cal.com only; no live booking.
+- Deploy: the workflow has not run, because `DEPLOY_ENABLED` is off; every Deploy run is skipped. The VM was deployed with `scripts/deploy.sh` over ssh.
+- CI: the repo is pushed and CI, including the Trivy step, passes on the latest commit.
+- Booking: `/ready` shows booking true and `/v1/availability` returned real slots from Cal.com; no booking has been made live.
 - Voice: `vapi_setup.py` has never been run, and no real Vapi call has been made.
 - Webhooks: tested with GitHub faked; `register_webhooks.py` has never run against GitHub and no real webhook is registered.
-- Monitoring: no alert has been delivered anywhere (there is no Alertmanager), and nothing has scraped a deployed Diablo.
+- Monitoring: the gateway's Prometheus scrapes the deployed Diablo. Diablo's alert rules and dashboard are not loaded on the VM yet, and there is no Alertmanager, so no alert has been delivered anywhere.
 
 ## 6. Deployment strategy
 

@@ -102,7 +102,7 @@
   - Disabling a repo deletes its points and cancels its queued jobs; enabling it or changing its rules queues one full index. A job that was running when the repo was disabled deletes the repo's points again when it ends, whether it succeeded or failed.
   - Repo names match in any case, because GitHub's are case-insensitive and a webhook carries GitHub's spelling, which may differ from mine.
   - Not done: a heartbeat for long jobs. With more than one worker, a job running longer than 15 minutes could be requeued and run twice at once, and the late one could write over the index. There is one worker per deployment (`--workers 1`, one worker loop) and its own running job is never requeued while it runs, so I left it; a second worker would need a heartbeat on `locked_at` first.
-- **Status:** Built and tested locally with GitHub faked; it has not been deployed, and no real GitHub webhook has been registered.
+- **Status:** Built and tested locally with GitHub faked; it is deployed, but no real GitHub webhook has been registered yet.
 
 ## Eight files at a time for the whole index step
 
@@ -202,7 +202,7 @@
 
 - **Choice:** The deploy job runs on manual dispatch, or after CI succeeds on a run whose event is `push`, whose branch is `main` and whose head repository is this repo. It uses the `production` environment, and every workflow sets `permissions` to the minimum. Every action is pinned to a commit SHA.
 - **Why:** `workflow_run` with `branches: [main]` also matches a pull request from a fork whose branch is named `main`. Without the extra checks, CI passing on such a PR would run the fork's code as a deploy to my VM over ssh.
-- **Status:** The workflow has not been run, so this version is not deployed. It used to push to a Hugging Face Space; see the next section.
+- **Status:** I deployed this version by running `scripts/deploy.sh` over ssh; the workflow itself has not run yet because `DEPLOY_ENABLED` is off. It used to push to a Hugging Face Space; see the next section.
 
 ## One VM with Compose, not a Hugging Face Space
 
