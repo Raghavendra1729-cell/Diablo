@@ -155,6 +155,8 @@ jobs:
   # Runs on a native arm64 runner because the VM is arm64: the image that is scanned here is the
   # image that is pushed and later pulled by digest on the VM. Nothing is built again at deploy time.
   image:
+    # Only a commit whose tests, checks and scans passed gets an image pushed to ghcr.io.
+    needs: [backend, integration, eval-gate, frontend, checks, trivy-repo]
     runs-on: ubuntu-24.04-arm
     permissions:
       contents: read

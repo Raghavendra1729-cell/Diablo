@@ -15,7 +15,7 @@ set -euo pipefail
 
 APP=diablo
 BACKUP_DIR="${BACKUP_DIR:-/srv/backups}"
-POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16-alpine}"
+POSTGRES_IMAGE="${POSTGRES_IMAGE:-postgres:16.16-alpine}"
 GROWING_TABLES=(repos index_jobs)
 PRUNED_TABLES=(traces webhook_events)
 EXACT=0

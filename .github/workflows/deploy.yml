@@ -35,8 +35,10 @@ permissions:
 
 jobs:
   deploy:
+    # Off until the repository variable DEPLOY_ENABLED is true, for manual runs as well.
+    if: vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     environment:
       name: production
       url: ${{ vars.PUBLIC_URL }}
