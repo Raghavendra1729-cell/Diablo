@@ -1,7 +1,7 @@
 # Diablo on the VM, next to the gateway. Standalone: it does not use docker-compose.yml.
 #   docker compose -f docker-compose.prod.yml up -d
 # scripts/deploy.sh runs this for me. Needs .env in this folder (see .env.example): compose refuses
-# to start without ADMIN_KEY, POSTGRES_PASSWORD, VISITOR_ID_SALT and GATEWAY_KEY.
+# to start without ADMIN_KEY, METRICS_TOKEN, POSTGRES_PASSWORD, VISITOR_ID_SALT and GATEWAY_KEY.
 # No port is published on the host. Networks (the external ones are created by the gateway's
 # vm-setup.sh and scripts/deploy.sh):
 #   edge     external, Caddy and this app only. Caddy reaches the app as diablo:8200, and the app
@@ -25,7 +25,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: diablo
     volumes:
-      - diablo_pg:/var/lib/postgresql/data
+      - diablo_prod_pg:/var/lib/postgresql/data
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U diablo -d diablo"]
@@ -38,7 +38,7 @@ services:
     image: qdrant/qdrant:v1.12.6
     restart: unless-stopped
     volumes:
-      - diablo_qdrant:/qdrant/storage
+      - diablo_prod_qdrant:/qdrant/storage
     networks: [backend]
     healthcheck:
       test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333'"]
@@ -65,6 +65,8 @@ services:
       GATEWAY_URL: ${GATEWAY_URL:-http://caddy:8081/v1}
       GATEWAY_KEY: ${GATEWAY_KEY:?set GATEWAY_KEY in .env, the key the gateway gave Diablo}
       ADMIN_KEY: ${ADMIN_KEY:?set ADMIN_KEY in .env, 32 or more characters}
+      # What Prometheus sends to /metrics. It opens nothing else; the admin key is not given to Prometheus.
+      METRICS_TOKEN: ${METRICS_TOKEN:?set METRICS_TOKEN in .env, 32 or more characters}
       VISITOR_ID_SALT: ${VISITOR_ID_SALT:?set VISITOR_ID_SALT in .env}
       # Caddy is always in front here, and the backend serves the built UI itself (same origin), so
       # these two win over whatever .env says.
@@ -101,6 +103,8 @@ networks:
   backend:
     internal: true
 
+# Not diablo_pg and diablo_qdrant, which docker-compose.yml uses: on a laptop that has both, the project
+# name is the same and the two stacks would otherwise share data.
 volumes:
-  diablo_pg:
-  diablo_qdrant:
+  diablo_prod_pg:
+  diablo_prod_qdrant:

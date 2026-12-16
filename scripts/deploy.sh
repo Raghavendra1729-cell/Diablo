@@ -157,14 +157,19 @@ proxy_expect() {
   return 1
 }
 
-# Prometheus reads Diablo's key from a file in the gateway checkout, and never from .env.
+# Prometheus reads the metrics token from a file in the gateway checkout. It gets METRICS_TOKEN, which
+# opens /metrics only, never the admin key. The file is removed and made again every time, so an old
+# one cannot keep looser permissions.
 write_prometheus_token() {
-  local dir
+  local dir file
   dir="$(env_get GATEWAY_DIR)"
   dir=${dir:-/srv/gateway}/monitoring
+  file=$dir/diablo_token
   if [ -d "$dir" ]; then
-    (umask 077; env_get ADMIN_KEY | tr -d '\n' >"$dir/diablo_token")
-    say "wrote the key Prometheus uses for /metrics to the gateway's monitoring folder"
+    rm -f "$file"
+    (umask 077; env_get METRICS_TOKEN | tr -d '\n' >"$file")
+    chmod 600 "$file"
+    say "wrote the metrics token for Prometheus to the gateway's monitoring folder (mode 600)"
   else
     say "no $dir, so no Prometheus token written"
   fi
@@ -211,10 +216,11 @@ main() {
   git diff --quiet HEAD || die "tracked files have local changes, commit or discard them first"
 
   local name
-  for name in ADMIN_KEY POSTGRES_PASSWORD VISITOR_ID_SALT GATEWAY_KEY DIABLO_ADDRESS; do
+  for name in ADMIN_KEY METRICS_TOKEN POSTGRES_PASSWORD VISITOR_ID_SALT GATEWAY_KEY DIABLO_ADDRESS; do
     [ -n "$(env_get "$name")" ] || die "$name is empty in .env"
   done
   [ "$(env_get ADMIN_KEY | tr -d '\n' | wc -c)" -ge 32 ] || die "ADMIN_KEY must be at least 32 characters, or /metrics and /admin stay off"
+  [ "$(env_get METRICS_TOKEN | tr -d '\n' | wc -c)" -ge 32 ] || die "METRICS_TOKEN must be at least 32 characters, or Diablo ignores it"
   [[ "$(env_get POSTGRES_PASSWORD)" =~ ^[A-Za-z0-9]+$ ]] || die "POSTGRES_PASSWORD must be letters and digits only (it goes into the database URL)"
   ADDRESS=$(env_get DIABLO_ADDRESS)
   HTTPS_PORT=$(env_get CADDY_HTTPS_PORT)
