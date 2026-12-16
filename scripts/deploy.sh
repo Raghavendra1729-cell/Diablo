@@ -229,9 +229,6 @@ fetch_image() {
     "$IMAGE_REPO"*)
       if docker pull --quiet "$ref" >/dev/null; then
         say "pulled $ref"
-        # An image pulled by digest has no tag, so give it one. That keeps it listed under its
-        # repository and out of the way of "docker image prune".
-        if [[ "$ref" == *@sha256:* ]] && [ -n "$sha" ]; then docker tag "$ref" "$IMAGE_REPO:sha-$sha"; fi
         return 0
       fi
       if [ "$ALLOW_OLDER" = 1 ] && [ -n "$(image_id "$ref")" ]; then
@@ -242,6 +239,15 @@ fetch_image() {
       ;;
     *) [ -n "$(image_id "$ref")" ] ;;
   esac
+}
+
+# tag_checked <ref> <full sha>. An image pulled by digest has no tag, so give it one: that keeps it listed under
+# its repository and out of the way of "docker image prune". Only when its baked-in GIT_SHA is that commit,
+# so a local sha- tag never names an image that was built from something else.
+tag_checked() {
+  [[ "$1" == *@sha256:* ]] || return 0
+  [ "$(image_version "$1")" = "${2:0:7}" ] || return 0
+  docker tag "$1" "$IMAGE_REPO:sha-$2"
 }
 
 state_get() {
@@ -310,6 +316,10 @@ roll_back() {
   fi
   ALLOW_OLDER=1
   fetch_image "$ref" "$sha" || { say "the image $ref is not on this host and could not be pulled"; return 1; }
+  if [[ "$ref" == "$IMAGE_REPO"* ]] && [ "$(image_version "$ref")" != "${sha:0:7}" ]; then
+    say "the image $ref says it was built from '$(image_version "$ref")', not ${sha:0:7}"
+    return 1
+  fi
   start_image "$ref" "${sha:0:7}"
 }
 
@@ -411,6 +421,7 @@ main() {
     log_result refused
     die "the image says it was built from '${got:-nothing}', not ${COMMIT:0:7}; nothing was changed"
   fi
+  tag_checked "$TARGET_REF" "$COMMIT"
   if [ "$(git rev-parse HEAD)" != "$COMMIT" ]; then
     git checkout --quiet --detach "$COMMIT" || die "could not check out ${COMMIT:0:7}"
   fi
