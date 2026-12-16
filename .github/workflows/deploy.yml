@@ -17,7 +17,7 @@ concurrency:
 jobs:
   deploy:
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main' &&
@@ -25,58 +25,40 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     env:
-      HF_TOKEN: ${{ secrets.HF_TOKEN }}
-      SPACE: ${{ vars.HF_SPACE }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          fetch-depth: 0
-
       - name: Check settings
         run: |
-          test -n "$HF_TOKEN" || { echo "HF_TOKEN is not set in the production environment"; exit 1; }
-          [[ "$SPACE" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || { echo "HF_SPACE must look like owner/name"; exit 1; }
-          host=$(printf '%s' "${SPACE//\//-}" | tr 'A-Z_.' 'a-z--')
-          echo "SPACE_HOST=https://${host}.hf.space" >> "$GITHUB_ENV"
-          echo "SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
-
-      - name: Remember what the Space runs now
-        run: |
-          previous=$(curl -s "$SPACE_HOST/v1/status" | python3 -c "import json,sys; print(json.load(sys.stdin).get('version',''))" 2>/dev/null || true)
-          if [[ "$previous" =~ ^[0-9a-f]{7,40}$ ]] && [ "$previous" != "$SHA" ] && git cat-file -e "${previous}^{commit}" 2>/dev/null; then
-            echo "PREVIOUS=$previous" >> "$GITHUB_ENV"
-          fi
-
-      - name: Push to the Space
-        id: push
-        run: |
-          echo "$SHA" > backend/VERSION
-          git add -f backend/VERSION
-          git -c user.name=deploy -c user.email=deploy@users.noreply.github.com commit -m "Deploy $SHA"
-          git -c credential.helper='!f() { echo username=user; echo "password=$HF_TOKEN"; }; f' \
-            push "https://huggingface.co/spaces/$SPACE" HEAD:main --force
-
-      - name: Smoke test
-        run: |
-          version() { curl -sf "$SPACE_HOST/v1/status" | python3 -c "import json,sys; print(json.load(sys.stdin)['version'])" 2>/dev/null; }
-          for i in $(seq 1 60); do
-            [ "$(version)" = "$SHA" ] && break
-            sleep 10
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS PUBLIC_URL; do
+            test -n "${!name}" || { echo "$name is not set in the production environment"; exit 1; }
           done
-          test "$(version)" = "$SHA"
-          curl -sf "$SPACE_HOST/ready"
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "bad commit sha"; exit 1; }
+          [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "DEPLOY_HOST must be a host name or IP"; exit 1; }
+          [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "DEPLOY_USER looks wrong"; exit 1; }
+          [[ "$PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || { echo "PUBLIC_URL must look like https://host, no path"; exit 1; }
 
-      - name: Roll back
-        if: failure() && steps.push.outcome == 'success'
+      - name: Deploy over ssh
         run: |
-          if [ -z "${PREVIOUS:-}" ]; then
-            echo "no earlier version known, nothing to roll back to"
-            exit 1
-          fi
-          git checkout --force "$PREVIOUS"
-          echo "$PREVIOUS" > backend/VERSION
-          git add -f backend/VERSION
-          git -c user.name=deploy -c user.email=deploy@users.noreply.github.com commit -m "Roll back to $PREVIOUS"
-          git -c credential.helper='!f() { echo username=user; echo "password=$HF_TOKEN"; }; f' \
-            push "https://huggingface.co/spaces/$SPACE" HEAD:main --force
+          umask 077
+          dir=$(mktemp -d)
+          trap 'rm -rf "$dir"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$dir/known_hosts"
+          chmod 600 "$dir/key" "$dir/known_hosts"
+          ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            "$DEPLOY_USER@$DEPLOY_HOST" "cd /srv/diablo && scripts/deploy.sh $SHA"
+
+      - name: Smoke test the public URL
+        run: |
+          curl -fsS --retry 10 --retry-delay 5 --retry-connrefused "$PUBLIC_URL/health"
+          echo
+          curl -fsS "$PUBLIC_URL/ready"
+          echo
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/metrics")
+          test "$code" = 404 || { echo "/metrics answered $code, expected 404"; exit 1; }
