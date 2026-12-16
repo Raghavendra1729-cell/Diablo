@@ -262,13 +262,15 @@ def repo_card_text(
     names = list(dict.fromkeys(d for p in paths for d in files[p].get("dependencies") or []))
     if names:
         lines.append(f"Dependencies: {', '.join(names[:MAX_DEPENDENCIES])}.")
-    lines.append(f"Top level: {_top_level(paths)}")
+    lines.append(f"Top level of the indexed files: {_top_level(paths)}")
     if notable := _notable(sorted(own)):
         lines.append(f"Notable files: {notable}")
-    summary = f"{len(own)} file{'s' if len(own) != 1 else ''}."
+    # No file count: it would count only the indexed files, which is not the size of the repo.
+    summary = ""
     if created_at:
         summary += f" Repository created on GitHub on {created_at[:10]}."
     if commit_date:
         summary += f" Last commit {commit_date[:10]} ({sha[:7]})."
-    lines.append(summary)
+    if summary:
+        lines.append(summary.strip())
     return "\n".join(lines)

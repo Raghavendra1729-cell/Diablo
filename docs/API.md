@@ -33,7 +33,7 @@ Events, in order:
 - `done`: `response` equals the streamed tokens joined, for guardrail replies too; a streamed answer is never replaced. `kind` says what the reply is:
   - `answer`: an answer, including one that says which detail his notes leave out.
   - `private`: the refusal for private matters (pay, age, religion, politics, health, relationship status, exact address, gender, orientation, nationality, family contact details), sent without calling the model, or the model's own reply with that sentence.
-  - `not_covered`: the reply is the not-covered sentence ("His notes here don't cover that."), alone or followed only by the next step ("You could ask him directly."). One sentence from the model that only says it has nothing on the question counts too. A reply that gives facts and then names what is missing is an `answer`.
+  - `not_covered`: the reply is the not-covered sentence ("I don't have that detail."), alone or followed only by the next step ("You could ask him directly."). One sentence from the model that only says it has nothing on the question counts too. A reply that gives facts and then names what is missing is an `answer`.
   - `off_topic`: the guardrail reply to an off-topic request or an attempt to change the rules, sent without calling the model.
 
   `ui` is `{"type": "calendar"}`, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_confirmed` is true after a booking was made, and `booking_details` is then `{booking_id, date, time, email, meet_url}`. `truncated` is true when the model hit its token cap. `latency_ms` is `{retrieve, first_token, total}`.

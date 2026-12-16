@@ -16,9 +16,9 @@ const NON_ANSWER: Record<Exclude<ReplyKind, 'answer'>, { label: string; icon: Lu
     note: 'A private matter, so it is not answered here and no sources are listed. Questions about his work, projects and studies are answered.',
   },
   not_covered: {
-    label: 'Not in his notes',
+    label: 'Not covered',
     icon: SearchX,
-    note: 'Not answered from his notes or repositories, so no sources are listed. Try naming a project, or ask him directly.',
+    note: 'Diablo does not have this detail, so no sources are listed. Try naming a project, or ask him directly.',
   },
   off_topic: {
     label: 'Off topic',

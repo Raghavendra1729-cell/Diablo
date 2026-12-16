@@ -199,3 +199,22 @@ def test_disabling_a_repo_before_anything_was_indexed_deletes_nothing(monkeypatc
     client = SimpleNamespace(collection_exists=lambda name: False)
     monkeypatch.setattr(vector_store, "get_client", lambda: client)
     assert vector_store.delete_repo("me/Diablo") == 0
+
+
+def test_context_hides_personal_email_and_old_resume_link():
+    from src.retrieval.retriever import RetrievedChunk
+
+    chunk = RetrievedChunk(
+        "me/repo",
+        "README.md",
+        "a" * 40,
+        1,
+        5,
+        "doc",
+        "Mail me at someone.name@gmail.com, resume https://drive.google.com/file/d/abc/view. Uses react@19.2.",
+        0.5,
+        1,
+    )
+    text = chunk.as_context()
+    assert "gmail" not in text and "drive.google" not in text
+    assert "react@19.2" in text

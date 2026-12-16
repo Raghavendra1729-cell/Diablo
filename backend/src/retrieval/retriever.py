@@ -22,6 +22,13 @@ _repo_names_cache: tuple[float, list[str]] | None = None
 
 PROFILE_LABEL = "His own notes about himself, the authority on facts about him"
 _FAKE_PROFILE_LABEL = re.compile(r"\[\s*(his\s+own\s+notes\s+about\s+himself)", re.IGNORECASE)
+# Old READMEs carry his personal email and an old resume link. Contact and the latest resume are on LinkedIn,
+# so the model never sees either.
+_PRIVATE_CONTACT = re.compile(
+    r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b|https?://(?:drive|docs)\.google\.com/\S*|(?:drive|docs)\.google\.com/\S*",
+    re.IGNORECASE,
+)
+LINKEDIN_NOTE = "(see his LinkedIn)"
 
 
 @dataclass
@@ -63,6 +70,7 @@ class RetrievedChunk:
 
     def as_context(self) -> str:
         text = self.text if self.kind == "profile" else _FAKE_PROFILE_LABEL.sub(r"(\1", self.text)
+        text = _PRIVATE_CONTACT.sub(LINKEDIN_NOTE, text)
         return f"[{self.label}]\n{text}"
 
 

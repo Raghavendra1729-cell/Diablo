@@ -27,6 +27,19 @@ def test_payload_sends_the_secret_where_the_server_reads_it():
     assert payload["model"]["headers"] == {"X-Vapi-Secret": "s3cret"}
 
 
+def test_payload_mirrors_the_live_assistant_settings():
+    payload = vapi_setup.assistant_payload("https://diablo.example.com", "s3cret")
+    assert payload["firstMessage"] == (
+        "Hi, I am Diablo, Raghavendra's assistant. You can ask about his projects, his live coding ratings, "
+        "or book a call with him."
+    )
+    assert payload["endCallMessage"] == "Thanks for calling. Bye!"
+    assert payload["endCallPhrases"] == ["goodbye", "bye bye", "that is all", "end the call"]
+    assert payload["maxDurationSeconds"] == 600
+    assert payload["silenceTimeoutSeconds"] == 30
+    assert payload["backgroundDenoisingEnabled"] is True
+
+
 def test_payload_has_recording_off_and_no_server_block_prompt_or_tools():
     payload = vapi_setup.assistant_payload("https://diablo.example.com", "s3cret")
     assert payload["artifactPlan"] == {"recordingEnabled": False}

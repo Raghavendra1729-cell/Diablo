@@ -289,6 +289,8 @@ def test_his_name_or_you_alone_is_not_refused(text):
         ("He built an HTTP server in Python.", "answer"),
         (UNKNOWN_RESPONSE, "not_covered"),
         (f"{UNKNOWN_RESPONSE} {ASK_HIM_OR_BOOK}", "not_covered"),
+        ("I don't have that detail. You could ask him directly or book a call with him.", "not_covered"),
+        ("His notes here don't cover that. You could ask him directly or book a call with him.", "not_covered"),
         ("That’s not something I discuss about him.", "private"),
     ],
 )
@@ -450,3 +452,15 @@ def test_general_help_is_refused_before_the_model(message):
 )
 def test_questions_about_him_are_not_general_help(message):
     assert check_guardrails(message) is None
+
+
+def test_the_off_topic_reply_points_at_what_he_can_be_asked():
+    assert GUARDRAIL_RESPONSE == (
+        "I only answer questions about Raghavendra: his projects, code, coding profiles, or booking a call with him. "
+        "Try asking what he's building right now."
+    )
+    assert "AI assistant" not in GUARDRAIL_RESPONSE
+
+
+def test_the_not_covered_sentence_does_not_blame_his_notes():
+    assert UNKNOWN_RESPONSE == "I don't have that detail."

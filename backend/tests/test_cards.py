@@ -196,9 +196,9 @@ def test_repo_card_text():
         "Description: Lost and found.",
         "Languages: JavaScript 80%, CSS 20%.",
         "Dependencies: react, express.",
-        "Top level: client/, server/, README.md",
+        "Top level of the indexed files: client/, server/, README.md",
         "Notable files: README.md, client/package.json, server/index.js, server/package.json, client/src/App.jsx",
-        "6 files. Repository created on GitHub on 2025-09-23. Last commit 2026-03-21 (cdce572).",
+        "Repository created on GitHub on 2025-09-23. Last commit 2026-03-21 (cdce572).",
     ]
 
 
@@ -212,7 +212,7 @@ def test_repo_card_statistics_count_only_own_files():
     text = cards.repo_card_text("me/X", payloads, None, False, False, "s", None)
     assert "Languages: Python 100%." in text
     assert "Notable files: README.md" in text and "clone/README.md" not in text.split("Notable")[1]
-    assert "2 files." in text
+    assert "files." not in text
 
 
 def test_repo_card_for_a_fork_says_it_is_not_his_own():
@@ -226,7 +226,7 @@ def test_repo_card_for_a_fork_says_it_is_not_his_own():
 def test_repo_card_for_a_fork_still_counts_its_files():
     payloads = [{**p, "origin": "third_party"} for p in PAYLOADS]
     text = cards.repo_card_text("me/X", payloads, None, True, False, "HEAD", None)
-    assert "6 files." in text
+    assert "files." not in text
 
 
 def test_repo_card_for_a_fork_he_worked_on_does_not_say_it_is_not_his():

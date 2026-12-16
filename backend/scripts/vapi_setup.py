@@ -12,7 +12,15 @@ REQUIRED = ("VAPI_API_KEY", "VAPI_SECRET", "PUBLIC_URL")
 def assistant_payload(public_url: str, secret: str) -> dict:
     return {
         "name": "Diablo",
-        "firstMessage": "Hi, this is Diablo. Ask me anything about his projects and experience.",
+        "firstMessage": (
+            "Hi, I am Diablo, Raghavendra's assistant. You can ask about his projects, his live coding ratings, "
+            "or book a call with him."
+        ),
+        "endCallMessage": "Thanks for calling. Bye!",
+        "endCallPhrases": ["goodbye", "bye bye", "that is all", "end the call"],
+        "maxDurationSeconds": 600,
+        "silenceTimeoutSeconds": 30,
+        "backgroundDenoisingEnabled": True,
         "model": {
             "provider": "custom-llm",
             "url": public_url.rstrip("/"),

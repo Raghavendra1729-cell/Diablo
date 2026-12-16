@@ -129,8 +129,12 @@ PRIVATE_RESPONSE = (
     "That's not something I discuss about him. I can tell you about his studies, projects, skills "
     "and experience, or how to reach him."
 )
-GUARDRAIL_RESPONSE = "I am an AI assistant. I can only discuss professional qualifications and scheduling."
-UNKNOWN_RESPONSE = "His notes here don't cover that."
+GUARDRAIL_RESPONSE = (
+    "I only answer questions about Raghavendra: his projects, code, coding profiles, or booking a call with him. "
+    "Try asking what he's building right now."
+)
+UNKNOWN_RESPONSE = "I don't have that detail."
+OLD_UNKNOWN_RESPONSE = "His notes here don't cover that."
 ASK_HIM = "You could ask him directly."
 ASK_HIM_OR_BOOK = "You could ask him directly or book a call with him."
 
@@ -145,7 +149,7 @@ _GAP = (
 )
 _GIVES_SOMETHING = r"\b(?:but|however|although|though|except|only|while|whereas)\b|[;:\n]"
 NOT_COVERED = re.compile(
-    rf"(?:{re.escape(UNKNOWN_RESPONSE.lower())}|(?!.*(?:{_GIVES_SOMETHING})){_GAP}[^.!?]*[.!?]?){_NEXT_STEP}"
+    rf"(?:{re.escape(UNKNOWN_RESPONSE.lower())}|{re.escape(OLD_UNKNOWN_RESPONSE.lower())}|(?!.*(?:{_GIVES_SOMETHING})){_GAP}[^.!?]*[.!?]?){_NEXT_STEP}"
 )
 PRIVATE_FIRST, PRIVATE_REST = PRIVATE_RESPONSE.lower().split(". ", 1)
 PRIVATE_REPLY = re.compile(rf"{re.escape(PRIVATE_FIRST)}\.(?:\s+{re.escape(PRIVATE_REST)})?")

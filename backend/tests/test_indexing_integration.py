@@ -284,13 +284,13 @@ def test_repo_card_is_rebuilt_from_the_stored_points_and_github_facts(embed, fil
         "Repository demo, one of his own projects. https://github.com/me/demo",
         "Description: A demo app.",
         "Languages: Python 100%.",
-        "Top level: src/, README.md",
+        "Top level of the indexed files: src/, README.md",
         "Notable files: README.md, src/app.py",
-        "2 files. Repository created on GitHub on 2025-09-23. Last commit 2026-03-21 (cdce572).",
+        "Repository created on GitHub on 2025-09-23. Last commit 2026-03-21 (cdce572).",
     ]
     files["src/more.py"] = "x = 1\n"
     apply([change("src/more.py")], sha="cdce5720ef")
-    assert "3 files" in card_of()["text"]
+    assert "files." not in card_of()["text"]
 
 
 def test_a_failed_github_commit_lookup_only_leaves_the_date_out(embed, files, monkeypatch):
@@ -479,13 +479,13 @@ def test_deletes_of_removed_and_renamed_paths_finish_before_any_write(embed, fil
     assert {p for p, _ in paths()} == {"a.py", "b.py"}
 
 
-def test_the_repo_card_counts_only_own_files(embed, files, facts):
+def test_the_repo_card_languages_count_only_own_files(embed, files, facts):
     facts["me/demo"] = {"description": None, "fork": False}
     files["mine.py"] = "x = 1\n"
     files["clone/page.js"] = "var y = 2;\n"
     apply([change("mine.py"), change("clone/page.js")], third_party_paths=["clone/"])
     text = card_of()["text"]
-    assert "1 file." in text and "JavaScript" not in text and "Python 100%" in text
+    assert "JavaScript" not in text and "Python 100%" in text
 
 
 def test_a_repo_missing_from_the_owner_list_gets_its_fork_flag_from_one_call(embed, files, monkeypatch, caplog):

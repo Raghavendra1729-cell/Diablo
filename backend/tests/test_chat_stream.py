@@ -61,7 +61,7 @@ def test_guardrail_answer_is_streamed_like_a_model_answer(client, model):
     assert names(events) == ["meta", "status", "status", "token", "sources", "done"]
     assert events[2][1] == {"stage": "writing"}
     assert events[3][1]["text"] == events[-1][1]["response"]
-    assert "AI assistant" in events[-1][1]["response"]
+    assert "I only answer questions about" in events[-1][1]["response"]
     assert dict(events)["sources"] == []
     assert events[-1][1]["latency_ms"]["first_token"] is None
     assert model.calls == 0
