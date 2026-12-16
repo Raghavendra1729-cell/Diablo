@@ -63,7 +63,7 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 ## Constraints
 
 - Runs locally with no keys at all: local Postgres, local Qdrant, model calls to a gateway URL.
-- One container in production (a Hugging Face Space), no lasting disk there.
+- Production is one Oracle Cloud ARM VM running Docker Compose: the app, Postgres and Qdrant in separate containers with volumes, behind the gateway's Caddy.
 - Only my Hugging Face token pays for hosted model calls, and its credit is small.
 - Voice and booking must keep their request and response shapes.
 

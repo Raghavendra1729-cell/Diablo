@@ -1,19 +1,10 @@
----
-title: Diablo AI Agent
-colorFrom: purple
-colorTo: blue
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Diablo
 
 Diablo answers questions about my resume and my GitHub repos, in a web chat or on a phone call, and books an interview on my calendar when someone asks. In the web chat an answer lists the files it was built from, linked to the commit that was indexed.
 
 ![The LeetCode question answered, with the notes files it came from listed under it, and a question about pay marked Private below](docs/images/answer.png)
 
-I built it because a recruiter does not have time to read twenty repos, and a resume line like "built a multithreaded HTTP server" says nothing about how well. This version has not been deployed. Everything below runs on my laptop.
+I built it because a recruiter does not have time to read twenty repos, and a resume line like "built a multithreaded HTTP server" says nothing about how well. Nothing is deployed yet. I have only run it on my laptop; it is set up to run on one Oracle Cloud VM next to my gateway, which [docs/DEPLOY.md](docs/DEPLOY.md) describes.
 
 ## Run it
 
@@ -43,7 +34,7 @@ docker compose up -d
 docker compose exec api python -m src.indexing.cli index-corpus eval/corpus.yaml
 ```
 
-Ports can be moved with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` and `DIABLO_MOCK_PORT` if something else is on 8200, 5434, 6335 or 8300. `docker compose down` stops it; add `-v` to drop the index too. [docs/RUNBOOK.md](docs/RUNBOOK.md) has the API-without-Docker setup, the settings and what to do when something fails. [docs/DEPLOY.md](docs/DEPLOY.md) covers deploying and watching it.
+Ports can be moved with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` and `DIABLO_MOCK_PORT` if something else is on 8200, 5434, 6335 or 8300. `docker compose down` stops it; add `-v` to drop the index too. [docs/RUNBOOK.md](docs/RUNBOOK.md) has the API-without-Docker setup, the settings and what to do when something fails. [docs/DEPLOY.md](docs/DEPLOY.md) covers putting it on a VM and watching it; that uses `docker-compose.prod.yml`, not the files above.
 
 ## What it looks like
 
@@ -86,7 +77,7 @@ Diablo -> my LLM gateway on 8100 -> the Hugging Face router, then Sasta Ollama o
 
 I put rate limiting only in the gateway, and Diablo passes a 429 on to the visitor with the wait. I did not add a per-visitor limiter inside Diablo because an in-process one is lost on every restart, and one in Postgres or Redis would be a second limiter doing the gateway's job. The only cap in Diablo is the one on direct Hugging Face calls, described below; it protects my token when the gateway is not in the path.
 
-If the gateway is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly with a small cap. It does not fall back on a 429, because that is the gateway doing its job, or after the first token, because the visitor already sees an answer by then. To host Diablo without the gateway, set `GATEWAY_URL` empty and `HF_TOKEN`; every call then goes to the Hugging Face router under that cap. Neither of the other two projects is deployed, and the gateway has no public repo yet.
+If the gateway is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly with a small cap. It does not fall back on a 429, because that is the gateway doing its job, or after the first token, because the visitor already sees an answer by then. To run Diablo without the gateway, set `GATEWAY_URL` empty and `HF_TOKEN`; every call then goes to the Hugging Face router under that cap. The gateway is public at https://github.com/Raghavendra1729-cell/llm-gateway; neither it nor Diablo is deployed yet.
 
 ## How it works
 
@@ -110,7 +101,7 @@ GitHub push webhook -> Postgres job queue -> index worker -> Qdrant
 
 ## What is not done yet
 
-- Not deployed. The deploy workflow exists and has never run.
+- Not deployed. The deploy workflow and the VM scripts exist and have never run against a real VM.
 - No answer-quality run with a real model: the eval's answer thresholds are 0 and check nothing.
 - Follow-up questions are not covered by the retrieval eval.
 - No automated browser test of the chat UI.

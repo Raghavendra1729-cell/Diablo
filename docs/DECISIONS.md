@@ -91,7 +91,7 @@
 
 - **Choice:** The webhook verifies the HMAC signature, stores the delivery id once (unique key) and adds a job to `index_jobs`, unless one is already queued for that repo. A worker loop inside the API process claims jobs with `FOR UPDATE SKIP LOCKED` and retries with doubling backoff (30 s base, 5 attempts).
 - **Rejected:** Redis or a separate queue service; indexing inside the webhook request; a separate worker container.
-- **Why:** The Space runs one container. Postgres is already needed for traces and repo state, so a table is the smallest queue that survives restarts. The worker can be turned off with `WORKER_ENABLED=false` if it ever moves out.
+- **Why:** The app runs as one container. Postgres is already needed for traces and repo state, so a table is the smallest queue that survives restarts. The worker can be turned off with `WORKER_ENABLED=false` if it ever moves out.
 - **Details I decided on:**
   - The push is only a hint. The worker asks GitHub for the head of the default branch and indexes to that, from the last indexed sha. Branch renames and missed deliveries do not matter, and an older job can never wind the index back.
   - A compare that is not "ahead" (force push, diverged history), lists 300 or more files, or is a 404 means a full index. A retry after a failed attempt is always a full index, because the failed attempt may have written files that upstream has since reverted.
@@ -201,8 +201,16 @@
 ## Deploy only from a push to this repo's main
 
 - **Choice:** The deploy job runs on manual dispatch, or after CI succeeds on a run whose event is `push`, whose branch is `main` and whose head repository is this repo. It uses the `production` environment, and every workflow sets `permissions` to the minimum. Every action is pinned to a commit SHA.
-- **Why:** `workflow_run` with `branches: [main]` also matches a pull request from a fork whose branch is named `main`. Without the extra checks, CI passing on such a PR would push the fork's code to the Space with my HF token.
-- **Status:** The workflow has not been run, so this version is not deployed.
+- **Why:** `workflow_run` with `branches: [main]` also matches a pull request from a fork whose branch is named `main`. Without the extra checks, CI passing on such a PR would run the fork's code as a deploy to my VM over ssh.
+- **Status:** The workflow has not been run, so this version is not deployed. It used to push to a Hugging Face Space; see the next section.
+
+## One VM with Compose, not a Hugging Face Space
+
+- **Choice:** Diablo and the gateway run on one Oracle Cloud ARM VM with Docker Compose. The gateway's Caddy owns ports 80 and 443 and serves both, each on its own host name; Diablo's app, Postgres and Qdrant run in Compose next to it, and the deploy is an ssh to the VM that runs `scripts/deploy.sh`.
+- **Moved from:** A Hugging Face Space with a hosted Qdrant and a hosted Postgres.
+- **Why:** I wanted one VM and one domain for both services, and the Space is reused for something else. It also removes two outside accounts (Qdrant Cloud and a hosted Postgres) and the Space's lack of a lasting disk.
+- **Cost:** The VM is mine to keep patched, and there is one machine: if it goes down, both go down. The first fill of the index is a separate step (`scripts/first-index.sh`) because `/ready` fails on an empty collection.
+- **Networks:** Only Caddy and Diablo's app share the `edge` network. The gateway is not on it: Diablo calls the gateway through a second Caddy listener, so the gateway sees the address Caddy writes into `X-Forwarded-For` and not one the caller chose. Prometheus and Diablo's app share a `monitor` network, and Prometheus gets a separate `METRICS_TOKEN`, not the admin key.
 
 ## Traces hold no visitor text
 

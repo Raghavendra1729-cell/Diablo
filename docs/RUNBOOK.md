@@ -72,18 +72,19 @@ All read in `backend/src/config.py`. Everything has a local default except the s
 | `MODEL_BUSY_RETRY_AFTER_S` | Wait told to the visitor on `model_busy` | Default 20 |
 | `VOICE_TURN_DEADLINE_S` | Longest a voice turn may take before a short spoken line | Default 20 |
 | `VISITOR_ID_SALT` | Salt for the hashed visitor id | Any long random string; must be set in production |
-| `TRUST_PROXY` | Use the rightmost public `X-Forwarded-For` address as the client address | `true` behind the Space proxy, `false` locally |
+| `TRUST_PROXY` | Use the rightmost public `X-Forwarded-For` address as the client address | `true` behind Caddy (the prod Compose file forces it), `false` locally |
 | `VAPI_SECRET` | Voice auth, as `Authorization: Bearer` or `X-Vapi-Secret`; without it voice is always 401 | Any long random string; `vapi_setup.py` puts it in the assistant's model headers |
 | `VOICE_NUMBER` | Phone number shown on the status page and in the chat | The Vapi number |
 | `CAL_API_KEY`, `CAL_EVENT_TYPE_ID` | Booking; it is on only when the key is set and the event type id is a number (the log says which is missing) | Cal.com |
-| `QDRANT_URL`, `QDRANT_API_KEY` | Vector store | Qdrant Cloud |
+| `QDRANT_URL`, `QDRANT_API_KEY` | Vector store | The Qdrant container in `docker-compose.prod.yml` |
 | `QDRANT_COLLECTION` | Collection name | Default `diablo_index_v2` from `config.yaml` |
 | `RETRIEVAL_TOP_K` | Chunks retrieved per question, 1 to 20 | Default 6 from `config.yaml` |
-| `DATABASE_URL` | Postgres | Hosted Postgres |
+| `DATABASE_URL` | Postgres | The Postgres container in `docker-compose.prod.yml` |
 | `GITHUB_TOKEN` | GitHub API (5000 requests an hour instead of 60) | Fine-grained token, public repo read only |
 | `GITHUB_WEBHOOK_SECRET` | Webhook signature; empty turns webhooks off | Same value as in the GitHub webhook settings |
 | `ADMIN_KEY` | `/admin` routes and `/metrics` | A random string of at least 32 characters (`openssl rand -hex 32`); both are off (404) when it is empty or shorter |
-| `ALLOWED_ORIGINS` | Other sites whose pages may call the API from a browser, comma separated | Leave empty on the Space: the backend serves the built UI itself, so the browser calls its own origin, and the dev UI goes through the Vite proxy. Set it only if the UI is hosted on another host, to that page's origin exactly as the browser sends it: scheme and host, a port if it is not the default, no path, for example `https://chat.example.com`. A trailing slash is dropped. Do not use `*` |
+| `METRICS_TOKEN` | A second bearer token that opens `/metrics` only, for Prometheus. It is not accepted on any other route | Another random string of at least 32 characters; one that is shorter is ignored, and with it empty `/metrics` takes only `ADMIN_KEY`, as before. The prod Compose file requires it |
+| `ALLOWED_ORIGINS` | Other sites whose pages may call the API from a browser, comma separated | Leave empty on the VM (the prod Compose file forces it empty): the backend serves the built UI itself, so the browser calls its own origin, and the dev UI goes through the Vite proxy. Set it only if the UI is hosted on another host, to that page's origin exactly as the browser sends it: scheme and host, a port if it is not the default, no path, for example `https://chat.example.com`. A trailing slash is dropped. Do not use `*` |
 | `GIT_SHA` | Version on the status page | Set by the deploy or the compose command; `dev` otherwise |
 | `PORT`, `LOG_LEVEL` | Server port and log level | Defaults 8200 and INFO |
 | `WORKER_ENABLED`, `WORKER_POLL_S`, `INDEX_MAX_ATTEMPTS` | Index worker | Defaults true, 5 s, 5 |

@@ -1,52 +1,60 @@
 # Deploy and monitor
 
-This is the one page for putting Diablo on the internet and watching it. Nothing here has run against a real host yet: the deploy workflow has never run and CI has never run. The Prometheus scrape job, the alert rules and a Grafana dashboard are in `monitoring/`; I ran them against my local backend only. Where something is not in the repo yet, I say so.
+This is the one page for putting Diablo on a VM and watching it. Nothing here has run against a real VM yet: the deploy workflow has never run, CI has never run, and I have not seen a real certificate or a real GitHub or Vapi call. What I did run locally is listed under "What was run and what was not" at the end. The Prometheus scrape job, the alert rules and a Grafana dashboard are in `monitoring/`.
 
 The settings table is in [RUNBOOK.md](RUNBOOK.md#settings-and-secrets). The endpoints are in [API.md](API.md).
 
 ## 1. Before you deploy
 
-### Accounts and secrets
+### The setup
+
+One Oracle Cloud Ubuntu 24.04 ARM VM runs Docker Compose with two projects. The gateway repo (`/srv/gateway`) owns ports 80 and 443 through its Caddy container, and Caddy serves two host names: the gateway's and Diablo's. Diablo (`/srv/diablo`, `docker-compose.prod.yml`) runs the app, Postgres 16 and Qdrant in containers with volumes. The app image is built from the `Dockerfile` (the backend serves the built UI, so the browser calls its own origin) and listens on 8200 inside its container. No container of Diablo publishes a host port.
+
+| Service | `edge` | `monitor` | project-internal network |
+|---|---|---|---|
+| Caddy (gateway repo) | yes | no | gateway's own |
+| gateway, gateway Postgres, Redis | no | no | gateway's own |
+| Prometheus (gateway repo, optional) | no | yes | gateway's own |
+| Diablo app | yes | yes | `backend` |
+| Diablo Postgres, Qdrant | no | no | `backend` (internal, no outside access) |
+
+Diablo calls the gateway through a second Caddy listener, `http://caddy:8081/v1`, which has no host port. The gateway is not on `edge` because it trusts `X-Forwarded-For` and a container that could reach it directly could send a made-up one; Caddy writes the real address. The gateway's `docs/DEPLOY.md` has the other side of this.
+
+### Host names
+
+Two names that resolve to the VM's public IP before the first deploy, for example `diablo-x.duckdns.org` and `gw-x.duckdns.org`, or `<ip>.sslip.io` style names. They are plain values: `SITE_ADDRESS` in the gateway's `.env` and `DIABLO_ADDRESS` in Diablo's.
+
+### Values in `/srv/diablo/.env`
+
+Copy `.env.example`, fill it in, `chmod 600 .env`. `scripts/deploy.sh` stops if the mode is not 600 and never prints a value. `docker-compose.prod.yml` refuses to start without the first five.
 
 | Item | What it is | How to get it |
 |---|---|---|
-| Hosted Qdrant | `QDRANT_URL`, `QDRANT_API_KEY` | Qdrant Cloud |
-| Hosted Postgres | `DATABASE_URL` | Any hosted Postgres |
-| `HF_TOKEN` | The direct model path, and the token the deploy workflow uses to push to the Space (a separate secret, in the GitHub `production` environment) | huggingface.co settings |
-| `VISITOR_ID_SALT` | Salt for the hashed visitor id. The code warns at start if it is still the default | `openssl rand -hex 32` |
 | `ADMIN_KEY` | Opens `/admin` and `/metrics` (header `X-Admin-Key` or `Authorization: Bearer`). At least 32 characters, or both are off (404) | `openssl rand -hex 32` |
-| `ALLOWED_ORIGINS` | Empty when the UI and API share an origin, which is the Space (the backend serves the built UI). Otherwise the exact page origin, no path, never `*` | Not random |
-| `TRUST_PROXY` | `true` on the Space, `false` locally | Not random |
+| `METRICS_TOKEN` | Bearer token that opens `/metrics` only; Prometheus gets this one, never the admin key. At least 32 characters, or it is ignored | `openssl rand -hex 32` |
+| `POSTGRES_PASSWORD` | Letters and digits only, because it goes into the database URL. Postgres reads it only when its volume is first created | `openssl rand -hex 24` |
+| `VISITOR_ID_SALT` | Salt for the hashed visitor id | `openssl rand -hex 32` |
+| `GATEWAY_KEY` | The key the gateway gave Diablo | `seed_key` in the gateway container, see the README |
+| `DIABLO_ADDRESS` | Host name Caddy serves Diablo on; `deploy.sh` checks it is set | see above |
+| `HF_TOKEN` | Optional. The direct model path when the gateway is down | huggingface.co settings |
+| `GITHUB_TOKEN` | Optional but needed for the first index. 5000 GitHub requests an hour instead of 60. Fine-grained, public repo read only | GitHub settings |
+| `GITHUB_WEBHOOK_SECRET` | Optional. Webhook signature. Empty turns webhooks off | `openssl rand -hex 32`; the same value goes in the GitHub webhook |
 | `CAL_API_KEY`, `CAL_EVENT_TYPE_ID` | Optional. Booking is on only when the key is set and the id is a number | Cal.com |
-| `VAPI_SECRET` | Voice auth. Without it voice answers 401 | `openssl rand -hex 32` |
-| `GITHUB_TOKEN` | Optional. 5000 GitHub requests an hour instead of 60. Fine-grained, public repo read only | GitHub settings |
-| `GITHUB_WEBHOOK_SECRET` | Webhook signature. Empty turns webhooks off | `openssl rand -hex 32`; the same value goes in the GitHub webhook |
-| `GATEWAY_URL`, `GATEWAY_KEY` | Only for a hosted gateway, see below | The gateway's admin |
+| `VAPI_SECRET` | Optional. Voice auth. Without it voice answers 401 | `openssl rand -hex 32` |
+| `GATEWAY_URL`, `LOG_LEVEL` | Optional. Empty means `http://caddy:8081/v1` and INFO | |
+| `EDGE_NETWORK`, `MONITOR_NETWORK`, `GATEWAY_DIR`, `CADDY_SITES_DIR`, `CADDY_HTTPS_PORT`, `GATEWAY_PROJECT` | Only to move things (defaults: `edge`, `monitor`, `/srv/gateway`, `$GATEWAY_DIR/caddy-sites`, 443, `gateway`). I changed them only for the local test | |
 
-Never commit `.env`. Do not paste a key into an issue or a log.
+The compose file also forces `TRUST_PROXY=true`, `ALLOWED_ORIGINS` empty and `WORKER_ENABLED=true` whatever `.env` says: Caddy is always in front, the UI is the same origin, and the index worker runs inside the app process (webhooks only queue jobs for it). Never commit `.env`. Do not paste a key into an issue or a log.
 
-### Fill the hosted Qdrant first
+### The first index fill
 
-The deploy checks `/ready`, and `/ready` fails on an empty collection. So fill it before the first deploy, from `backend/`, with the same `QDRANT_URL`, `QDRANT_API_KEY` and `DATABASE_URL` the Space will use:
+`/ready` answers 503 while the Qdrant collection is empty, so the very first deploy is run with `--allow-empty-index`, which turns that one reason into a warning, and the index is filled right after with `scripts/first-index.sh`. Every later deploy needs `/ready` to be 200, so a deploy that is run before the first fill is finished fails and rolls back.
 
-```
-python -m src.indexing.cli rebuild --now    # head of every repo in repos.yaml, rows recorded in Postgres
-```
+`first-index.sh` runs `python -m src.indexing.cli rebuild --now` inside the app container: every repo in `repos.yaml` at its head, rows recorded in Postgres. It needs `GITHUB_TOKEN` in `.env` (it stops without one unless given `--without-token`) and makes one more GitHub call per repo than `index-corpus`. How long it takes is not measured, so start it where a dropped ssh session does not kill it: `nohup scripts/first-index.sh > first-index.log 2>&1 &`. It can be run again; files whose blob sha is already stored are skipped. The five repos that are in `repos.yaml` and not in `eval/corpus.yaml` (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER) are only indexed by `rebuild` or `index-repo`.
 
-`rebuild --now` makes one more GitHub call per repo than `index-corpus` (to find the head), so set `GITHUB_TOKEN` or it can run past the 60 an hour. The quickest first fill is the pinned eval corpus, which needs no token:
+### Models
 
-```
-python -m src.indexing.cli index-corpus eval/corpus.yaml
-```
-
-The five repos that are in `repos.yaml` and not in `eval/corpus.yaml` (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER) are only indexed by `rebuild` or `index-repo`. How long a full fill takes is not measured.
-
-### Two ways to reach a model
-
-1. **Through a hosted gateway.** Set `GATEWAY_URL` and `GATEWAY_KEY`. If the gateway is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly, under a cap.
-2. **Direct only.** Set `GATEWAY_URL` empty (unset means `http://localhost:8100/v1`, not off) and set `HF_TOKEN`. Every call goes to the Hugging Face router. The gateway is not hosted today, so this is what the Space uses.
-
-Rate limiting lives in the gateway: the per-visitor and budget limits, and the `rate_limited` errors the visitor sees, all come from it. A direct-only deployment has none of that. It has one global cap, `FALLBACK_MAX_PER_MINUTE` (default 20), counted per process over a rolling minute. It does not know who is asking. One visitor can use the whole cap and everyone else then gets `model_unavailable` until the minute passes. It also restarts at zero when the process restarts. It is a protection for the token, not a fair share between visitors.
+The gateway is the normal path (`GATEWAY_URL`, `GATEWAY_KEY`). If it is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly, under a cap of `FALLBACK_MAX_PER_MINUTE` (default 20) counted per process over a rolling minute. That cap does not know who is asking; the per-visitor and budget limits and the `rate_limited` errors the visitor sees all come from the gateway.
 
 ## 2. Image and dependency scan with Trivy
 
@@ -108,15 +116,17 @@ Still not measured (not in the repo yet): a per-channel split of requests (web o
 
 ### Protection
 
-`/metrics` and every `/admin` route need `ADMIN_KEY` of at least 32 characters, sent as the header `X-Admin-Key`, or as `Authorization: Bearer <ADMIN_KEY>`, because Prometheus can send only `Authorization` from a file. Both are compared in constant time, and `/admin` routes accept either form since they share the check. If `ADMIN_KEY` is empty or shorter, they answer 404. With the key set, a missing or wrong key gets 401.
+`/metrics` and every `/admin` route need `ADMIN_KEY` of at least 32 characters, sent as the header `X-Admin-Key`, or as `Authorization: Bearer <ADMIN_KEY>`. `/metrics` also takes `Authorization: Bearer <METRICS_TOKEN>` when `METRICS_TOKEN` (also at least 32 characters) is set. That token is accepted by `/metrics` and by nothing else: on `/admin` it is a 401, so Prometheus never holds a credential that can change anything. Prometheus can send only `Authorization`, from a file. All comparisons are constant time. If neither `ADMIN_KEY` nor `METRICS_TOKEN` is long enough, `/metrics` answers 404, and `/admin` answers 404 without `ADMIN_KEY`. With a key set, a missing or wrong key gets 401. When `METRICS_TOKEN` is empty, `/metrics` takes only the admin key, as it did before the token existed. The prod Compose file requires `METRICS_TOKEN`.
+
+Caddy answers 404 for `/metrics` on Diablo's public host name whatever the token, so only Prometheus, over the `monitor` network, reaches it.
 
 ### Other health and status endpoints
 
 | Endpoint | Auth | For |
 |---|---|---|
-| `GET /health` | none | The process is up. The Dockerfile healthcheck and the keep-alive workflow use it. It checks nothing else |
-| `GET /ready` | none | 200 only when Qdrant has the collection with at least one chunk and Postgres answers. 503 otherwise, with `checks` and `features` in the body. The deploy workflow uses it |
-| `GET /v1/status` | none | `version` (the deployed sha), index freshness, latest eval numbers, first-token and total latency p50 and p95, gateway state, `fallbacks_24h`, `errors_24h`, features. The deploy workflow polls the version |
+| `GET /health` | none | The process is up. The Dockerfile and Compose healthchecks use it. It checks nothing else |
+| `GET /ready` | none | 200 only when Qdrant has the collection with at least one chunk and Postgres answers. 503 otherwise, with `checks` and `features` in the body. `scripts/deploy.sh` and the deploy workflow use it |
+| `GET /v1/status` | none | `version` (the deployed sha), index freshness, latest eval numbers, first-token and total latency p50 and p95, gateway state, `fallbacks_24h`, `errors_24h`, features. `scripts/deploy.sh` compares it with the commit it deployed |
 | `GET /v1/index/status` | none | Per-repo indexed sha and time, job counts (`queued`, `running`, `failed`), chunk count |
 | `GET /admin/jobs?status=failed` | `X-Admin-Key` | The last 100 index jobs with the error text. Retry with `POST /admin/jobs/{id}/retry` |
 
@@ -126,40 +136,36 @@ Files in `monitoring/`:
 
 | File | What it is |
 |---|---|
-| `prometheus.yml` | The `diablo` scrape job with the bearer token read from a file. Local target `host.docker.internal:8200`; a commented block for the Space (`https`, port 443) |
+| `prometheus.yml` | The `diablo` scrape job with the bearer token read from a file; target `diablo:8200` over the `monitor` network |
 | `alerts.yml` | Alert rules, only on metric names listed above. Checked with `promtool check rules` and `check config` from the `prom/prometheus` image |
 | `grafana/dashboards/diablo.json` | The "Diablo" dashboard, 15 s refresh, data source uid `prometheus` |
-| `metrics_token` | Not in git (listed in `.gitignore`). Create it yourself with only the `ADMIN_KEY` value in it |
+| `metrics_token` | Not in git (listed in `.gitignore`). Only the `METRICS_TOKEN` value, mode 600 |
 
-The key goes in the file, never in the YAML. A Hugging Face Space cannot run a Prometheus sidecar, so for the deployed Space Prometheus runs somewhere else and scrapes the public `/metrics` over HTTPS.
+The token goes in the file, never in the YAML.
 
-### Way 1: the gateway's monitoring stack on the same machine
+### On the VM: the gateway's monitoring stack
 
-The gateway project has `docker-compose.monitoring.yml` with Prometheus on 127.0.0.1:9090 and Grafana on 127.0.0.1:3001, and it already has an optional `diablo` job that reads `monitoring/diablo_token`. To use my files there (paths relative to `~/Desktop/gateway`):
+The gateway project has `docker-compose.monitoring.yml` with Prometheus on 127.0.0.1:9090 and Grafana on 127.0.0.1:3001. On the VM, its `scripts/deploy.sh` also adds `docker-compose.monitoring.prod.yml` when `GRAFANA_ADMIN_PASSWORD` is set. That puts Prometheus on the `monitor` network, which only Prometheus and Diablo's app are on, and its `diablo` job scrapes `diablo:8200` with the bearer token read from `/srv/gateway/monitoring/diablo_token`. Diablo's `scripts/deploy.sh` writes that file from `METRICS_TOKEN` (never `ADMIN_KEY`), removing and recreating it with mode 600 each time. Dashboard and alerts:
 
-1. Write the key: `printf %s "$ADMIN_KEY" > monitoring/diablo_token` (the backend must run with that `ADMIN_KEY`, at least 32 characters).
-2. Dashboard: copy `diablo/monitoring/grafana/dashboards/diablo.json` to `gateway/monitoring/grafana/dashboards/diablo.json`. Grafana reads that folder, and the data source already has uid `prometheus`.
-3. Alerts: copy `diablo/monitoring/alerts.yml` to `gateway/monitoring/diablo_alerts.yml`, mount it in the `prometheus` service as `/etc/prometheus/diablo_alerts.yml`, and add that path under `rule_files` in `gateway/monitoring/prometheus.yml` next to the gateway's own `alerts.yml`.
-4. Scrape job: the gateway's `prometheus.yml` already has the `diablo` job with the same target and bearer file, so nothing to copy. If you replace it, take the job block from `diablo/monitoring/prometheus.yml`, change `credentials_file` to `/etc/prometheus/diablo_token`.
-5. Restart Prometheus and Grafana with `docker compose -f docker-compose.yml -f docker-compose.monitoring.yml up -d prometheus grafana`.
+1. Dashboard: copy `diablo/monitoring/grafana/dashboards/diablo.json` to `gateway/monitoring/grafana/dashboards/diablo.json`. Grafana reads that folder, and the data source already has uid `prometheus`.
+2. Alerts: copy `diablo/monitoring/alerts.yml` to `gateway/monitoring/diablo_alerts.yml`, mount it in the `prometheus` service as `/etc/prometheus/diablo_alerts.yml`, and add that path under `rule_files` in `gateway/monitoring/prometheus.yml` next to the gateway's own `alerts.yml`.
+3. Restart Prometheus and Grafana with the gateway's `scripts/deploy.sh`, or `docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.monitoring.yml -f docker-compose.monitoring.prod.yml up -d prometheus grafana` in `/srv/gateway`.
 
-### Way 2: any Prometheus and Grafana, for the deployed Space
+Diablo's app can reach Prometheus's web API on the `monitor` network. It holds metrics only, the API is read-only (no Compose file starts it with `--web.enable-lifecycle` or `--web.enable-admin-api`), and I accepted it because the alternative was a proxy or a host port in front of Prometheus. The gateway's `docs/DEPLOY.md` says what the labels hold.
 
-1. Put the Space's `ADMIN_KEY` in `monitoring/metrics_token`.
-2. In `monitoring/prometheus.yml` use the commented Space block instead of the local one.
-3. Run Prometheus with `prometheus.yml` and `alerts.yml` at `/etc/prometheus/` and the token at `/etc/prometheus/metrics_token`. Example:
+### Any other Prometheus
+
+`monitoring/prometheus.yml` here is for a Prometheus that can reach the app as `diablo:8200`, with the token at `/etc/prometheus/metrics_token`. Example, with the file made from `METRICS_TOKEN`:
 
 ```
-docker run -d --name diablo-prometheus -p 127.0.0.1:9091:9090 \
+docker run -d --name diablo-prometheus -p 127.0.0.1:9091:9090 --network monitor \
   -v $PWD/monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro \
   -v $PWD/monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro \
   -v $PWD/monitoring/metrics_token:/etc/prometheus/metrics_token:ro \
   prom/prometheus
 ```
 
-4. In Grafana add a Prometheus data source with uid `prometheus`, then Dashboards, Import, upload `diablo.json`.
-
-Neither Prometheus nor Grafana may face the internet without auth; bind them to 127.0.0.1 and use an SSH tunnel or a login proxy. Pin image versions once you pick them.
+In Grafana add a Prometheus data source with uid `prometheus`, then Dashboards, Import, upload `diablo.json`. Neither Prometheus nor Grafana may face the internet without auth; bind them to 127.0.0.1 and use an SSH tunnel. Pin image versions once you pick them.
 
 ### Alert rules
 
@@ -171,54 +177,54 @@ Chat requests per second by outcome, replies by kind, first token p50 and p95, a
 
 ## 5. Deploy steps
 
-### To the Hugging Face Space
+### One-time, on the VM
 
-`.github/workflows/deploy.yml` pushes to the Hugging Face Space on manual dispatch, or after CI passes on a push to this repo's `main` (never for pull requests). It writes the short sha to `backend/VERSION`, waits until `/v1/status` reports that version, checks `/ready`, and pushes the previous version back if not. One-time setup on GitHub:
+1. Create the VM (Ubuntu 24.04 ARM), allow ingress on 80 and 443 in the subnet's security list and 22 from my IP only, and point the two host names at it.
+2. Set up the gateway first, as its `docs/DEPLOY.md` says: its `scripts/vm-setup.sh` installs Docker, opens the ports and creates the `edge` and `monitor` networks; fill `/srv/gateway/.env` and deploy it, so Caddy is running.
+3. Diablo: `REPO_URL=https://github.com/<owner>/<repo>.git bash scripts/vm-setup.sh` (copy the file over, since the repo is not on the VM yet). It only clones into `/srv/diablo` and creates the two networks if they are missing. Then create `/srv/diablo/.env` as in section 1.
+4. First deploy by hand: `cd /srv/diablo && scripts/deploy.sh <sha> --allow-empty-index`, then `scripts/first-index.sh`.
+5. After the index is filled, run the same deploy again without the flag, or just push to `main`.
 
-1. Settings, Environments: create `production`. Add the secret `HF_TOKEN` there (not as a repo secret), and add yourself as a required reviewer if you want to approve each deploy.
-2. Settings, Variables: add `HF_SPACE` (for example `raghav-1729/diablo-ai-agent`).
-3. On the Space, set the secrets from the settings table. The gateway is not hosted, so set `GATEWAY_URL` empty and `HF_TOKEN` (unset, `GATEWAY_URL` means `localhost:8100`); set `VISITOR_ID_SALT`, `TRUST_PROXY=true`, and `QDRANT_URL`, `QDRANT_API_KEY` and `DATABASE_URL` for a hosted Qdrant and Postgres. Fill that Qdrant before the first deploy (`rebuild --now` with the same `QDRANT_URL` and `DATABASE_URL`): the deploy checks `/ready`, which fails on an empty collection. Also set `ADMIN_KEY` if you want `/metrics` and `/admin`.
-4. After the first deploy, check the client address once. Diablo does not log it; it sends a hash of it to the gateway as the `user` field. Send two chat requests from a known IP and one from another network, then look at the visitor ids in the gateway: the first two must match and the third must differ. The Space proxy chain decides what `X-Forwarded-For` holds, and `TRUST_PROXY=true` is only right if its rightmost public address is the visitor's. (With no gateway there is nowhere to see the ids, so I do not have a way to check this in a direct-only setup.)
+### One-time, GitHub
 
-Then run the Deploy workflow from the Actions tab, or push to `main`. `README.md` already has the Space front matter (`sdk: docker`, `app_port: 7860`), and the container listens on 7860 with one gunicorn worker.
+Create an environment called `production` in the Diablo repo with:
 
-`.github/workflows/keep-alive.yml` requests the Space's `/health` once a day.
+| Kind | Name | Value |
+|---|---|---|
+| secret | `DEPLOY_HOST` | the VM's address |
+| secret | `DEPLOY_USER` | the ssh user |
+| secret | `DEPLOY_SSH_KEY` | private key whose public half is in the VM user's `authorized_keys` |
+| secret | `DEPLOY_KNOWN_HOSTS` | the VM's host key line from `ssh-keyscan -t ed25519 <host>`; compare the fingerprint with the Oracle console before saving |
+| variable | `PUBLIC_URL` | `https://<DIABLO_ADDRESS>`, no trailing slash |
 
-This workflow has not been run yet, so this version is not deployed.
+The workflow connects with `StrictHostKeyChecking=yes` against that pinned host key. Add yourself as a required reviewer on the environment if you want to approve each deploy.
 
-### On a plain VM with the Compose files
+### Every deploy
 
-`docker-compose.yml` runs Postgres, Qdrant, the mock model and the API with the UI. It is built for my laptop, not the internet:
+`.github/workflows/deploy.yml` runs after CI passes on a push to this repo's `main` (never for pull requests), or by hand from `main`. It writes the key to a temporary file with mode 600, runs `cd /srv/diablo && scripts/deploy.sh <sha>` over ssh, deletes the file, then checks the public URL: `/health` and `/ready` must be 200 and `/metrics` 404. Two deploys never run at once. Nothing in this repo pushes to a Hugging Face Space any more.
 
-- Postgres has the password `diablo`, and Postgres and Qdrant ports are published on all interfaces.
-- The API's model is the mock model, which only returns canned text.
-- `docker-compose.connected.yml` points at a gateway on the VM host at 8100 and refuses to start without `GATEWAY_KEY`.
+What `scripts/deploy.sh <sha> [--allow-empty-index] [--check-proxy]` does, in order:
 
-So on a VM I would use hosted Qdrant and Postgres and not the Compose ones, with an override file (not in the repo yet) like this:
+1. Refuses to start if `.env` is missing or not mode 600, the argument is not a hex sha, tracked files have local changes, a required value is empty, `ADMIN_KEY` or `METRICS_TOKEN` is under 32 characters, or `POSTGRES_PASSWORD` is not letters and digits. It never prints a value from `.env`.
+2. Records the image tag that is running and healthy. On a first deploy there is none and no rollback.
+3. `git fetch`, checks the commit out (detached), builds `diablo-app:<short sha>` (the sha is also baked in as `GIT_SHA`) and runs `docker compose -f docker-compose.prod.yml up -d`. Postgres and Qdrant keep running.
+4. Waits up to 180 s (`WAIT_SECONDS`) for the app container to be healthy.
+5. Smoke test from inside the container: `/health` and `/v1/status` must answer 200, `/v1/status` must report the sha just deployed, and `/ready` must be 200 (or, with `--allow-empty-index`, 503 only because Postgres answers and the collection has no chunks, which prints a warning).
+6. If step 3 to 5 fails, it checks out the previous commit, starts the previous tag with `--no-build`, waits and runs the smoke test again, then exits non-zero either way.
+7. After a good deploy it writes `METRICS_TOKEN` to the gateway's `monitoring/diablo_token` (if that folder exists), then runs `scripts/caddy-site.sh`, which fills `caddy-sites/diablo.caddy.template` with `DIABLO_ADDRESS`, writes it as `diablo.caddy` in the gateway's `caddy-sites` folder, runs `caddy validate` and `caddy reload` in the Caddy container, and puts the old file back if either fails. A Caddy failure does not roll the app back, because it is not about the version; it says what to fix and to run `scripts/caddy-site.sh` again.
+8. With `--check-proxy` it asks Caddy on the VM for `/health` (200) and `/metrics` (404). That needs a real host name.
 
-```yaml
-services:
-  api:
-    environment:
-      DATABASE_URL: ${DATABASE_URL:?}
-      QDRANT_URL: ${QDRANT_URL:?}
-      GATEWAY_URL: ""
-      TRUST_PROXY: "true"
-    depends_on: !reset []
-```
-
-and start only the API: `docker compose -f docker-compose.yml -f docker-compose.vm.yml up -d --build api` with the secrets in `backend/.env` (Compose reads it as `env_file`). Put it behind a TLS proxy, and do not publish 8200 to the internet directly. I have not run this override. I checked only that the base Compose file parses. The worker runs inside the API process (`WORKER_ENABLED`, default true); there is no separate worker container.
+To check the Compose file without starting anything: `docker compose -f docker-compose.prod.yml config -q` (it fails when a required value is missing).
 
 ### Smoke test
 
 ```
-HOST=https://raghav-1729-diablo-ai-agent.hf.space
+HOST=https://<DIABLO_ADDRESS>
 curl -s $HOST/health
 curl -s $HOST/v1/status
 curl -s -o /dev/null -w '%{http_code}\n' $HOST/ready
 curl -s $HOST/v1/index/status
-curl -s -o /dev/null -w '%{http_code}\n' $HOST/metrics                          # 404 without ADMIN_KEY set, 401 with it set
-curl -s -H "X-Admin-Key: $ADMIN_KEY" $HOST/metrics | head
+curl -s -o /dev/null -w '%{http_code}\n' $HOST/metrics                          # 404 through Caddy
 curl -N -s $HOST/v1/chat/stream -H 'content-type: application/json' \
   -d '{"message": "What is his LeetCode rating?", "history": []}'
 ```
@@ -232,27 +238,47 @@ event: done
 data: {"response": "...", "kind": "answer", "ui": null, "booking_confirmed": false, "booking_details": null, "truncated": false, "latency_ms": {"retrieve": ..., "first_token": ..., "total": ...}}
 ```
 
-An `error` event instead means the model path is down: `model_unavailable` (check `HF_TOKEN` and the cap), `model_busy`, or `rate_limited` (the gateway). Then `/v1/status` `providers` shows why. The request id is in the `X-Request-Id` response header; `/v1/trace/<id>` shows what the answer used.
+An `error` event instead means the model path is down: `model_unavailable` (check the gateway and `HF_TOKEN`), `model_busy`, or `rate_limited` (the gateway). Then `/v1/status` `providers` shows why. The request id is in the `X-Request-Id` response header; `/v1/trace/<id>` shows what the answer used.
 
 ### Rollback
 
-The deploy workflow does it by itself. Before pushing it reads the running `version` from `/v1/status`. If the new version never shows up in 60 tries ten seconds apart, or `/ready` fails, the Roll back step checks out the previous sha, writes it to `backend/VERSION` and force-pushes it to the Space. If no earlier version was known (the first deploy, or a previous sha not in this checkout) it stops with "no earlier version known". It does not undo data changes: the Qdrant and Postgres contents stay as they are. To roll back by hand, run the workflow from the old commit, or force-push that commit to the Space.
+Every deploy builds `diablo-app:<short sha>` and the old tags stay on the host, so a rollback rebuilds nothing. `scripts/deploy.sh` does it by itself when the new version is not healthy or fails the smoke test (step 6 above). By hand, if a deploy passed but the version turned out bad:
+
+```
+cd /srv/diablo
+git checkout --detach <previous sha>
+DIABLO_TAG=<previous sha> docker compose -f docker-compose.prod.yml up -d --no-build
+```
+
+It does not undo data changes: the Qdrant and Postgres volumes stay as they are. Old image tags are removed by nothing; `docker rmi diablo-app:<sha>` when the disk fills, keeping the last few.
 
 ### Backups
 
-- **Postgres** holds repos, index jobs, webhook deliveries, traces and chat events. Dump it from wherever it is hosted: `pg_dump "$DATABASE_URL" -Fc -f diablo-$(date +%F).dump`, and restore with `pg_restore -d "$DATABASE_URL" --clean diablo-<date>.dump`. Do the first restore on a throwaway database. No scheduled backup exists in the repo, and I have not tested a restore.
-- **Qdrant** can be rebuilt from the repos and my notes (`backend/data/`) with `rebuild --now`, so I do not back it up. How long a rebuild takes is not measured. Unchanged files are skipped by blob sha, so a rebuild of an up-to-date index is mostly GitHub calls.
+- **Postgres** holds repos, index jobs, webhook deliveries, traces and chat events, in the `diablo_prod_pg` volume. Dump it with `docker compose -f docker-compose.prod.yml exec -T postgres pg_dump -U diablo -d diablo -Fc > diablo-$(date +%F).dump`, copy the file off the VM, and restore into an empty database with `exec -T postgres pg_restore -U diablo -d diablo --clean --if-exists < diablo-<date>.dump`. Do the first restore on a throwaway database. No scheduled backup exists in the repo, and I have not tested a restore.
+- **Qdrant** (volume `diablo_prod_qdrant`) can be rebuilt from the repos and my notes (`backend/data/`) with `scripts/first-index.sh`, so I do not back it up. How long a rebuild takes is not measured. Unchanged files are skipped by blob sha, so a rebuild of an up-to-date index is mostly GitHub calls.
 
 ### Logs
 
-The app logs one JSON object per line to stdout: `ts`, `level`, `logger`, `msg`, `request_id`, plus any extra fields. On a Space they are in the Logs tab. The request id is also returned as `X-Request-Id`, so a visitor's report can be matched to log lines. The client address is not logged; only a salted hash of it goes to the gateway. If a caller sends its own request id it is logged as `client_request_id`. Level is `LOG_LEVEL`, default INFO. Space logs are not kept for long and nothing ships them anywhere (not in the repo yet).
+The app logs one JSON object per line to stdout: `ts`, `level`, `logger`, `msg`, `request_id`, plus any extra fields. `docker compose -f docker-compose.prod.yml logs diablo` reads them. The request id is also returned as `X-Request-Id`, so a visitor's report can be matched to log lines. The client address is not logged; only a salted hash of it goes to the gateway. If a caller sends its own request id it is logged as `client_request_id`. Level is `LOG_LEVEL`, default INFO. The prod file sets the `json-file` driver with `max-size: 10m` and `max-file: 5` on every service, so a container keeps about 50 MB of logs and older lines are gone. Nothing ships them anywhere.
+
+### What was run and what was not
+
+Run on my laptop (arm64, the same architecture as the VM), with the gateway's test stack and this one side by side, Caddy on `localhost` ports 18080 and 18443, and the Docker networks renamed with `EDGE_NETWORK` and `MONITOR_NETWORK`:
+
+- `docker compose config -q` for the prod file, including with each required value missing (it refuses).
+- A first `scripts/deploy.sh --allow-empty-index --check-proxy` (the `/ready` warning showed), a second deploy with a filled index, and a deliberately broken commit that rolled back to the second one.
+- `scripts/caddy-site.sh`: Caddy served the gateway's name and `diablo.localhost` from one container, a second run changed nothing, and `/metrics` answered 404 on both.
+- Diablo reaching the gateway through `caddy:8081`, and not reaching `gateway:8100` by name.
+- The gateway's Prometheus on the `monitor` network scraping `diablo:8200` with `METRICS_TOKEN`; that token got 401 on `/admin/jobs`.
+- The notes in `backend/data/` indexed from disk inside the container, offline, which also showed fastembed and onnxruntime working in the image.
+
+Not run, because it needs the real VM or the internet: Let's Encrypt certificates, the ssh step and the GitHub workflow, `scripts/vm-setup.sh`, `scripts/first-index.sh` (it needs GitHub), the Oracle firewall, and `docker build` of the whole `Dockerfile` from scratch (it downloads the embedding models from the internet; CI's `docker` job builds it). In the local deploys the image was `diablo:local` plus the current `backend/`, so `Dockerfile` itself was checked only by reading.
 
 ### What is not built yet or not tested live
 
-- Deploy: the workflow has never run; no Space is serving this version.
+- Deploy: the workflow has never run; no VM is serving this version.
 - CI: never run, because nothing is pushed. That includes the Trivy step.
 - Booking: tested against a fake Cal.com only; no live booking.
 - Voice: `vapi_setup.py` has never been run, and no real Vapi call has been made.
 - Webhooks: tested with GitHub faked; `register_webhooks.py` has never run against GitHub and no real webhook is registered.
-- Monitoring: the files in `monitoring/` have been checked against my local backend only. Nothing has scraped the deployed Space, and no alert has been delivered anywhere (there is no Alertmanager).
-- A hosted gateway: there is none, so a deployment today is direct-only with the process-wide cap.
+- Monitoring: no alert has been delivered anywhere (there is no Alertmanager), and nothing has scraped a deployed Diablo.
