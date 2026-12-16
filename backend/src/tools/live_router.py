@@ -19,6 +19,31 @@ _CP = re.compile(
     r"|\bcodeforces\b|\bcf\b",
     re.IGNORECASE,
 )
+# "his profile link", "where can I see his profiles": the links are in the live result. Another site's
+# profile (LinkedIn, email, resume) is not a coding profile, so it is left to the notes.
+_PROFILE_LINK = re.compile(
+    r"\bprofile\s+(?:links?|urls?)\b|\b(?:links?|urls?)\s+(?:to|of|for)\s+(?:his\s+)?(?:\w+\s+)?profiles?\b"
+    r"|\bwhere\b.*\b(?:see|find|check|view|look)\b.*\bprofiles?\b"
+    r"|\b(?:his|the)\s+(?:coding|cp|competitive(?:\s+programming)?|online\s+judge)\s+(?:profiles?|accounts?|links?)\b"
+    r"|\b(?:his|the)\s+profiles\b",
+    re.IGNORECASE,
+)
+_OTHER_PROFILE = re.compile(r"\b(?:linkedin|email|e-mail|resume|cv|portfolio|twitter|instagram|phone)\b", re.IGNORECASE)
+_GITHUB_LINK = re.compile(
+    r"\bgithub\b.*\b(?:links?|urls?|profile|handle|username|account|id)\b|\b(?:links?|urls?)\b.*\bgithub\b",
+    re.IGNORECASE,
+)
+# "how has he improved on codeforces", "his coding progress over time"
+_PROGRESS = re.compile(
+    r"\b(?:progress|over\s+time|history|trend|improv\w*|growth|journey)\b"
+    r".*\b(?:cp|coding|competitive|dsa|ratings?|contests?)\b"
+    r"|\b(?:cp|coding|competitive|dsa|ratings?|contests?)\b.*"
+    r"\b(?:progress|over\s+time|history|trend|improv\w*|growth|journey)\b",
+    re.IGNORECASE,
+)
+_NOT_CP_PROGRESS = re.compile(
+    r"\b(?:projects?|repos?|repositor(?:y|ies)|commits?|cgpa|grades?|career)\b", re.IGNORECASE
+)
 _NOW = re.compile(
     r"\b(?:working\s+on|building)\b.*\b(?:now|currently|these\s+days|lately|at\s+the\s+moment)\b"
     r"|\b(?:currently|right\s+now|these\s+days|lately)\b.*\b(?:working\s+on|building)\b"
@@ -44,7 +69,6 @@ FOLLOW_UP_MAX_WORDS = 10
 class Route:
     tool: str
     arguments: dict
-    drop_profile_notes: bool = False  # static notes hold old ratings, so a coding-profile answer must not see them
 
 
 def _site(question: str) -> str:
@@ -54,8 +78,16 @@ def _site(question: str) -> str:
 
 def _direct(question: str, repo_names: list[str]) -> Route | None:
     if _CP.search(question):
-        return Route("get_cp_profiles", {"site": _site(question)}, drop_profile_notes=True)
+        site = _site(question)
+        # "his github and leetcode links": the all-sites result also carries the GitHub link
+        return Route("get_cp_profiles", {"site": "all" if _GITHUB_LINK.search(question) else site})
+    if _PROGRESS.search(question) and not _NOT_CP_PROGRESS.search(question):
+        return Route("get_cp_profiles", {"site": _site(question)})
     named = repos_named_in(question, repo_names)
+    if not named and _GITHUB_LINK.search(question) and not _OTHER_PROFILE.search(question):
+        return Route("list_my_repos", {})
+    if _PROFILE_LINK.search(question) and not _OTHER_PROFILE.search(question):
+        return Route("get_cp_profiles", {"site": "all"})
     if len(named) == 1 and _ACTIVITY.search(question):
         return Route("get_repo_activity", {"repo": named[0].rsplit("/", 1)[-1]})
     if _NOW.search(question) or _LATEST_REPOS.search(question):
@@ -74,6 +106,6 @@ def route(question: str, previous_user_question: str | None, repo_names: list[st
         if earlier and earlier.tool == "get_cp_profiles":
             site = _site(question)
             site = earlier.arguments["site"] if site == "all" else site
-            return Route("get_cp_profiles", {"site": site}, drop_profile_notes=True)
+            return Route("get_cp_profiles", {"site": site})
         return earlier
     return None

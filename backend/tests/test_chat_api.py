@@ -564,10 +564,20 @@ def test_a_yes_books_after_prose_came_before_the_tool_line(client, model, cal_bo
     model.says(tool_reply(BOOK_CALL, "Sure, I can set that up."), tool_reply(BOOK_CALL))
     _, events = stream_events(client, f"Book {DAY} at 10:00, Asha Rao, asha@example.com")
     asked = done_event(events)["response"]
-    assert asked.startswith("Sure, I can set that up.")
+    assert asked == booking.confirmation_message(BookMeetingCall.model_validate(BOOK_CALL))
     history = [{"role": "user", "content": "book"}, {"role": "assistant", "content": asked}]
     _, events = stream_events(client, "yes", history)
     assert done_event(events)["booking_confirmed"] is True
+
+
+def test_a_recap_written_before_the_booking_tool_line_is_not_shown_in_the_final_reply(client, model, cal_bookings):
+    recap = f"So that is {DAY} at 10:00 for Asha Rao, asha@example.com. Shall I go ahead and book it?"
+    model.says(tool_reply(BOOK_CALL, recap))
+    _, events = stream_events(client, f"Schedule {DAY} at 10:00, Asha Rao, asha@example.com")
+    response = done_event(events)["response"]
+    assert response == booking.confirmation_message(BookMeetingCall.model_validate(BOOK_CALL))
+    assert "Shall I" not in response
+    assert cal_bookings.call_count == 0
 
 
 def test_prose_before_a_booking_tool_line_is_not_repeated(client, model, cal_bookings):
@@ -924,3 +934,82 @@ def test_a_note_is_shown_next_to_a_repo_only_when_the_answer_has_words_from_it_a
 
 def test_all_sources_are_shown_when_the_filter_would_leave_none():
     assert chat_service._backing([SERVER, OTHER], "It uses a thread pool.") == [SERVER, OTHER]
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Yes, that is correct.",
+        "yes that is correct",
+        "YES, THAT IS CORRECT!",
+        "Yes, book it.",
+        "yes please book it",
+        "Yes that's right",
+        "yeah",
+        "Yep!",
+        "yup",
+        "Sure.",
+        "ok",
+        "Okay",
+        "please do",
+        "do it",
+        "Sounds good",
+        "looks good!",
+        "Perfect.",
+        "correct",
+        "right",
+        "that is right",
+        "that’s correct",
+        "confirm",
+    ],
+)
+def test_natural_yes_replies_book(client, model, cal_bookings, asked, message):
+    cal_bookings.mock(return_value=httpx.Response(201, json={"data": {"uid": "abc123"}}))
+    model.says(tool_reply(BOOK_CALL))
+    _, events = stream_events(client, message, DETAILS_HISTORY)
+    assert done_event(events)["booking_confirmed"] is True
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "no",
+        "No, that is not correct.",
+        "that's not right",
+        "yes but wait",
+        "wait",
+        "yes, actually make it 11:00",
+        "actually no",
+        "yes, change the name",
+        "not correct",
+        "yes at 3pm",
+        "hmm",
+    ],
+)
+def test_a_no_or_a_change_never_books(client, model, cal_bookings, asked, message):
+    model.says(tool_reply(BOOK_CALL))
+    _, events = stream_events(client, message, DETAILS_HISTORY)
+    assert cal_bookings.call_count == 0
+    assert done_event(events)["booking_confirmed"] is False
+
+
+def test_details_then_one_confirmation_then_the_booking(client, model, cal_bookings):
+    cal_bookings.mock(return_value=httpx.Response(201, json={"data": {"uid": "abc123"}}))
+    canonical = booking.confirmation_message(BookMeetingCall.model_validate(BOOK_CALL))
+    model.says(tool_reply(BOOK_CALL), tool_reply(BOOK_CALL))
+
+    _, events = stream_events(client, f"Book {DAY} at 10:00. I am Asha Rao, asha@example.com.")
+    first = done_event(events)
+    assert first["response"] == canonical
+    assert first["booking_confirmed"] is False
+    assert cal_bookings.call_count == 0
+
+    history = [
+        {"role": "user", "content": f"Book {DAY} at 10:00. I am Asha Rao, asha@example.com."},
+        {"role": "assistant", "content": first["response"]},
+    ]
+    _, events = stream_events(client, "Yes, that is correct.", history)
+    second = done_event(events)
+    assert second["booking_confirmed"] is True
+    assert cal_bookings.call_count == 1
+    assert model.calls == 2

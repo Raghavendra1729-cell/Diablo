@@ -285,8 +285,6 @@ async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepar
     t = time.perf_counter()
     chunks = await _retrieve(req, question)
     chunks = sorted(await with_code(chunks, req.message.strip()), key=lambda c: c.kind != "profile")
-    if found and found.drop_profile_notes:
-        chunks = [c for c in chunks if c.kind != "profile"]
     clock.add("retrieve", t)
     live_block = []
     if live_task:
@@ -370,7 +368,9 @@ async def _book(
     speaker.next_turn()
     if reply.response not in speaker.text:
         await speaker.say(reply.response)
-    return reply.model_copy(update={"response": speaker.text})
+    # Whatever the model wrote before its tool line (often its own recap) is not kept: the visitor's final
+    # reply, and the history the client sends back, hold the server's confirmation once and nothing else.
+    return reply
 
 
 def _fallback_reply(turn: _Turn, retried: bool) -> str:

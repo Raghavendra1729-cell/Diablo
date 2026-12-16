@@ -3,6 +3,7 @@ used after it is found in the owner's own list."""
 
 import asyncio
 import logging
+from urllib.parse import quote
 
 from src.config import settings
 from src.tools import live_common as live
@@ -14,6 +15,10 @@ API = "https://api.github.com"
 SOURCE = "GitHub API"
 RECENT_COMMITS = 5
 TOP_LANGUAGES = 4
+
+
+def profile_url() -> str:
+    return f"https://github.com/{quote(settings.github_owner)}"
 
 
 def _headers() -> dict[str, str]:
@@ -78,7 +83,9 @@ def _unavailable(what: str, fetched_at: str) -> ToolResult:
     return ToolResult(
         success=False,
         error="unavailable",
-        message=f"GitHub ({SOURCE}, fetched {live.ist_text(fetched_at)}): {what} could not be read right now.",
+        data={"profile_url": profile_url()},
+        message=f"GitHub ({SOURCE}, fetched {live.ist_text(fetched_at)}): {what} could not be read right now. "
+        f"Profile: {profile_url()}.",
     )
 
 
@@ -97,11 +104,16 @@ async def list_my_repos(limit: int = 6) -> ToolResult:
     own = [r for r in listed["repos"] if not r["fork"]][:limit]
     text = (
         f"GitHub (via {SOURCE}, fetched {live.ist_text(listed['fetched_at'])}): {len(listed['repos'])} public "
-        f"repositories. Most recently pushed first:\n" + "\n".join(_repo_line(r) for r in own)
+        f"repositories. Profile: {profile_url()}. Most recently pushed first:\n" + "\n".join(_repo_line(r) for r in own)
     )
     return ToolResult(
         success=True,
-        data={"total_public": len(listed["repos"]), "repos": own, "fetched_at": listed["fetched_at"]},
+        data={
+            "total_public": len(listed["repos"]),
+            "repos": own,
+            "profile_url": profile_url(),
+            "fetched_at": listed["fetched_at"],
+        },
         message=text,
     )
 
@@ -150,7 +162,11 @@ async def get_repo_activity(repo: str) -> ToolResult:
         return _unavailable("the repository list", listed["fetched_at"])
     known = _known_repo(listed, repo)
     if known is None:
-        return ToolResult(success=True, data=None, message="That is not one of his public repositories.")
+        return ToolResult(
+            success=True,
+            data=None,
+            message=f"That is not one of his public repositories. His GitHub profile: {profile_url()}.",
+        )
     activity = await live.cached(
         f"gh:activity:{known['name'].lower()}",
         live.GITHUB_TTL_S,
@@ -161,7 +177,8 @@ async def get_repo_activity(repo: str) -> ToolResult:
         return _unavailable(f"the activity of {known['name']}", activity["fetched_at"])
     head = (
         f"GitHub (via {SOURCE}, fetched {live.ist_text(activity['fetched_at'])}): {known['name']}, "
-        f"{known['stars']} stars, last pushed {(known['pushed_at'] or 'unknown')[:10]}, {known['url']}."
+        f"{known['stars']} stars, last pushed {(known['pushed_at'] or 'unknown')[:10]}, {known['url']}. "
+        f"Profile: {profile_url()}."
     )
     parts = [head]
     if known["description"]:
@@ -178,6 +195,7 @@ async def get_repo_activity(repo: str) -> ToolResult:
             "repo": known,
             "commits": activity["commits"],
             "languages": activity["languages"],
+            "profile_url": profile_url(),
             "fetched_at": activity["fetched_at"],
         },
         message=" ".join(parts),

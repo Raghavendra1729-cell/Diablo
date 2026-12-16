@@ -188,11 +188,13 @@ def test_result_text_is_compact_and_names_source_and_time_in_ist(all_sites):
     result = run(cp_tools.get_cp_profiles("codeforces"))
     assert result.message.startswith("Codeforces (via Codeforces official API, fetched ")
     assert (
-        " IST): rating 1150, max 1190, rank newbie, 3 contests. Recent: 1900A Cover in Water (Accepted, C++17"
-        in result.message
+        " IST): rating 1150, max 1190, rank newbie, 3 contests. Profile: "
+        f"{PROFILE_URLS['codeforces']}. Recent: 1900A Cover in Water (Accepted, C++17" in result.message
     )
     full = run(cp_tools.get_cp_profiles("all")).message
-    assert all(len(line) < 1500 for line in full.splitlines()) and len(full.splitlines()) == 4
+    lines = full.splitlines()
+    assert all(len(line) < 1500 for line in lines) and len(lines) == 5
+    assert lines[-1] == f"GitHub profile: https://github.com/{OWNER}"
 
 
 def test_the_site_argument_can_only_pick_a_site(all_sites):
@@ -320,6 +322,114 @@ def test_github_down_is_a_failed_result(http_mock):
         result = run(call)
         assert result.success is False and "could not be read" in result.message
     assert run(github_tools.summary()) == {"public_repos": None, "latest_push": None}
+
+
+# profile links and rating history
+
+PROFILE_URLS = {
+    "codeforces": f"https://codeforces.com/profile/{settings.codeforces_handle}",
+    "leetcode": f"https://leetcode.com/u/{settings.leetcode_handle}/",
+    "atcoder": f"https://atcoder.jp/users/{settings.atcoder_handle}",
+    "codechef": f"https://www.codechef.com/users/{settings.codechef_handle}",
+}
+
+
+def test_every_site_result_carries_its_profile_link_in_text_and_data(all_sites):
+    result = run(cp_tools.get_cp_profiles("all"))
+    assert {p["site"]: p["url"] for p in result.data["sites"]} == PROFILE_URLS
+    for site, url in PROFILE_URLS.items():
+        line = next(x for x in result.message.splitlines() if x.startswith(cp_tools.LABELS[site]))
+        assert f"Profile: {url}." in line
+    assert result.data["github_url"] == f"https://github.com/{OWNER}"
+    assert f"GitHub profile: https://github.com/{OWNER}" in result.message
+
+
+def test_one_site_is_asked_for_and_a_site_that_is_down_still_gives_its_link(http_mock):
+    lc_route(http_mock, status=503)
+    result = run(cp_tools.get_cp_profiles("leetcode"))
+    assert result.success is False
+    assert f"could not be read right now. Profile: {PROFILE_URLS['leetcode']}." in result.message
+    assert "GitHub profile" not in result.message
+
+
+def test_codeforces_history_is_first_contest_last_changes_and_total_change(http_mock):
+    cf_routes(http_mock)
+    changes = [(1700000000 + i * 86400 * 14, 1000 + 20 * i, 1020 + 20 * i) for i in range(7)]
+    http_mock.get(f"{CF}/user.rating").respond(
+        json={
+            "status": "OK",
+            "result": [{"ratingUpdateTimeSeconds": at, "oldRating": old, "newRating": new} for at, old, new in changes],
+        }
+    )
+    p = profile("codeforces")
+    assert p["contests"] == 7
+    assert p["history"]["first"] == {"at": "2023-11-14", "rating": 1020}
+    assert [(r["old"], r["new"]) for r in p["history"]["recent"]] == [
+        (1060, 1080),
+        (1080, 1100),
+        (1100, 1120),
+        (1120, 1140),
+    ]
+    assert p["history"]["change"] == 120
+    text = cp_tools._line(p)
+    assert "History: first rated contest 2023-11-14 at 1020; last 4 changes 2023-12-26 1060->1080" in text
+    assert text.count("->") == 4 and "+120 since the first contest" in text
+    assert len(text.split(" Recent:")[0]) < 600
+
+
+def test_atcoder_history_skips_unrated_contests_and_keeps_the_text_short(http_mock):
+    http_mock.get(f"https://atcoder.jp/users/{settings.atcoder_handle}/history/json").respond(
+        json=[
+            {"IsRated": False, "OldRating": 0, "NewRating": 0, "EndTime": "2025-01-05T21:00:00+09:00"},
+            {"IsRated": True, "OldRating": 0, "NewRating": 400, "EndTime": "2025-02-01T21:00:00+09:00"},
+            {"IsRated": True, "OldRating": 400, "NewRating": 700, "EndTime": "2025-03-01T21:00:00+09:00"},
+            {"IsRated": True, "OldRating": 700, "NewRating": 650, "EndTime": "2025-04-01T21:00:00+09:00"},
+        ]
+    )
+    http_mock.get(f"{KENKOOOO}/submissions").respond(json=[])
+    http_mock.get(f"{KENKOOOO}/ac_rank").respond(json={"count": 5})
+    p = profile("atcoder")
+    assert p["history"]["count"] == 3 and p["history"]["first"] == {"at": "2025-02-01", "rating": 400}
+    assert p["history"]["change"] == 250
+    text = cp_tools._line(p)
+    assert "last 3 changes 2025-02-01 0->400, 2025-03-01 400->700, 2025-04-01 700->650; +250 since" in text
+    assert len(text) < 600
+
+
+def test_leetcode_history_counts_attended_contests_only(http_mock):
+    body = {
+        "data": {
+            "matchedUser": {"submitStatsGlobal": {"acSubmissionNum": []}, "profile": {}},
+            "userContestRanking": {"rating": 1700, "attendedContestsCount": 2, "topPercentage": 10},
+            "userContestRankingHistory": [
+                {"attended": False, "rating": 1500, "contest": {"startTime": 1700000000}},
+                {"attended": True, "rating": 1600, "contest": {"startTime": 1700600000}},
+                {"attended": True, "rating": 1700, "contest": {"startTime": 1701200000}},
+            ],
+            "recentAcSubmissionList": [],
+        }
+    }
+    http_mock.post("https://leetcode.com/graphql").respond(json=body)
+    p = profile("leetcode")
+    assert p["history"]["first"] == {"at": "2023-11-21", "rating": 1600}
+    assert [(r["old"], r["new"]) for r in p["history"]["recent"]] == [(1500, 1600), (1600, 1700)]
+    assert "+100 since the first contest" in cp_tools._line(p)
+
+
+def test_a_site_without_history_just_has_no_history_line(all_sites):
+    assert profile("codechef")["history"] is None and "History" not in cp_tools._line(profile("codechef"))
+    assert profile("leetcode")["history"] is None  # the recorded reply has no contest history
+
+
+def test_github_results_carry_the_profile_link(gh):
+    gh.get(f"{GH}/repos/{OWNER}/Newest/commits").respond(json=[])
+    gh.get(f"{GH}/repos/{OWNER}/Newest/languages").respond(json={"Python": 1})
+    link = f"https://github.com/{OWNER}"
+    listed = run(github_tools.list_my_repos())
+    assert f"Profile: {link}." in listed.message and listed.data["profile_url"] == link
+    activity = run(github_tools.get_repo_activity("Newest"))
+    assert f"Profile: {link}." in activity.message and activity.data["profile_url"] == link
+    assert link in run(github_tools.get_repo_activity("not-mine")).message
 
 
 # prompt, chat flow, trace record
@@ -550,7 +660,7 @@ NOTE = RetrievedChunk(
 )
 
 
-def test_a_coding_question_gets_live_data_first_and_no_old_notes(client, model, all_sites, monkeypatch):
+def test_a_coding_question_gets_live_data_first_and_keeps_his_notes_after_it(client, model, all_sites, monkeypatch):
     seen = []
     from src.api import chat
 
@@ -561,9 +671,26 @@ def test_a_coding_question_gets_live_data_first_and_no_old_notes(client, model, 
     assert model.calls == 1
     context = model.requests[0]["messages"][-1]["content"]
     assert context.index("<context>\nLIVE DATA") >= 0 and "rating 1150" in context
-    assert "OLD-NOTE" not in context and "multithreaded HTTP server" in context
+    assert context.index("LIVE DATA") < context.index("OLD-NOTE") < context.index("multithreaded HTTP server")
     assert seen[0].tools[0]["name"] == "get_cp_profiles" and seen[0].tools[0]["routed"] is True
     assert seen[0].tools[0]["ok"] is True
+
+
+def test_a_profile_link_question_is_routed_and_answered_with_the_link(client, model, all_sites, monkeypatch):
+    monkeypatch.setattr(chat_service, "search_for_answer", lambda q: [NOTE])
+    model.says("His LeetCode profile is " + PROFILE_URLS["leetcode"])
+    resp = client.post("/v1/chat/stream", json={"message": "What is his LeetCode profile link?"})
+    assert PROFILE_URLS["leetcode"] in resp.text and model.calls == 1
+    context = model.requests[0]["messages"][-1]["content"]
+    assert f"Profile: {PROFILE_URLS['leetcode']}." in context and "OLD-NOTE" in context
+
+
+def test_a_contest_wins_question_keeps_his_notes_next_to_the_live_data(client, model, all_sites, monkeypatch):
+    monkeypatch.setattr(chat_service, "search_for_answer", lambda q: [NOTE])
+    model.says("He ranked 1st in a sprint.")
+    client.post("/v1/chat/stream", json={"message": "What contests has he won or placed in?"})
+    context = model.requests[0]["messages"][-1]["content"]
+    assert context.index("LIVE DATA") < context.index("OLD-NOTE")
 
 
 def test_a_routed_source_that_is_down_is_said_so_in_the_live_data(client, model, http_mock, monkeypatch):
@@ -574,7 +701,8 @@ def test_a_routed_source_that_is_down_is_said_so_in_the_live_data(client, model,
     model.says("I couldn't fetch Codeforces right now.")
     client.post("/v1/chat/stream", json={"message": "What is his Codeforces rating?"})
     context = model.requests[0]["messages"][-1]["content"]
-    assert "LIVE DATA" in context and "could not be read right now" in context and "999" not in context
+    assert "LIVE DATA" in context and "could not be read right now" in context
+    assert f"Profile: https://codeforces.com/profile/{settings.codeforces_handle}" in context
 
 
 def test_a_repo_question_keeps_code_chunks_and_puts_live_data_first(client, model, gh, monkeypatch):

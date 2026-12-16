@@ -47,9 +47,48 @@ def test_other_questions_are_not_routed(question):
     assert route(question, None, REPOS) is None
 
 
-def test_only_coding_routes_drop_the_old_notes():
-    assert route("What is his Codeforces rating?", None, REPOS).drop_profile_notes is True
-    assert route("What is he building now?", None, REPOS).drop_profile_notes is False
+@pytest.mark.parametrize(
+    "question,tool,arguments",
+    [
+        ("What is his LeetCode profile link?", "get_cp_profiles", {"site": "leetcode"}),
+        ("give me his codeforces link", "get_cp_profiles", {"site": "codeforces"}),
+        ("What are his profile links?", "get_cp_profiles", {"site": "all"}),
+        ("Where can I see his profiles?", "get_cp_profiles", {"site": "all"}),
+        ("send me his coding profiles", "get_cp_profiles", {"site": "all"}),
+        ("his github and leetcode links please", "get_cp_profiles", {"site": "all"}),
+        ("What is his GitHub link?", "list_my_repos", {}),
+        ("what's his github profile url", "list_my_repos", {}),
+        ("Compare his Codeforces and AtCoder progress over time", "get_cp_profiles", {"site": "all"}),
+        ("How has his coding improved?", "get_cp_profiles", {"site": "all"}),
+        ("what is his rating history on codeforces", "get_cp_profiles", {"site": "codeforces"}),
+        ("Is there a trend in his DSA contests?", "get_cp_profiles", {"site": "all"}),
+        ("What contests has he won or placed in?", "get_cp_profiles", {"site": "all"}),
+    ],
+)
+def test_link_and_progress_questions_are_routed(question, tool, arguments):
+    found = route(question, None, REPOS)
+    assert found is not None and (found.tool, found.arguments) == (tool, arguments)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "What is his LinkedIn profile link?",
+        "Where can I find his profile on LinkedIn?",
+        "What is his email link or resume link?",
+        "How has his CGPA improved over time?",
+        "What is the history of his projects?",
+        "How did his career progress?",
+        "Show the GitHub link of Persona AI",
+        "Did he win any hackathon?",
+    ],
+)
+def test_other_link_and_progress_questions_are_not_routed(question):
+    assert route(question, None, REPOS) is None
+
+
+def test_the_route_no_longer_hides_his_notes():
+    assert not hasattr(route("What is his Codeforces rating?", None, REPOS), "drop_profile_notes")
 
 
 def test_a_short_follow_up_keeps_the_route_and_the_site_of_the_question_before():

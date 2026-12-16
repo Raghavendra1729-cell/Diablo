@@ -10,7 +10,7 @@ import pytest
 
 from src.api.errors import SPOKEN_SLOW
 from src.config import settings
-from tests.conftest import sse_body, tool_reply
+from tests.conftest import TEST_BOOKING, sse_body, tool_reply
 from tests.dates import DAY
 
 
@@ -686,3 +686,12 @@ def test_spoken_text_drops_web_addresses_citations_and_fences():
     spoken = "".join(stripper.feed(p) for p in pieces) + stripper.finish()
     assert "http" not in spoken and "github" not in spoken and "[" not in spoken and "`" not in spoken
     assert spoken.endswith("code.")
+
+
+def test_a_natural_yes_on_a_call_books(client, model, cal_bookings, asked):
+    cal_bookings.mock(return_value=httpx.Response(201, json={"data": {"uid": "abc123"}}))
+    model.says(tool_reply({"name": "book_meeting", "arguments": TEST_BOOKING}))
+    messages = [user("Book it for Asha Rao, asha@example.com, at ten"), assistant(ASKED), user("yes that's right")]
+    content = vapi(client, messages).json()["choices"][0]["message"]["content"]
+    assert content.startswith("Booked!")
+    assert cal_bookings.call_count == 1

@@ -9,7 +9,10 @@ from src.schemas import ChatResponse
 from src.tools.base import ToolResult
 from src.tools.calendar_tools import check_availability, today_ist
 
-_YES = r"(?:yes|yeah|yep)(?:\s+please)?|confirm(?:ed)?|go\s+ahead|book\s+it|correct|that['’]s\s+(?:right|correct)"
+_YES = (
+    r"yes|yeah|yep|yup|sure|ok(?:ay)?|please(?:\s+do)?|do\s+it|book\s+it|go\s+ahead|confirm(?:ed)?"
+    r"|sounds\s+good|looks\s+good|perfect|correct|right|that(?:['\u2019]s|\s+is)\s+(?:right|correct)"
+)
 _CONFIRMATION = re.compile(rf"\s*(?:{_YES})(?:[\s,.!]+(?:{_YES}))*[\s,.!]*", re.IGNORECASE)
 _BOOKING_INTENT = re.compile(r"\b(?:book|schedule|interview|meeting|availability)\b", re.IGNORECASE)
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")

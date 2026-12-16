@@ -24,6 +24,8 @@ SOURCES = {
 }
 ALIASES = {"cf": "codeforces", "lc": "leetcode", "ac": "atcoder", "cc": "codechef"}
 RECENT = 5
+LEETCODE_START_RATING = 1500
+HISTORY_RECENT = 4
 AGENT = "diablo-portfolio-bot (reads one public profile, cached for minutes)"
 BROWSER = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 ATCODER_COLORS = ((400, "gray"), (800, "brown"), (1200, "green"), (1600, "cyan"), (2000, "blue"), (2400, "yellow"))
@@ -78,6 +80,20 @@ def _recent(problem: str, verdict: str, lang: str | None, epoch) -> dict:
     return {"problem": problem, "verdict": verdict, "lang": lang, "at": live.iso_from_epoch(epoch)}
 
 
+def _history(events: list[tuple[str, int, int]]) -> dict | None:
+    """The rating story from rated contests as (date, old rating, new rating), oldest first: the first contest,
+    the last few changes and the change since the first one. None when there is no rated contest."""
+    if not events:
+        return None
+    first = events[0]
+    return {
+        "first": {"at": first[0], "rating": first[2]},
+        "recent": [{"at": at, "old": old, "new": new} for at, old, new in events[-HISTORY_RECENT:]],
+        "change": events[-1][2] - first[2],
+        "count": len(events),
+    }
+
+
 async def _codeforces(handle: str) -> dict:
     api = "https://codeforces.com/api"
     info, rating, status = await asyncio.gather(
@@ -99,7 +115,13 @@ async def _codeforces(handle: str) -> dict:
                     name, _verdict(s.get("verdict", "TESTING")), s.get("programmingLanguage"), s["creationTimeSeconds"]
                 )
             )
-    contests = None if isinstance(rating, Exception) else len(rating.json().get("result", []))
+    rated = [] if isinstance(rating, Exception) else rating.json().get("result", [])
+    events = [
+        (live.iso_from_epoch(c["ratingUpdateTimeSeconds"])[:10], c["oldRating"], c["newRating"])
+        for c in rated
+        if {"ratingUpdateTimeSeconds", "oldRating", "newRating"} <= c.keys()
+    ]
+    contests = None if isinstance(rating, Exception) else len(rated)
     return {
         "rating": user.get("rating"),
         "max_rating": user.get("maxRating"),
@@ -107,12 +129,14 @@ async def _codeforces(handle: str) -> dict:
         "solved": None,
         "contests": contests,
         "recent": recent,
+        "history": _history(events),
     }
 
 
 _LEETCODE_QUERY = """query live($u: String!) {
   matchedUser(username: $u) { submitStatsGlobal { acSubmissionNum { difficulty count } } profile { ranking } }
   userContestRanking(username: $u) { rating attendedContestsCount topPercentage globalRanking }
+  userContestRankingHistory(username: $u) { attended rating contest { startTime } }
   recentAcSubmissionList(username: $u, limit: 5) { title titleSlug timestamp lang }
 }"""
 
@@ -131,6 +155,11 @@ async def _leetcode(handle: str) -> dict:
     counts = {c["difficulty"]: c["count"] for c in user["submitStatsGlobal"]["acSubmissionNum"]}
     contest = data.get("userContestRanking") or {}
     top = contest.get("topPercentage")
+    events, before = [], LEETCODE_START_RATING
+    for c in data.get("userContestRankingHistory") or []:
+        if c.get("attended") and c.get("rating") is not None and (c.get("contest") or {}).get("startTime"):
+            events.append((live.iso_from_epoch(c["contest"]["startTime"])[:10], round(before), round(c["rating"])))
+            before = c["rating"]
     return {
         "rating": round(contest["rating"]) if contest.get("rating") is not None else None,
         "max_rating": None,
@@ -141,6 +170,7 @@ async def _leetcode(handle: str) -> dict:
             _recent(s["title"], "Accepted", s.get("lang"), s["timestamp"])
             for s in (data.get("recentAcSubmissionList") or [])[:RECENT]
         ],
+        "history": _history(events),
     }
 
 
@@ -164,7 +194,13 @@ async def _atcoder(handle: str) -> dict:
     )
     if isinstance(history, Exception):
         raise history
-    ratings = [e["NewRating"] for e in history.json() if "NewRating" in e]
+    entries = [e for e in history.json() if "NewRating" in e]
+    ratings = [e["NewRating"] for e in entries]
+    events = [
+        (str(e.get("EndTime", ""))[:10], e["OldRating"], e["NewRating"])
+        for e in entries
+        if e.get("IsRated", True) and "OldRating" in e and e.get("EndTime")
+    ]
     rating = ratings[-1] if ratings else None
     recent = []
     if not isinstance(subs, Exception):
@@ -177,6 +213,7 @@ async def _atcoder(handle: str) -> dict:
         "solved": None if isinstance(ac_rank, Exception) else ac_rank.json().get("count"),
         "contests": len(ratings),
         "recent": recent,
+        "history": _history(events),
     }
 
 
@@ -201,6 +238,7 @@ async def _codechef(handle: str) -> dict:
         "solved": None,
         "contests": None,
         "recent": [],
+        "history": None,
     }
 
 
@@ -227,6 +265,7 @@ async def _fetch_site(site: str) -> dict:
         "solved": None,
         "contests": None,
         "recent": [],
+        "history": None,
     }
     try:
         data = await asyncio.wait_for(_FETCHERS[site](_handle(site)), live.SITE_TIMEOUT_S)
@@ -246,10 +285,19 @@ async def profiles(site: str = "all") -> list[dict]:
     return list(await asyncio.gather(*(site_profile(s) for s in (SITES if site == "all" else (site,)))))
 
 
+def _history_text(h: dict) -> str:
+    text = f" History: first rated contest {h['first']['at']} at {h['first']['rating']}"
+    if h["count"] > 1:
+        steps = ", ".join(f"{r['at']} {r['old']}->{r['new']}" for r in h["recent"])
+        text += f"; last {len(h['recent'])} changes {steps}; {h['change']:+d} since the first contest"
+    return text + "."
+
+
 def _line(p: dict) -> str:
     head = f"{p['label']} (via {p['source']}, fetched {live.ist_text(p['fetched_at'])})"
+    link = f" Profile: {p['url']}."
     if not p["ok"]:
-        return f"{head}: could not be read right now."
+        return f"{head}: could not be read right now.{link}"
     facts = []
     if p["rating"] is not None:
         facts.append(f"rating {p['rating']}")
@@ -261,7 +309,9 @@ def _line(p: dict) -> str:
         facts.append(f"{p['solved']} problems solved")
     if p["contests"] is not None:
         facts.append(f"{p['contests']} contests")
-    text = f"{head}: {', '.join(facts) or 'no rating yet'}."
+    text = f"{head}: {', '.join(facts) or 'no rating yet'}.{link}"
+    if p.get("history"):
+        text += _history_text(p["history"])
     if p["recent"]:
         items = [
             f"{live.short(r['problem'], 90)} ({r['verdict']}, {r['lang'] or 'language unknown'}, {r['at'][:10]})"
@@ -274,10 +324,13 @@ def _line(p: dict) -> str:
 async def get_cp_profiles(site: str = "all") -> ToolResult:
     rows = await profiles(site)
     text = "\n".join(_line(p) for p in rows)
+    github = f"https://github.com/{quote(settings.github_owner)}"
+    if len(rows) > 1:
+        text += f"\nGitHub profile: {github}"
     ok = any(p["ok"] for p in rows)
     return ToolResult(
         success=ok,
-        data={"sites": rows, "fetched_at": max(p["fetched_at"] for p in rows)},
+        data={"sites": rows, "github_url": github, "fetched_at": max(p["fetched_at"] for p in rows)},
         error=None if ok else "unavailable",
         message=text,
     )
