@@ -516,8 +516,8 @@
     {
       "id": 12,
       "type": "stat",
-      "title": "Build version",
-      "description": "",
+      "title": "Running version",
+      "description": "The version label of diablo_build_info, the first 7 characters of the deployed commit.",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"
@@ -564,6 +564,20 @@
     "list": []
   },
   "annotations": {
-    "list": []
+    "list": [
+      {
+        "name": "Deploys",
+        "datasource": {
+          "type": "prometheus",
+          "uid": "prometheus"
+        },
+        "enable": true,
+        "iconColor": "blue",
+        "expr": "diablo_build_info unless diablo_build_info offset 5m",
+        "titleFormat": "deploy {{version}}",
+        "step": "60s",
+        "useValueForTime": false
+      }
+    ]
   }
 }
