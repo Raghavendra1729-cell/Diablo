@@ -1,0 +1,106 @@
+# Diablo on the VM, next to the gateway. Standalone: it does not use docker-compose.yml.
+#   docker compose -f docker-compose.prod.yml up -d
+# scripts/deploy.sh runs this for me. Needs .env in this folder (see .env.example): compose refuses
+# to start without ADMIN_KEY, POSTGRES_PASSWORD, VISITOR_ID_SALT and GATEWAY_KEY.
+# No port is published on the host. Networks (the external ones are created by the gateway's
+# vm-setup.sh and scripts/deploy.sh):
+#   edge     external, Caddy and this app only. Caddy reaches the app as diablo:8200, and the app
+#            reaches the gateway through Caddy's internal listener caddy:8081.
+#   monitor  external, Prometheus and this app only, so Prometheus can scrape diablo:8200.
+#   backend  internal, this app, Postgres and Qdrant.
+# The app image is tagged diablo-app:${DIABLO_TAG}; scripts/deploy.sh sets the tag to the commit, so
+# the previous image stays on the host for a rollback.
+name: diablo
+
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "5"}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: diablo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: diablo
+    volumes:
+      - diablo_pg:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U diablo -d diablo"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.6
+    restart: unless-stopped
+    volumes:
+      - diablo_qdrant:/qdrant/storage
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c ':> /dev/tcp/127.0.0.1/6333'"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  diablo:
+    image: diablo-app:${DIABLO_TAG:-local}
+    build:
+      context: .
+      args:
+        GIT_SHA: ${DIABLO_TAG:-local}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    environment:
+      DATABASE_URL: postgresql://diablo:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/diablo
+      QDRANT_URL: http://qdrant:6333
+      # The gateway is not on the edge network; its Caddy has an internal listener for this call. Empty
+      # in .env means this default.
+      GATEWAY_URL: ${GATEWAY_URL:-http://caddy:8081/v1}
+      GATEWAY_KEY: ${GATEWAY_KEY:?set GATEWAY_KEY in .env, the key the gateway gave Diablo}
+      ADMIN_KEY: ${ADMIN_KEY:?set ADMIN_KEY in .env, 32 or more characters}
+      VISITOR_ID_SALT: ${VISITOR_ID_SALT:?set VISITOR_ID_SALT in .env}
+      # Caddy is always in front here, and the backend serves the built UI itself (same origin), so
+      # these two win over whatever .env says.
+      TRUST_PROXY: "true"
+      ALLOWED_ORIGINS: ""
+      # The index worker runs inside this process, and push webhooks only queue jobs for it.
+      WORKER_ENABLED: "true"
+      HF_TOKEN: ${HF_TOKEN:-}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+      CAL_API_KEY: ${CAL_API_KEY:-}
+      CAL_EVENT_TYPE_ID: ${CAL_EVENT_TYPE_ID:-}
+      VAPI_SECRET: ${VAPI_SECRET:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    depends_on:
+      postgres: {condition: service_healthy}
+      qdrant: {condition: service_healthy}
+    networks: [edge, monitor, backend]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8200/health', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    logging: *logging
+
+networks:
+  edge:
+    name: ${EDGE_NETWORK:-edge}
+    external: true
+  monitor:
+    name: ${MONITOR_NETWORK:-monitor}
+    external: true
+  backend:
+    internal: true
+
+volumes:
+  diablo_pg:
+  diablo_qdrant:

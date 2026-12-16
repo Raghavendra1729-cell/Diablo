@@ -1,0 +1,12 @@
+# Diablo's site block. scripts/caddy-site.sh puts the real host name where __ADDRESS__ is and writes
+# the result as diablo.caddy into the gateway's caddy-sites folder, which the gateway's Caddy imports.
+# /metrics is never served to the public; Prometheus scrapes diablo:8200 over the monitor network,
+# and Diablo's own bearer check on /metrics stays on.
+__ADDRESS__ {
+	@metrics path /metrics /metrics/*
+	respond @metrics 404
+
+	reverse_proxy diablo:8200 {
+		flush_interval -1
+	}
+}
