@@ -290,6 +290,8 @@ prune_images() {
 # start_image <ref> <sha7>: replaces the container with the image, waits for health, runs the smoke test.
 start_image() {
   export DIABLO_IMAGE=$1
+  # An old diablo-app:<sha7> image runs from its own commit's compose file, which reads DIABLO_TAG.
+  case "$1" in "$LEGACY_REPO":*) export DIABLO_TAG=${1##*:} ;; esac
   compose up -d --no-build --pull never --remove-orphans || return 1
   wait_healthy || return 1
   smoke_test "$2"
