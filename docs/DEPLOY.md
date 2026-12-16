@@ -296,7 +296,7 @@ Not run: the GitHub deploy workflow and its ssh step.
 - Deploy: the workflow has not run, because `DEPLOY_ENABLED` is off; every Deploy run is skipped. The VM was deployed with `scripts/deploy.sh` over ssh.
 - CI: the repo is pushed and CI, including the Trivy step, passes on the latest commit.
 - Booking: `/ready` shows booking true and `/v1/availability` returned real slots from Cal.com; no booking has been made live.
-- Voice: `vapi_setup.py` has never been run, and no real Vapi call has been made.
+- Voice: I ran `vapi_setup.py` against the live site and attached the assistant to the Vapi number. I sent the endpoint the same kind of request Vapi sends: 401 without the secret, 401 with a wrong one, and a streamed answer with the right one. No real phone call or Vapi web call has been made yet.
 - Webhooks: tested with GitHub faked; `register_webhooks.py` has never run against GitHub and no real webhook is registered.
 - Monitoring: the gateway's Prometheus scrapes the deployed Diablo. Diablo's alert rules and dashboard are not loaded on the VM yet, and there is no Alertmanager, so no alert has been delivered anywhere.
 

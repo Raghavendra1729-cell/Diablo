@@ -106,7 +106,7 @@ GitHub push webhook -> Postgres job queue -> index worker -> Qdrant
 - Follow-up questions are not covered by the retrieval eval.
 - No automated browser test of the chat UI.
 - Push to index is built and tested with GitHub faked; no real webhook is registered, so there is no push-to-searchable time.
-- Voice works in tests with requests shaped like Vapi's; no real Vapi call has been made.
+- Voice works in tests with requests shaped like Vapi's, and on the live site with a request I sent by hand. The Vapi assistant exists and is attached to the number, but no real call has been made.
 - The small model sometimes answers a follow-up weakly even when the right context is retrieved.
 - Answers can be wrong. In the live checks with the local 3B model one of three voice answers was wrong ([live-checks.md](backend/eval/results/live-checks.md)), and an acceptance test with recruiter-style questions on the connected stack got answers that made something up ([docs/incidents.md](docs/incidents.md)).
 
