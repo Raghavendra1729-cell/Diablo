@@ -12,9 +12,14 @@ No test or eval run needs a paid model (requirement N10: no test or CI job calls
 
 There is no automated browser test: the frontend tests render components in jsdom, and nothing drives the built UI against the running backend in a real browser.
 
-CI also runs ruff check, ruff format --check, eslint, tsc, the eval gate and a Trivy scan of the image that fails on high or critical findings.
+CI also runs ruff check, ruff format --check, eslint, tsc, the eval gate, a `checks` job (shellcheck on `scripts/*.sh`, `docker compose -f docker-compose.prod.yml config -q`, `promtool check rules` on the alert rules), a Trivy scan of the repository, and a Trivy scan of the built image that fails on fixed high or critical findings. The image is pushed only after all of them pass ([DEPLOYMENT.md](DEPLOYMENT.md#the-pipeline)).
 
-**Never point the integration tests at a database that matters.** They drop and recreate the `public` schema of `DATABASE_URL`, and the default is the compose Postgres on 5434. I give them a throwaway Postgres container ([RUNBOOK.md](RUNBOOK.md), "Tests") because I once ran them against the Postgres of the running stack and lost its rows ([incidents.md](incidents.md)). Qdrant tests use their own `diablo_test_*` collections.
+**Never point the integration tests at a database that matters.** They drop and recreate the `public` schema of `DATABASE_URL`, and the default is the compose Postgres on 5434. I give them a throwaway Postgres container, because I once ran them against the Postgres of the running stack and lost its rows ([incidents.md](incidents.md)). `load_dotenv` also reads `backend/.env`, so a `DATABASE_URL` there is used unless the command line sets one. Qdrant tests use their own `diablo_test_*` collections.
+
+```
+docker run -d --rm --name diablo-test-pg -p 5445:5432 -e POSTGRES_USER=diablo -e POSTGRES_PASSWORD=diablo -e POSTGRES_DB=diablo postgres:16-alpine
+cd backend && DATABASE_URL=postgresql://diablo:diablo@localhost:5445/diablo .venv/bin/pytest -q -m integration
+```
 
 What the unit tests pin down:
 
@@ -94,4 +99,17 @@ The eval collection `diablo_eval` had 1145 points in the recorded run ([latest.j
 
 ## Push to searchable
 
-The push flow is built and tested locally with GitHub faked; it is deployed, but no real GitHub webhook is registered yet. So there is no push-to-searchable number from real deliveries yet; the status page fills `push_to_searchable_s` once push jobs run.
+The push flow is built and tested with GitHub faked. The code is deployed, but I have not registered a real GitHub webhook, so I have no push-to-searchable number from real deliveries. The status page fills `push_to_searchable_s` once push jobs run.
+
+## Deployment tests
+
+The deploy scripts (`scripts/deploy.sh`, `backup.sh`, `restore-test.sh`, `caddy-site.sh`) and the ssh dispatcher (`ops/vm-deploy` in the gateway repo) are not covered by pytest. CI only runs shellcheck on `scripts/*.sh`, `docker compose config` on the production file and `promtool` on the alert rules. What else I did, and what it showed:
+
+- **Fake `docker`.** I ran `deploy.sh` against a stand-in `docker` command to check its decisions without a real daemon. Those runs passed. The harness is a set of throwaway scripts of mine and is not committed in this repo.
+- **Real runs on the VM, 2026-12-16.** The first pull-by-digest deploy of Diablo took 41 s (the old build-on-the-VM way took about 5 minutes). Later forward deploys took 6 to 20 s. A commit older than the running one was refused with exit 3. A Diablo deploy printed "waiting for the deploy lock" and continued.
+- **A bug only the real run found.** The fake-`docker` tests had passed, but on the VM the dispatcher checked out the old commit before a rollback, so that commit's older `deploy.sh` ran and did not know `--image`. Rollback and refused older commits now run the `deploy.sh` that is on the host.
+- **Review findings, fixed:** `RepoDigests[0]` on a runner can be the local name instead of the ghcr one; a rollback to an old image failed the version check (it is now only checked for new images); an ssh disconnect could kill a deploy halfway (HUP is ignored and output goes through `tee`); the local `sha-` tag was applied before the `GIT_SHA` check.
+- **Rollback drill.** On the VM I rolled both apps back to the images I had built on the VM before (`diablo-app:<sha>`, `gateway-local:<sha>`). The site stayed healthy, and going forward again worked. `/srv/deploy/deploys.log` has the lines.
+- **The deploy key.** From my Mac with the Diablo key: `status` worked; `id` and `ls /; id` were refused; an ssh port forward was refused ("administratively prohibited"); asking the Diablo key to deploy the gateway image was refused; wrong input exited 2.
+- **Restore drill.** `scripts/restore-test.sh` on the VM restored the newest dump into a throwaway Postgres and the counts fit: `repos` 27, `index_jobs` 30. I did not restore into the live database.
+- **No record of a run for:** `deploy.yml` from GitHub for this repo (I have one for the gateway repo only), a failed public check that triggers the workflow's rollback step, a certificate renewal, and a deploy that changes a migration (the pre-deploy dump).

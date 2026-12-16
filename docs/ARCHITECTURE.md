@@ -1,4 +1,6 @@
-# Design
+# Architecture
+
+How the app works, and where it runs. The first part is the app; "Where it runs" at the end is the VM, the networks and the request path. How a commit gets there is in [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Picture
 
@@ -69,11 +71,11 @@ The text that is embedded is the short repo name, the path and the text, so a qu
 - Streaming sends each piece as the model writes it, with markdown markers removed per piece. `VOICE_TURN_DEADLINE_S` (20 s) bounds a turn: if nothing was said by then, a short spoken line is sent; if something was said, the stream ends. A turn that calls a tool waits until the tool is done. Nothing is spoken twice.
 - Bad or oversized input gets a short spoken line with HTTP 200, never a 500, so the call does not drop. Model errors and gateway limits are spoken too.
 - Barge-in is handled by Vapi: it stops the speech and sends a new request. The backend never blocks overlapping requests from one call.
-- No real Vapi call has been made (I have no Vapi account or keys yet). The endpoint is tested with requests shaped like Vapi's. What Vapi's docs say and what they leave open is in [DECISIONS.md](DECISIONS.md).
+- The Vapi assistant was created with `backend/scripts/vapi_setup.py` and attached to the phone number. I have not made a real phone call or a Vapi web call. The endpoint is tested with requests shaped like Vapi's, and on the live site with a request I sent by hand: 401 without the secret, 401 with a wrong one, a streamed answer with the right one. What Vapi's docs say and what they leave open is in [DECISIONS.md](DECISIONS.md).
 
 ## A push, step by step
 
-This is built and tested locally with GitHub faked; it is deployed, but no real GitHub webhook is registered yet.
+This is built and tested with GitHub faked. The code is deployed, but I have not registered a real GitHub webhook, so no real push has gone through it.
 
 1. GitHub sends a push. The webhook reads at most 5 MB of body, checks `X-Hub-Signature-256`, stores the delivery id (a repeat returns `duplicate`), ignores other branches, deleted branches and unknown or disabled repos, and queues a job. If a job for that repo is already queued it answers `already_queued` and adds nothing.
 2. The worker claims the oldest runnable job and marks the other queued jobs of that repo done, because one run to the head covers them all.
@@ -98,3 +100,37 @@ GitHub does not redeliver a failed webhook on its own. A sweep at start-up and e
 | Qdrant | `/ready` fails. Answers go on with no retrieved context, so calendar and general questions still work and code questions get no sources. |
 | GitHub | Index jobs retry with backoff; a rate limit waits until its reset time. A live code read gives up after 3 s and the answer uses the card. |
 | Cal.com | The calendar routes return 502 and the error body stays in the log; without a key, 503 "Booking is unavailable right now." |
+
+## Where it runs
+
+One Oracle Cloud Always Free VM (VM.Standard.A1.Flex, arm64, Ubuntu 24.04) runs both of my services with Docker Compose, as two Compose projects. The gateway project (`/srv/gateway`) has the gateway, its Postgres and Redis, Caddy, Prometheus and Grafana. The Diablo project (`/srv/diablo`) has the Diablo app, its Postgres and Qdrant. One Caddy, from the gateway project, serves both public host names with Let's Encrypt certificates: https://gateway-raghav.duckdns.org and https://diablo-raghav.duckdns.org.
+
+```mermaid
+flowchart LR
+  U[Visitors] -->|HTTPS 443| C
+  subgraph VM[Oracle Cloud VM, arm64, Docker Compose]
+    C[Caddy, gateway project]
+    subgraph G[gateway project]
+      GW[gateway] --> PG1[(Postgres)]
+      GW --> R[(Redis)]
+      P[Prometheus] --> GF[Grafana]
+    end
+    subgraph D[diablo project]
+      DB[diablo app] --> PG2[(Postgres)]
+      DB --> Q[(Qdrant)]
+    end
+    C -->|gateway host| GW
+    C -->|diablo host| DB
+    DB -->|caddy:8081| C
+    P -.->|scrape| GW
+    P -.->|monitor network| DB
+  end
+  GW -->|HTTPS| HF[Hugging Face router]
+```
+
+- **Request path.** Visitor, then Caddy, then the Diablo app, then `caddy:8081`, then the gateway, then the Hugging Face router. Diablo does not call the gateway directly. The gateway is not on the `edge` network; Diablo reaches it through a second Caddy listener, `caddy:8081`, which publishes no host port. That way the gateway only sees Caddy's address and the `X-Forwarded-For` header that Caddy writes (`TRUST_X_FORWARDED_FOR` is forced on in the gateway's prod file), not one a container made up.
+- **Networks.** `edge` has Caddy and the Diablo app only. `monitor` has Prometheus and the Diablo app only, so Prometheus can scrape `diablo:8200`. `backend` is internal to the Diablo project (app, Postgres, Qdrant; it is declared `internal: true` in `docker-compose.prod.yml`). The Diablo project publishes no host port.
+- **Ports.** Only 22, 80 and 443 answer from outside. I checked from outside that 3001, 9090, 5432, 6379, 6333, 8100 and 8200 are closed. `/metrics` answers 404 on both public host names; Prometheus reads it over the `monitor` network with its own token.
+- **Models.** Only the Hugging Face router is a provider on the VM (`providers.prod.yaml` in the gateway repo). Sasta Ollama runs only on my Mac and is not deployed. Diablo's own Hugging Face fallback is off on the VM, so if the gateway is down the chat answers `model_unavailable`.
+
+The deploy side (image, ssh key, rollback) is in [DEPLOYMENT.md](DEPLOYMENT.md). Metrics, backups and what to do when something fails are in [OPERATIONS.md](OPERATIONS.md).

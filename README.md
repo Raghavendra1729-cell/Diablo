@@ -4,11 +4,14 @@ Diablo answers questions about my resume and my GitHub repos, in a web chat or o
 
 ![The LeetCode question answered, with the notes files it came from listed under it, and a question about pay marked Private below](docs/images/answer.png)
 
-I built it because a recruiter does not have time to read twenty repos, and a resume line like "built a multithreaded HTTP server" says nothing about how well. It is live at https://diablo-raghav.duckdns.org, on one Oracle Cloud VM next to my gateway; [docs/DEPLOY.md](docs/DEPLOY.md) describes how it is deployed.
+I built it because a recruiter does not have time to read twenty repos, and a resume line like "built a multithreaded HTTP server" says nothing about how well.
 
-## Run it
+- Live chat: https://diablo-raghav.duckdns.org
+- It calls my LLM gateway, live at https://gateway-raghav.duckdns.org (code: https://github.com/Raghavendra1729-cell/llm-gateway). Both run on one Oracle Cloud VM, behind one Caddy.
 
-You need Docker with Compose. Tests and running the API outside Docker need Python 3.13, and the chat UI needs Node 20 or newer.
+## Quick start (run it locally)
+
+You need Docker with Compose. Tests and running the API outside Docker need Python 3.13, and the chat UI needs Node 24 (what CI and the Dockerfile use).
 
 **Connected, with real models.** Diablo is the third of three projects: it calls my LLM gateway on port 8100, which calls a hosted model or Sasta Ollama on port 8000.
 
@@ -34,7 +37,30 @@ docker compose up -d
 docker compose exec api python -m src.indexing.cli index-corpus eval/corpus.yaml
 ```
 
-Ports can be moved with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` and `DIABLO_MOCK_PORT` if something else is on 8200, 5434, 6335 or 8300. `docker compose down` stops it; add `-v` to drop the index too. [docs/RUNBOOK.md](docs/RUNBOOK.md) has the API-without-Docker setup, the settings and what to do when something fails. [docs/DEPLOY.md](docs/DEPLOY.md) covers putting it on a VM and watching it; that uses `docker-compose.prod.yml`, not the files above. How a commit reaches the VM, how it rolls back and what that does not give me is in [docs/DEPLOY.md, Deployment strategy](docs/DEPLOY.md#6-deployment-strategy).
+Ports can be moved with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` and `DIABLO_MOCK_PORT` if something else is on 8200, 5434, 6335 or 8300. `docker compose down` stops it; add `-v` to drop the index too. The local compose project is called `diablo-dev`, so its volumes are separate from the production ones (`diablo_prod_pg`, `diablo_prod_qdrant`); a local volume from before that rename shows up as new.
+
+**API without Docker, and the UI dev server.** With Postgres on 5434 and Qdrant on 6335 running (`docker compose up -d postgres qdrant mock-llm`):
+
+```
+cd backend
+python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
+GATEWAY_URL=http://localhost:8300/v1 .venv/bin/uvicorn main:app --port 8200 --reload
+cd ../chat-ui && npm install && npm run dev    # http://localhost:5175, proxied to 8200
+```
+
+For the real gateway, use `GATEWAY_URL=http://localhost:8100/v1 GATEWAY_KEY=<diablo key>` instead. Add `QDRANT_COLLECTION=diablo_eval` to answer from the eval collection. Check the wiring at http://localhost:5175/status: the gateway shows `up` with its provider list.
+
+The production setup uses `docker-compose.prod.yml`, not the files above; see "How it ships".
+
+## How it ships
+
+1. I push to `main`. CI runs the tests, the retrieval eval gate, the frontend checks, shellcheck, `docker compose config`, `promtool` and a Trivy scan of the repo.
+2. If everything passes, one job builds the image once on an arm64 runner (the VM is arm64), scans that exact image with Trivy and pushes it to ghcr.io.
+3. A deploy job (only when the repository variable `DEPLOY_ENABLED` is `true`) connects to the VM over ssh with a key that can run one forced command, which pulls the image by digest and replaces the app container.
+4. The VM checks health and the running version, and rolls back to the previous image by itself if that fails. The workflow then checks the public URL and rolls back if that fails.
+5. The VM is one machine, so every deploy restarts the app for a few seconds: there is no blue/green and no staging.
+
+The details, the failure paths and what I ran are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## What it looks like
 
@@ -73,11 +99,9 @@ The integration tests reset the Postgres they are given, so I run them only agai
 
 ## How it connects to the gateway and Sasta Ollama
 
-Diablo -> my LLM gateway on 8100 -> the Hugging Face router, then Sasta Ollama on 8000. Diablo sends an OpenAI-format streaming request to `GATEWAY_URL` with its gateway key and the model alias `main`. The gateway checks the key, applies the rate limits and the daily budget, and routes `main` to the Hugging Face router first and then to Sasta Ollama, my own inference server for Apple Silicon. When the gateway has no Hugging Face token, or the hosted model fails before the first byte of its answer, `main` reaches Sasta Ollama.
+Diablo sends an OpenAI-format streaming request to `GATEWAY_URL` with its gateway key and the model alias `main`. The gateway checks the key, applies the rate limits and the daily budget, and routes `main` to the Hugging Face router first and then, on my laptop, to Sasta Ollama, my own inference server for Apple Silicon. On the VM only the Hugging Face router is a provider; Sasta Ollama runs only on my Mac and is not deployed. There, Diablo reaches the gateway through Caddy (`caddy:8081`), so the path is visitor, Caddy, Diablo, Caddy, gateway, Hugging Face router.
 
-I put rate limiting only in the gateway, and Diablo passes a 429 on to the visitor with the wait. I did not add a per-visitor limiter inside Diablo because an in-process one is lost on every restart, and one in Postgres or Redis would be a second limiter doing the gateway's job. The only cap in Diablo is the one on direct Hugging Face calls, described below; it protects my token when the gateway is not in the path.
-
-If the gateway is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly with a small cap. It does not fall back on a 429, because that is the gateway doing its job, or after the first token, because the visitor already sees an answer by then. To run Diablo without the gateway, set `GATEWAY_URL` empty and `HF_TOKEN`; every call then goes to the Hugging Face router under that cap. The gateway is public at https://github.com/Raghavendra1729-cell/llm-gateway; the gateway is live at https://gateway-raghav.duckdns.org and Diablo runs next to it on the same VM.
+I put rate limiting only in the gateway, and Diablo passes a 429 on to the visitor with the wait. An in-process limiter in Diablo would be lost on every restart, and one in Postgres or Redis would be a second limiter doing the gateway's job. The only cap in Diablo is the one on direct Hugging Face calls, which protects my token when the gateway is not in the path. If the gateway is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly under that cap. It does not fall back on a 429, because that is the gateway doing its job, or after the first token, because the visitor already sees an answer by then. On the VM `HF_TOKEN` is not set, so if the gateway is down the chat answers `model_unavailable`.
 
 ## How it works
 
@@ -97,16 +121,27 @@ GitHub push webhook -> Postgres job queue -> index worker -> Qdrant
 - **Facts about me come from the index, not the prompt.** My notes in `backend/data/` are read from the checkout, so their sources link to `HEAD`; repo files link to the indexed commit.
 - **Private matters are refused before the model is called**, because a prompt rule alone once let a salary question be answered from a field in a school project. A question my notes do not cover gets a different sentence, so a recruiter can tell "he keeps that private" from "nobody wrote it down".
 
-[docs/DESIGN.md](docs/DESIGN.md) walks through a web question, a phone call and a push step by step. [docs/DECISIONS.md](docs/DECISIONS.md) has each choice with what I turned down and why. [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) says what it has to do, [docs/incidents.md](docs/incidents.md) what went wrong while building it, and [chat-ui/README.md](chat-ui/README.md) covers the chat UI.
+## Docs
 
-## What is not done yet
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how a web question, a phone call and a push work step by step, and where it runs (the VM, networks and request path).
+- [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): the environment, the pipeline from `git push` to live, credentials, settings, deploying and rolling back by hand, and what I ran.
+- [docs/OPERATIONS.md](docs/OPERATIONS.md): monitoring and alerts, backups and restore, logs, TLS, and what to do when something fails.
+- [docs/DECISIONS.md](docs/DECISIONS.md): each choice with what I turned down and why.
+- [docs/TESTING.md](docs/TESTING.md): what was and was not measured or tested, including the deployment tests.
+- [docs/API.md](docs/API.md): the request and event formats. [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md): what it has to do. [docs/incidents.md](docs/incidents.md): what went wrong while building it. [chat-ui/README.md](chat-ui/README.md): the chat UI.
 
-- The GitHub deploy workflow has not run yet (`DEPLOY_ENABLED` is off). I deployed by running `scripts/deploy.sh` on the VM over ssh.
+## Limits
+
+- One VM: every deploy restarts the app container, so requests fail for a few seconds. No blue/green, no canary, no staging environment.
+- Pull requests and branch protection are not enforced. I push to `main` on a solo repo; CI still gates the image and the deploy.
+- No Alertmanager: alerts show on the Prometheus page only. Database backups are on the same VM unless I copy them off by hand. Qdrant is not backed up; it is rebuilt from GitHub.
+- The container images on ghcr.io are public.
+- I have a recorded GitHub run of the deploy workflow for the gateway repo, not for this one. Whether Oracle reclaims an almost idle instance on a Pay As You Go account is not verified.
+- On the VM, Diablo's gateway key has no per-visitor limit.
 - No answer-quality run with a real model: the eval's answer thresholds are 0 and check nothing.
-- Follow-up questions are not covered by the retrieval eval.
-- No automated browser test of the chat UI.
-- Push to index is built and tested with GitHub faked; no real webhook is registered, so there is no push-to-searchable time.
-- Voice works in tests with requests shaped like Vapi's, and on the live site with a request I sent by hand. The Vapi assistant exists and is attached to the number, but no real call has been made.
+- Follow-up questions are not covered by the retrieval eval. There is no automated browser test of the chat UI.
+- Push to index is built and tested with GitHub faked. I have not registered a real webhook, so there is no push-to-searchable time.
+- Voice works in tests with requests shaped like Vapi's, and on the live site with a request I sent by hand. The Vapi assistant exists and is attached to the number, but I have not made a real call. Booking is on and the availability lookup returned real slots, but I have not made a booking.
 - The small model sometimes answers a follow-up weakly even when the right context is retrieved.
 - Answers can be wrong. In the live checks with the local 3B model one of three voice answers was wrong ([live-checks.md](backend/eval/results/live-checks.md)), and an acceptance test with recruiter-style questions on the connected stack got answers that made something up ([docs/incidents.md](docs/incidents.md)).
 

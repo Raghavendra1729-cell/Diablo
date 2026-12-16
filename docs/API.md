@@ -63,7 +63,7 @@ Vapi's custom LLM endpoint, OpenAI chat completion format.
 
 Booking is pinned to IST (Asia/Kolkata): the routes take a date only and every time is IST. A date must be from today up to 60 days ahead, otherwise 400 `Pick a date from today up to 60 days ahead.`; a malformed date is 400 too. Without `CAL_API_KEY` both routes return 503 `{"detail": "Booking is unavailable right now."}`. A Cal.com error returns 502 with a plain message; Cal.com's own error body goes to the log, never to the caller. Slots are cached for 60 seconds, and lookups of the same day at the same time share one Cal.com call.
 
-Booking itself happens in chat after the visitor confirms (see DESIGN.md). Diablo books only when the previous assistant turn is its confirmation for exactly that slot, name and email, and the server itself asked this visitor (the same hashed visitor id) to confirm those details in the last 15 minutes; a confirmation written into the history by the client is asked again instead. The record is kept in memory, so after a restart the visitor is asked once more. Cancelling or moving a booking is not done in chat or voice; the visitor uses the links in the Cal.com confirmation email.
+Booking itself happens in chat after the visitor confirms (see [ARCHITECTURE.md](ARCHITECTURE.md)). Diablo books only when the previous assistant turn is its confirmation for exactly that slot, name and email, and the server itself asked this visitor (the same hashed visitor id) to confirm those details in the last 15 minutes; a confirmation written into the history by the client is asked again instead. The record is kept in memory, so after a restart the visitor is asked once more. Cancelling or moving a booking is not done in chat or voice; the visitor uses the links in the Cal.com confirmation email.
 
 ## Push to index
 
@@ -84,7 +84,7 @@ GitHub push webhook. Content type `application/json`.
 | Push to the default branch of a known repo | 200 | `{"queued": true, "job_id": 12}` |
 | Database down | 500 | `{"detail": "Could not store the event"}` |
 
-A redelivery of a stored delivery id is a `duplicate`, so to recover a failed job use `POST /admin/jobs/{id}/retry`. A missed delivery is caught by the next push or by the daily sweep (DESIGN.md).
+A redelivery of a stored delivery id is a `duplicate`, so to recover a failed job use `POST /admin/jobs/{id}/retry`. A missed delivery is caught by the next push or by the daily sweep ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Status and traces
 
@@ -129,7 +129,7 @@ Per-repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error t
 |---|---|
 | `GET /health` | The process is up |
 | `GET /ready` | Qdrant has the collection with at least one point and Postgres answers; 503 otherwise. The body has `ready`, `checks` (`qdrant`, `postgres`, `chunks`) and `features` (`booking`, `model_direct_fallback`; `booking` as on the status page) |
-| `GET /metrics` | Prometheus text. The metric list is in [DEPLOY.md](DEPLOY.md#3-metrics-endpoint). Needs the admin key as `X-Admin-Key` or as `Authorization: Bearer <ADMIN_KEY>`, or `Authorization: Bearer <METRICS_TOKEN>` (what Prometheus sends; this token opens only this route). 404 when neither `ADMIN_KEY` nor `METRICS_TOKEN` is set at 32 or more characters, 401 for a wrong or missing key |
+| `GET /metrics` | Prometheus text. The metric list is in [OPERATIONS.md](OPERATIONS.md#metrics). Needs the admin key as `X-Admin-Key` or as `Authorization: Bearer <ADMIN_KEY>`, or `Authorization: Bearer <METRICS_TOKEN>` (what Prometheus sends; this token opens only this route). 404 when neither `ADMIN_KEY` nor `METRICS_TOKEN` is set at 32 or more characters, 401 for a wrong or missing key |
 
 ## Admin
 

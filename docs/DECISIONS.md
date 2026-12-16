@@ -102,7 +102,7 @@
   - Disabling a repo deletes its points and cancels its queued jobs; enabling it or changing its rules queues one full index. A job that was running when the repo was disabled deletes the repo's points again when it ends, whether it succeeded or failed.
   - Repo names match in any case, because GitHub's are case-insensitive and a webhook carries GitHub's spelling, which may differ from mine.
   - Not done: a heartbeat for long jobs. With more than one worker, a job running longer than 15 minutes could be requeued and run twice at once, and the late one could write over the index. There is one worker per deployment (`--workers 1`, one worker loop) and its own running job is never requeued while it runs, so I left it; a second worker would need a heartbeat on `locked_at` first.
-- **Status:** Built and tested locally with GitHub faked; it is deployed, but no real GitHub webhook has been registered yet.
+- **Status:** Built and tested with GitHub faked. The code is deployed, but I have not registered a real GitHub webhook.
 
 ## Eight files at a time for the whole index step
 
@@ -183,7 +183,7 @@
 - **What Vapi's docs say** (checked 2026-12-14, the custom-llm pages and the assistant API reference): Vapi sends the custom-llm credential's key in the `Authorization` header; `model.headers` may carry custom headers but not `Authorization`; `artifactPlan.recordingEnabled` defaults to true; the custom LLM model has no `metadata` or `toolCallParameters`; `model.url` is the OpenAI client's base URL.
 - **Not settled by the docs:** whether Vapi appends `/chat/completions` to `model.url` (implied by "base URL"), the exact request body, and the SSE chunk shape.
 - **So:** `vapi_setup.py` sets `model.url` to `PUBLIC_URL`, puts the secret in `model.headers` as `X-Vapi-Secret`, turns recording off, and sets no server URL and no prompt or tools on Vapi's side. The server also accepts the secret as a Bearer key in case it is set as the credential instead.
-- **Status:** No real Vapi call has been made (no account or keys). It is tested with requests shaped like Vapi's.
+- **Status:** The assistant exists and is attached to the phone number, and the live endpoint answered 401 without the secret, 401 with a wrong one and a streamed answer with the right one. I have not made a real phone call or a Vapi web call. It is also tested with requests shaped like Vapi's.
 
 ## Booking: IST only, look up and book, nothing else
 
@@ -198,19 +198,34 @@
 - **Rejected:** Rendering Markdown as is.
 - **Why:** Answers are built from text in indexed repos. A file could steer the model into writing `![x](https://host/?q=<chat text>)`, and the browser would fetch that URL without a click and leak the conversation.
 
-## Deploy only from a push to this repo's main
-
-- **Choice:** The deploy job runs on manual dispatch, or after CI succeeds on a run whose event is `push`, whose branch is `main` and whose head repository is this repo. It uses the `production` environment, and every workflow sets `permissions` to the minimum. Every action is pinned to a commit SHA.
-- **Why:** `workflow_run` with `branches: [main]` also matches a pull request from a fork whose branch is named `main`. Without the extra checks, CI passing on such a PR would run the fork's code as a deploy to my VM over ssh.
-- **Status:** I deployed this version by running `scripts/deploy.sh` over ssh; the workflow itself has not run yet because `DEPLOY_ENABLED` is off. It used to push to a Hugging Face Space; see the next section.
-
 ## One VM with Compose, not a Hugging Face Space
 
-- **Choice:** Diablo and the gateway run on one Oracle Cloud ARM VM with Docker Compose. The gateway's Caddy owns ports 80 and 443 and serves both, each on its own host name; Diablo's app, Postgres and Qdrant run in Compose next to it, and the deploy is an ssh to the VM that runs `scripts/deploy.sh`.
+- **Choice:** Diablo and the gateway run on one Oracle Cloud ARM VM with Docker Compose, as two Compose projects. The gateway's Caddy owns ports 80 and 443 and serves both, each on its own host name. Diablo's app, Postgres and Qdrant run in their own project next to it.
 - **Moved from:** A Hugging Face Space with a hosted Qdrant and a hosted Postgres.
 - **Why:** I wanted one VM and one domain for both services, and the Space is reused for something else. It also removes two outside accounts (Qdrant Cloud and a hosted Postgres) and the Space's lack of a lasting disk.
 - **Cost:** The VM is mine to keep patched, and there is one machine: if it goes down, both go down. The first fill of the index is a separate step (`scripts/first-index.sh`) because `/ready` fails on an empty collection.
 - **Networks:** Only Caddy and Diablo's app share the `edge` network. The gateway is not on it: Diablo calls the gateway through a second Caddy listener, so the gateway sees the address Caddy writes into `X-Forwarded-For` and not one the caller chose. Prometheus and Diablo's app share a `monitor` network, and Prometheus gets a separate `METRICS_TOKEN`, not the admin key.
+
+## Deployment
+
+How a commit reaches the VM is in [DEPLOYMENT.md](DEPLOYMENT.md). These are the choices behind it.
+
+- **Build once in CI, pull by digest on the VM.**
+  - *Choice:* CI builds the image once on a native arm64 runner, scans that exact image with Trivy, and pushes it to ghcr.io. The VM only pulls it by digest and starts it. `deploy.sh` also refuses an image whose baked-in `GIT_SHA` is not the commit.
+  - *Rejected:* Building on the VM, which is what I did first. It took about 5 minutes for Diablo, it used the VM's CPU and memory while the site was serving, the bytes that ran were not the bytes that were scanned, and a rollback only worked while an old image was still on the disk. It was also amd64 in CI and arm64 on the VM. The image job runs on a native arm64 runner, not under emulation, so the image that is scanned is the arm64 image that runs.
+  - *Cost:* The images are public, so there is no registry login on the VM. There is nothing secret in them, but anyone can pull them.
+- **Push over ssh with a forced-command key, not a pull agent or Kubernetes.**
+  - *Choice:* GitHub Actions runs ssh with a key that can only run `vm-deploy diablo`, which accepts `deploy <sha> <image>`, `rollback` and `status`. Each repo has its own key, and the app name comes from the `authorized_keys` line, so the Diablo key cannot deploy the gateway.
+  - *Rejected:* A pull agent on the VM that polls for new images (one more thing to run and secure, and the deploy result would not show in the workflow run). Kubernetes (far more machinery than one 12 GB VM with two small stacks needs). A personal ssh key in GitHub (it can do anything).
+  - *Why:* The workflow run shows the result of the deploy, the verify and the rollback in one place, and a leaked key can deploy only an image from my own registry path that is on `origin/main`.
+- **One host-wide lock.** `deploy.sh` of both apps takes the same `flock`, and waits up to 900 s. The two apps share one VM, one Caddy and one Docker daemon, and a gateway deploy recreates Caddy, so two deploys at once could leave either of them half done. Waiting is simpler than reasoning about every overlap.
+- **Deploys never go backwards by accident.** A commit older than the running one is refused (exit 3) unless I say `--allow-older`. Two pushes in quick succession, or a re-run of an old workflow, cannot replace a newer version.
+- **No blue/green or canary on one VM.** There is one machine and one app container, so a second copy would have to share the same ports and database, and it would use RAM and CPU I want to leave free. What I have instead is a health gate, a smoke test that checks the version, and an automatic rollback. The price is seconds of failed requests on every deploy ([DEPLOYMENT.md](DEPLOYMENT.md#what-this-is-not)).
+- **Backups on the VM, plus a manual pull.** The dump runs from cron and before a deploy that changes the migrations, and I copy dumps to my Mac by hand with rsync. A real off-site copy would need a bucket and its credentials, which I did not set up. A restore test runs against a throwaway Postgres with no network. Qdrant is not backed up because it can be rebuilt from GitHub.
+- **Free tier only, and DuckDNS.** The VM is an Always Free shape. The account is on Pay As You Go only to avoid capacity errors, and a quota policy caps it at the free amounts and a budget alert watches it. DuckDNS gives free host names that Let's Encrypt can issue certificates for. The cost is that I do not own the domain and that Oracle's treatment of an idle Pay As You Go instance is something I have not verified.
+- **No Alertmanager.** Alert rules are loaded and shown on the Prometheus page, but nothing sends them anywhere. Alertmanager needs somewhere to send to (email or chat) and its own secrets, and for a demo on one VM I chose a scheduled outside check in GitHub, which emails me on a failed run. This is a limit.
+- **Solo pull request flow.** I push straight to `main`. Pull requests and branch protection are not enforced, because there is one person. CI still has to pass before the image is pushed and before the deploy job runs, so the gate is on the artifact, not on the branch.
+- **Deploy only from a push to this repo's `main`.** The deploy job is in `ci.yml` and needs every other job. It runs only for a push event on `main`, and only when the repository variable `DEPLOY_ENABLED` is `true`. `deploy.yml` is called by it, or started by hand from `main` (`workflow_dispatch`); it uses the `production` environment, and every workflow sets `permissions` to the minimum. Every action is pinned to a commit SHA. I do not use a `workflow_run` trigger: it also matches a pull request from a fork whose branch is named `main`, and CI passing on such a PR would deploy the fork's code to my VM over ssh.
 
 ## Traces hold no visitor text
 
