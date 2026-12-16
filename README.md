@@ -125,7 +125,7 @@ The integration tests reset the Postgres they are given, so I run them only agai
 - No Alertmanager: alerts show on the Prometheus page only. Database backups are on the same VM unless I copy them off by hand. Qdrant is not backed up; it is rebuilt from GitHub.
 - The container images on ghcr.io are public.
 - I have a recorded GitHub run of the deploy workflow for the gateway repo, not for this one. Whether Oracle reclaims an almost idle instance on a Pay As You Go account is not verified.
-- Diablo has no rate limiter of its own; the per-visitor and daily limits on its key live in the gateway.
+- Diablo has no rate limiter of its own. Its gateway key allows 10 requests a minute per visitor and has a daily token budget.
 - No answer-quality run with a real model: the eval's answer thresholds are 0 and check nothing.
 - Follow-up questions are not covered by the retrieval eval. There is no automated browser test of the chat UI.
 - Push webhooks are registered on every indexed repo (from my machine, since the server token has no hook scope). New repos are only found by the hourly poll, so a new repo can take up to an hour to show up.
