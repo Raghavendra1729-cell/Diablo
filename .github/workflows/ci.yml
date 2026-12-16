@@ -30,7 +30,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16-alpine
+        image: mirror.gcr.io/library/postgres:16-alpine
         env:
           POSTGRES_USER: diablo
           POSTGRES_PASSWORD: diablo
@@ -43,7 +43,7 @@ jobs:
           --health-timeout 3s
           --health-retries 10
       qdrant:
-        image: qdrant/qdrant:v1.12.6
+        image: mirror.gcr.io/qdrant/qdrant:v1.12.6
         ports:
           - 6333:6333
         options: >-
@@ -76,7 +76,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       qdrant:
-        image: qdrant/qdrant:v1.12.6
+        image: mirror.gcr.io/qdrant/qdrant:v1.12.6
         ports:
           - 6333:6333
         options: >-
@@ -150,7 +150,7 @@ jobs:
       - name: Prometheus alert rules
         run: >-
           docker run --rm --entrypoint promtool -v "$PWD/monitoring:/m:ro"
-          prom/prometheus:v2.55.1 check rules /m/alerts.yml
+          quay.io/prometheus/prometheus:v2.55.1 check rules /m/alerts.yml
 
   # Runs on a native arm64 runner because the VM is arm64: the image that is scanned here is the
   # image that is pushed and later pulled by digest on the VM. Nothing is built again at deploy time.
