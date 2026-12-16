@@ -43,12 +43,14 @@ His files do not describe an interview routine. What they show:
 - Design: Low-Level Design and High-Level Design.
 
 ## Projects deployed live
-These projects have a live deployment that their READMEs state:
+These projects have a live deployment that their READMEs state, plus his gateway and this assistant, which run on his Oracle Cloud VM:
 - SastaNotebookLm: frontend on Vercel, https://sasta-notebook-lm-frontend.vercel.app/
 - Persona-Ai: frontend on Vercel and backend on Render, https://persona-ai-alpha-roan.vercel.app/
 - Lost-n-Found: frontend on Vercel and backend on Render, https://lost-n-found-sandy.vercel.app/
 - HostelHub: live demo on Vercel, https://hostel-hub-alpha.vercel.app/
-WEB-AUTOMATION-AGENT and Multithreaded-Http-Server run locally and are not deployed. The LLM gateway and Sasta Ollama are not deployed either. This version of Diablo, the assistant you are talking to, is not deployed yet.
+- LLM gateway: on his Oracle Cloud VM, https://gateway-raghav.duckdns.org
+- Diablo, the assistant you are talking to: on the same Oracle Cloud VM, https://diablo-raghav.duckdns.org
+WEB-AUTOMATION-AGENT, Multithreaded-Http-Server and Sasta Ollama are not deployed. They run locally.
 
 ## Did he write the forked repos?
 No. These GitHub repos are forks of other people's repos, so he did not write them: devops-incident-responder (an OpenEnv benchmark for incident triage), SST28-LLD101 (a course repo that holds his Java design practice), WasmEdge (a WebAssembly runtime), scaler-HFT-C--2028 (a C++ high frequency trading course: lecture code and the order book capstone), awesome-low-level-design (free resources for learning low level design) and HostelHub (a fork of a teammate's repo for the hackathon team project).

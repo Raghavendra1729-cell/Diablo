@@ -24,7 +24,7 @@ Limits he states: batching raises total throughput, not the speed of one request
 
 ## LLM gateway
 
-Every model call in his projects goes through his LLM gateway. It takes OpenAI-style chat completion requests with a gateway key, checks the key, applies rate limits and a daily token budget, picks a provider for the model name, streams the answer back, and records the token usage of each request in Postgres. He built it to keep provider keys, rate limits, budgets and failover in one place instead of in each app. It is written in Python with FastAPI, Postgres, Redis and Docker Compose, with a React and TypeScript dashboard. The gateway has no public GitHub repo yet and has never been deployed.
+Every model call in his projects goes through his LLM gateway. It takes OpenAI-style chat completion requests with a gateway key, checks the key, applies rate limits and a daily token budget, picks a provider for the model name, streams the answer back, and records the token usage of each request in Postgres. He built it to keep provider keys, rate limits, budgets and failover in one place instead of in each app. It is written in Python with FastAPI, Postgres, Redis and Docker Compose, with a React and TypeScript dashboard. The gateway's repo is public at github.com/Raghavendra1729-cell/llm-gateway, and it is deployed on his Oracle Cloud VM at https://gateway-raghav.duckdns.org, where Diablo calls it.
 
 - Keys: each app gets a `gw_` key and only its sha256 is stored. A key has requests per minute, tokens per minute, a daily token budget and an optional per-user limit.
 - Limits: one Lua script in Redis checks all the buckets together and takes from all of them or none. A 429 says which limit was hit and has a `Retry-After`.

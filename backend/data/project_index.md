@@ -16,6 +16,7 @@ Repo names are exactly as on GitHub (user Raghavendra1729-cell). Each project's 
 
 - sasta-ollama: Sasta Ollama, his own LLM inference server for Apple Silicon with continuous batching and a prefix KV cache.
 - Diablo: Voice and web-chat AI portfolio assistant using hybrid retrieval-augmented generation (RAG), Qdrant, FastAPI, and Cal.com interview scheduling.
+- LLM gateway: his gateway, which calls Sasta Ollama and other model providers. Repo https://github.com/Raghavendra1729-cell/llm-gateway
 - Portfolio: His portfolio, one page built with React, TypeScript and a small Node server.
 - WebCloner: Mini Agent, a CLI agent that thinks, calls tools and writes HTML, CSS and JS to clone websites. Its huggingface_clone/ and scaler-clone/ folders are cloned pages from other sites, not his own content.
 - Saathi-App: Accessible social well-being platform for seniors with reminders, prescriptions, events, voice commands, and real-time messaging. TypeScript.
@@ -59,10 +60,6 @@ These repos are public on his GitHub, but their code and READMEs are not read he
 - OS-NOTES (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/OS-NOTES): Operating systems revision notes as HTML pages: processes, scheduling, memory, deadlocks, file systems and virtualization.
 - CN (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/CN): no description on GitHub.
 - community-garden-git-assignment (only its GitHub description is known, its code is not read here; repo https://github.com/Raghavendra1729-cell/community-garden-git-assignment): no description on GitHub.
-
-## Projects without a public repo
-
-- LLM gateway: his gateway, which calls Sasta Ollama and other model providers. It has no public repo yet.
 
 ## Forks and coursework
 
