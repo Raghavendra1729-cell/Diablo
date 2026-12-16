@@ -79,11 +79,22 @@ def test_metrics_needs_the_admin_key_when_one_is_set(client, monkeypatch):
     assert ok.status_code == 200 and "diablo_llm_fallback_total" in ok.text
 
 
+def test_metrics_takes_the_key_as_a_bearer_token(client, monkeypatch):
+    monkeypatch.setattr(settings, "admin_key", ADMIN_KEY)
+    assert client.get("/metrics", headers={"Authorization": f"Bearer {ADMIN_KEY}"}).status_code == 200
+    assert client.get("/metrics", headers={"Authorization": f"bearer {ADMIN_KEY}"}).status_code == 200
+    assert client.get("/metrics", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/metrics", headers={"Authorization": ADMIN_KEY}).status_code == 401
+    assert client.get("/metrics", headers={"Authorization": f"Basic {ADMIN_KEY}"}).status_code == 401
+    assert client.get("/admin/jobs", headers={"Authorization": "Bearer wrong"}).status_code == 401
+
+
 @pytest.mark.parametrize("key", ["short", "k" * 31])
 def test_a_short_admin_key_turns_admin_and_metrics_off(client, monkeypatch, key):
     monkeypatch.setattr(settings, "admin_key", key)
     assert client.get("/metrics", headers={"X-Admin-Key": key}).status_code == 404
     assert client.get("/admin/jobs", headers={"X-Admin-Key": key}).status_code == 404
+    assert client.get("/metrics", headers={"Authorization": f"Bearer {key}"}).status_code == 404
 
 
 def test_a_short_admin_key_is_warned_about_once(monkeypatch, caplog):

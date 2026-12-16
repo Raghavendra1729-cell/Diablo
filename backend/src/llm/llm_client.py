@@ -14,6 +14,7 @@ from src.config import settings
 logger = logging.getLogger(__name__)
 
 FALLBACKS = Counter("diablo_llm_fallback", "Model calls sent to the direct provider")
+FALLBACK_REFUSED = Counter("diablo_llm_fallback_refused", "Direct calls refused by the per-minute cap")
 CALLS = Counter("diablo_llm_calls", "Model calls", ["provider", "outcome"])
 
 _clients: dict[str, AsyncOpenAI] = {}
@@ -187,6 +188,7 @@ def _reason(error: Exception) -> str:
 
 async def _direct(alias, messages, ctx, max_tokens, temperature) -> AsyncIterator[str]:
     if not _fallback_allowed():
+        FALLBACK_REFUSED.inc()
         raise ModelUnavailable("fallback limit reached")
     FALLBACKS.inc()
     ctx.fallback = True

@@ -129,11 +129,11 @@ Per-repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error t
 |---|---|
 | `GET /health` | The process is up |
 | `GET /ready` | Qdrant has the collection with at least one point and Postgres answers; 503 otherwise. The body has `ready`, `checks` (`qdrant`, `postgres`, `chunks`) and `features` (`booking`, `model_direct_fallback`; `booking` as on the status page) |
-| `GET /metrics` | Prometheus text: `diablo_llm_calls_total`, `diablo_llm_fallback_total`, `diablo_model_output_total` (outcome `prose`, `tool` or `tool_invalid`), `diablo_webhooks_total`, `diablo_index_jobs_total`, `diablo_push_to_searchable_seconds`, `diablo_index_secret_skips_total`. Needs `X-Admin-Key`; 404 when `ADMIN_KEY` is not set or shorter than 32 characters |
+| `GET /metrics` | Prometheus text. The metric list is in [DEPLOY.md](DEPLOY.md#3-metrics-endpoint). Needs the admin key as `X-Admin-Key` or as `Authorization: Bearer <ADMIN_KEY>` (what Prometheus can send); 404 when `ADMIN_KEY` is not set or shorter than 32 characters, 401 for a wrong or missing key |
 
 ## Admin
 
-All under `/admin`, header `X-Admin-Key`. With no `ADMIN_KEY` set, or one shorter than 32 characters, the routes return 404; a wrong key is 401. None of them calls GitHub.
+All under `/admin`, header `X-Admin-Key` (or `Authorization: Bearer <ADMIN_KEY>`, since they share the check with `/metrics`). With no `ADMIN_KEY` set, or one shorter than 32 characters, the routes return 404; a wrong key is 401. None of them calls GitHub.
 
 | Route | Body | What it does |
 |---|---|---|

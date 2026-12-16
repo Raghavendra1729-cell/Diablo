@@ -1,6 +1,8 @@
 import asyncio
 import logging
 
+from prometheus_client import Counter, Histogram
+
 from src.db import traces
 from src.db.pool import get_pool
 from src.llm.llm_client import CallContext
@@ -9,6 +11,16 @@ from src.services.chat_service import ChatOutcome
 logger = logging.getLogger(__name__)
 
 STAGES = ("guardrails", "retrieve", "model", "tools")
+CHAT_REQUESTS = Counter("diablo_chat_requests", "Chat requests by outcome and reply kind", ["outcome", "kind"])
+FIRST_TOKEN = Histogram(
+    "diablo_first_token_seconds", "Seconds from the request to the first token", buckets=(0.25, 0.5, 1, 2, 4, 8, 15, 30)
+)
+ANSWER_TIME = Histogram(
+    "diablo_answer_seconds", "Seconds from the request to the finished answer", buckets=(0.5, 1, 2, 4, 8, 15, 30, 60)
+)
+RETRIEVAL = Histogram(
+    "diablo_retrieval_seconds", "Seconds spent retrieving context", buckets=(0.05, 0.1, 0.25, 0.5, 1, 2, 5)
+)
 _pending: set[asyncio.Task] = set()
 
 
@@ -46,10 +58,15 @@ def _in_background(coro) -> None:
 
 
 def record(ctx: CallContext, outcome: ChatOutcome) -> None:
+    CHAT_REQUESTS.labels("ok", outcome.kind).inc()
+    for histogram, stage in ((FIRST_TOKEN, "first_token"), (ANSWER_TIME, "total"), (RETRIEVAL, "retrieve")):
+        if outcome.timings.get(stage) is not None:
+            histogram.observe(outcome.timings[stage] / 1000)
     _in_background(_save(ctx, outcome, None))
 
 
 def record_error(ctx: CallContext, code: str) -> None:
+    CHAT_REQUESTS.labels(code, "none").inc()
     _in_background(_save(ctx, None, code))
 
 

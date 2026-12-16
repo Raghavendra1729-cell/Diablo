@@ -2,6 +2,8 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
+from prometheus_client import Counter
+
 from src.config import settings
 from src.llm.schemas import (
     BookMeetingArguments,
@@ -15,6 +17,7 @@ from src.tools.base import ToolResult
 from src.tools.calendar_tools import book_slot, check_availability, format_voice_slots
 
 logger = logging.getLogger(__name__)
+TOOL_CALLS = Counter("diablo_tool_calls", "Tool calls by tool and result", ["tool", "result"])
 
 
 @dataclass(frozen=True)
@@ -86,7 +89,9 @@ async def execute_tool(call: ToolCallSchema) -> ToolResult:
     arguments: dict[str, Any] = call.arguments.model_dump()
     logger.info("running tool %s with arguments %s", call.name, sorted(arguments))
     try:
-        return await TOOLS[call.name].run(**arguments)
+        result = await TOOLS[call.name].run(**arguments)
     except Exception:
         logger.exception("tool %s failed", call.name)
-        return ToolResult(success=False, error="execution_error", message=f"The {call.name} tool failed.")
+        result = ToolResult(success=False, error="execution_error", message=f"The {call.name} tool failed.")
+    TOOL_CALLS.labels(call.name, "ok" if result.success else "error").inc()
+    return result

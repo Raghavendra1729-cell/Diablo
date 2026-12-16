@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse
-from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest
 from starlette.concurrency import run_in_threadpool
 
 from src.api.admin import require_admin
@@ -12,6 +12,9 @@ from src.vectordb.vector_store import check_collection_ready
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+BUILD_INFO = Gauge("diablo_build_info", "Always 1; the label is the deployed version", ["version"])
+BUILD_INFO.labels(settings.git_sha).set(1)
 
 
 @router.get("/health")

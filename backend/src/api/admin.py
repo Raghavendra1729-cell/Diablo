@@ -7,10 +7,19 @@ from src.config import settings
 from src.services import admin_service
 
 
-def require_admin(x_admin_key: str = Header("")) -> None:
+def _bearer(authorization: str) -> str:
+    scheme, _, token = authorization.partition(" ")
+    return token.strip() if scheme.lower() == "bearer" else ""
+
+
+def require_admin(x_admin_key: str = Header(""), authorization: str = Header("")) -> None:
+    """The key comes in X-Admin-Key, or as a bearer token because Prometheus can only send Authorization."""
     if not settings.admin_enabled:
         raise HTTPException(404, "Not Found")
-    if not hmac.compare_digest(x_admin_key.encode(), settings.admin_key.encode()):
+    key = settings.admin_key.encode()
+    sent_header = hmac.compare_digest(x_admin_key.encode(), key)
+    sent_bearer = hmac.compare_digest(_bearer(authorization).encode(), key)
+    if not (sent_header or sent_bearer):
         raise HTTPException(401, "Wrong admin key")
 
 
