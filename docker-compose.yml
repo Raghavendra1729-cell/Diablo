@@ -51,7 +51,7 @@ services:
         GIT_SHA: ${GIT_SHA:-dev}
     image: diablo:local
     ports:
-      - "${DIABLO_PORT:-8200}:7860"
+      - "${DIABLO_PORT:-8200}:8200"
     env_file:
       - path: backend/.env
         required: false

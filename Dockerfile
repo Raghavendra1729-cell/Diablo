@@ -13,7 +13,7 @@ RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/* \
 RUN useradd -m -u 1000 user
 ENV HOME=/home/user \
     PATH=/home/user/.local/bin:$PATH \
-    PORT=7860 \
+    PORT=8200 \
     PYTHONPATH=/home/user/app/backend \
     FASTEMBED_CACHE_PATH=/home/user/app/models
 
@@ -33,9 +33,9 @@ COPY --chown=user:user --from=frontend-builder /app/chat-ui/dist /home/user/app/
 ARG GIT_SHA=
 ENV GIT_SHA=$GIT_SHA
 
-EXPOSE 7860
+EXPOSE 8200
 
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:7860/health', timeout=4)"
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8200/health', timeout=4)"
 
-CMD ["gunicorn", "main:app", "-k", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:7860", "--workers", "1", "--timeout", "120", "--error-logfile", "-"]
+CMD ["gunicorn", "main:app", "-k", "uvicorn.workers.UvicornWorker", "--bind", "0.0.0.0:8200", "--workers", "1", "--timeout", "120", "--error-logfile", "-"]
