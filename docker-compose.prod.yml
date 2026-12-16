@@ -80,6 +80,7 @@ services:
       CAL_API_KEY: ${CAL_API_KEY:-}
       CAL_EVENT_TYPE_ID: ${CAL_EVENT_TYPE_ID:-}
       VAPI_SECRET: ${VAPI_SECRET:-}
+      VOICE_NUMBER: ${VOICE_NUMBER:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       postgres: {condition: service_healthy}
