@@ -23,6 +23,20 @@ def require_admin(x_admin_key: str = Header(""), authorization: str = Header("")
         raise HTTPException(401, "Wrong admin key")
 
 
+def require_metrics(x_admin_key: str = Header(""), authorization: str = Header("")) -> None:
+    """/metrics only: the admin key as above, or METRICS_TOKEN as a bearer token. Nothing else takes the token."""
+    if not (settings.admin_enabled or settings.metrics_token_enabled):
+        raise HTTPException(404, "Not Found")
+    bearer = _bearer(authorization).encode()
+    if settings.admin_enabled:
+        key = settings.admin_key.encode()
+        if hmac.compare_digest(x_admin_key.encode(), key) or hmac.compare_digest(bearer, key):
+            return
+    if settings.metrics_token_enabled and hmac.compare_digest(bearer, settings.metrics_token.encode()):
+        return
+    raise HTTPException(401, "Wrong key")
+
+
 router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
 

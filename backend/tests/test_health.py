@@ -89,6 +89,39 @@ def test_metrics_takes_the_key_as_a_bearer_token(client, monkeypatch):
     assert client.get("/admin/jobs", headers={"Authorization": "Bearer wrong"}).status_code == 401
 
 
+METRICS_TOKEN = "m" * 32
+
+
+def test_metrics_token_opens_only_metrics(client, monkeypatch):
+    monkeypatch.setattr(settings, "admin_key", ADMIN_KEY)
+    monkeypatch.setattr(settings, "metrics_token", METRICS_TOKEN)
+    bearer = {"Authorization": f"Bearer {METRICS_TOKEN}"}
+    assert client.get("/metrics", headers=bearer).status_code == 200
+    assert client.get("/metrics", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/metrics", headers={"X-Admin-Key": METRICS_TOKEN}).status_code == 401
+    assert client.get("/admin/jobs", headers=bearer).status_code == 401
+    assert client.get("/admin/jobs", headers={"X-Admin-Key": METRICS_TOKEN}).status_code == 401
+    # the admin key still opens /metrics (/admin with it is covered in test_push_index_unit)
+    assert client.get("/metrics", headers={"Authorization": f"Bearer {ADMIN_KEY}"}).status_code == 200
+
+
+def test_metrics_token_works_when_there_is_no_admin_key_but_admin_stays_off(client, monkeypatch):
+    monkeypatch.setattr(settings, "admin_key", "")
+    monkeypatch.setattr(settings, "metrics_token", METRICS_TOKEN)
+    bearer = {"Authorization": f"Bearer {METRICS_TOKEN}"}
+    assert client.get("/metrics", headers=bearer).status_code == 200
+    assert client.get("/metrics").status_code == 401
+    assert client.get("/admin/jobs", headers=bearer).status_code == 404
+
+
+def test_a_short_metrics_token_is_ignored(client, monkeypatch):
+    monkeypatch.setattr(settings, "admin_key", ADMIN_KEY)
+    monkeypatch.setattr(settings, "metrics_token", "m" * 31)
+    assert client.get("/metrics", headers={"Authorization": f"Bearer {'m' * 31}"}).status_code == 401
+    monkeypatch.setattr(settings, "admin_key", "")
+    assert client.get("/metrics", headers={"Authorization": f"Bearer {'m' * 31}"}).status_code == 404
+
+
 @pytest.mark.parametrize("key", ["short", "k" * 31])
 def test_a_short_admin_key_turns_admin_and_metrics_off(client, monkeypatch, key):
     monkeypatch.setattr(settings, "admin_key", key)

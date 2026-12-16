@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest
 from starlette.concurrency import run_in_threadpool
 
-from src.api.admin import require_admin
+from src.api.admin import require_metrics
 from src.config import settings
 from src.db.pool import get_pool
 from src.vectordb.vector_store import check_collection_ready
@@ -54,6 +54,6 @@ async def ready():
     return JSONResponse(body, status_code=200 if ok else 503)
 
 
-@router.get("/metrics", dependencies=[Depends(require_admin)])
+@router.get("/metrics", dependencies=[Depends(require_metrics)])
 async def metrics():
     return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)

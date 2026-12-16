@@ -101,6 +101,7 @@ class Settings:
     github_token: str = field(default_factory=lambda: _env("GITHUB_TOKEN"))
     github_webhook_secret: str = field(default_factory=lambda: _env("GITHUB_WEBHOOK_SECRET"))
     admin_key: str = field(default_factory=lambda: _env("ADMIN_KEY"))
+    metrics_token: str = field(default_factory=lambda: _env("METRICS_TOKEN"))
     worker_enabled: bool = field(default_factory=lambda: _env("WORKER_ENABLED", "true").lower() != "false")
     worker_poll_s: float = field(default_factory=lambda: float(_env("WORKER_POLL_S", "5")))
     index_max_attempts: int = field(default_factory=lambda: int(_env("INDEX_MAX_ATTEMPTS", "5")))
@@ -115,6 +116,10 @@ class Settings:
     @property
     def admin_enabled(self) -> bool:
         return len(self.admin_key) >= MIN_ADMIN_KEY_LENGTH
+
+    @property
+    def metrics_token_enabled(self) -> bool:
+        return len(self.metrics_token) >= MIN_ADMIN_KEY_LENGTH
 
 
 def load_settings() -> Settings:
@@ -160,5 +165,7 @@ def validate_env() -> None:
         logger.warning("ADMIN_KEY is not set: admin endpoints are off")
     elif not settings.admin_enabled:
         logger.warning("ADMIN_KEY is shorter than %d characters: admin endpoints are off", MIN_ADMIN_KEY_LENGTH)
+    if settings.metrics_token and not settings.metrics_token_enabled:
+        logger.warning("METRICS_TOKEN is shorter than %d characters: it is ignored", MIN_ADMIN_KEY_LENGTH)
     if settings.visitor_id_salt == DEFAULT_SALT and settings.git_sha != "dev":
         logger.warning("VISITOR_ID_SALT is the default value; set your own")
