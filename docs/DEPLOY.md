@@ -195,6 +195,7 @@ Create an environment called `production` in the Diablo repo with:
 | secret | `DEPLOY_USER` | the ssh user |
 | secret | `DEPLOY_SSH_KEY` | private key whose public half is in the VM user's `authorized_keys` |
 | secret | `DEPLOY_KNOWN_HOSTS` | the VM's host key line from `ssh-keyscan -t ed25519 <host>`; compare the fingerprint with the Oracle console before saving |
+| repository variable (not in the environment) | `DEPLOY_ENABLED` | `true` once the VM and the four secrets are in place; until then the deploy workflow skips instead of failing |
 | variable | `PUBLIC_URL` | `https://<DIABLO_ADDRESS>`, no trailing slash |
 
 The workflow connects with `StrictHostKeyChecking=yes` against that pinned host key. Add yourself as a required reviewer on the environment if you want to approve each deploy.
