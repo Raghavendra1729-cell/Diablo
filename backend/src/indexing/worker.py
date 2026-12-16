@@ -1,3 +1,15 @@
+"""The background worker. Its policy, in plain words:
+
+- It takes one index job at a time from the queue. Jobs queued for the same repo are merged into one.
+- Once an hour (REPO_DISCOVERY_EVERY_S) it polls GitHub for new public repos created after DISCOVER_REPOS_SINCE
+  and adds them, because a personal account sends no event when a repo is created. In the same pass it queues a
+  catch-up job for any indexed repo that was pushed to after it was last indexed, which covers a missed webhook.
+- Nothing re-indexes everything on a timer. A repo is indexed in full only when it is new, when its rules change,
+  or when I ask by hand (POST /admin/reindex). A push only indexes the files that changed.
+- Webhooks are not registered here: the server token has no hook scope, so scripts/register_webhooks.py does it
+  from my machine.
+"""
+
 import asyncio
 import logging
 import time
@@ -12,6 +24,7 @@ from src.db import events, jobs, repos, traces
 from src.db.migrate import run_migrations
 from src.indexing import github
 from src.indexing.indexer import IndexResult, apply_changes, index_repo_full
+from src.services import admin_service
 from src.vectordb import vector_store
 
 logger = logging.getLogger(__name__)
@@ -27,7 +40,6 @@ BACKOFF_BASE_S = 30
 STUCK_AFTER_MIN = 15
 STUCK_CHECK_EVERY_S = 300
 CLEANUP_EVERY_S = 86400
-RECONCILE_EVERY_S = 86400
 RETENTION_DAYS = 30
 
 
@@ -161,6 +173,37 @@ async def reconcile(pool: AsyncConnectionPool) -> int:
     return behind
 
 
+def _created_after(facts: dict, since: str) -> bool:
+    created = facts.get("created_at")
+    return bool(created) and datetime.fromisoformat(created) > datetime.fromisoformat(since)
+
+
+async def discover_repos(pool: AsyncConnectionPool) -> int:
+    """Adds the owner's new public repos. GitHub sends no event when a personal repo is created, so this polls.
+    Forks, archived repos, repos older than DISCOVER_REPOS_SINCE and repos already in the table (enabled or
+    not, so one he switched off stays off) are left alone. The repo goes in the way POST /admin/repos adds it."""
+    try:
+        listed = await github.owner_repos(settings.github_owner)
+    except (github.GitHubRateLimited, httpx.HTTPError) as e:
+        logger.warning("repo discovery skipped: %s", e)
+        return 0
+    async with pool.connection() as conn:
+        known = {name.lower() for name in await repos.all_names(conn)}
+    added = 0
+    for key, facts in listed.items():
+        if facts["fork"] or facts.get("archived") or key in known:
+            continue
+        if not _created_after(facts, settings.discover_repos_since):
+            continue
+        try:
+            await admin_service.upsert_repo(facts.get("full_name") or key, True, None)
+            added += 1
+        except Exception:
+            logger.exception("could not add the new repo %s", key)
+    logger.info("repo discovery: %d new repos added", added)
+    return added
+
+
 async def run_forever(pool: AsyncConnectionPool) -> None:
     migrated = False
     next_stuck_check = next_cleanup = next_reconcile = 0.0
@@ -180,7 +223,11 @@ async def run_forever(pool: AsyncConnectionPool) -> None:
                 await _cleanup(pool)
                 next_cleanup = now + CLEANUP_EVERY_S
             if now >= next_reconcile:
-                next_reconcile = now + RECONCILE_EVERY_S
+                next_reconcile = now + settings.repo_discovery_every_s
+                try:
+                    await discover_repos(pool)
+                except Exception:
+                    logger.exception("repo discovery failed")
                 await reconcile(pool)
             worked = await process_one(pool)
         except asyncio.CancelledError:

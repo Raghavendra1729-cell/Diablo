@@ -8,6 +8,9 @@ from src.config import settings
 from src.llm.schemas import (
     BookMeetingArguments,
     CheckAvailabilityArguments,
+    GetCpProfilesArguments,
+    GetRepoActivityArguments,
+    ListMyReposArguments,
     ReadFileArguments,
     StrictModel,
     ToolCallSchema,
@@ -15,8 +18,12 @@ from src.llm.schemas import (
 from src.retrieval import code_reader
 from src.tools.base import ToolResult
 from src.tools.calendar_tools import book_slot, check_availability, format_voice_slots
+from src.tools.cp_tools import get_cp_profiles
+from src.tools.github_tools import get_repo_activity, list_my_repos
 
 logger = logging.getLogger(__name__)
+# Tools that read live data from outside; their results beat older numbers in the context.
+LIVE_TOOLS = ("get_cp_profiles", "list_my_repos", "get_repo_activity")
 TOOL_CALLS = Counter("diablo_tool_calls", "Tool calls by tool and result", ["tool", "result"])
 
 
@@ -60,6 +67,26 @@ TOOLS: dict[str, Tool] = {
             ReadFileArguments,
             _read_file,
             channels=("web",),
+        ),
+        Tool(
+            "get_cp_profiles",
+            "Reads his live ratings, contest counts, problems solved and latest submissions from the competitive "
+            "programming sites he uses. Use it for any question about those.",
+            GetCpProfilesArguments,
+            get_cp_profiles,
+        ),
+        Tool(
+            "list_my_repos",
+            "Lists his most recently pushed public repositories on GitHub, with the total count. "
+            "Use it for what he is building or working on now.",
+            ListMyReposArguments,
+            list_my_repos,
+        ),
+        Tool(
+            "get_repo_activity",
+            "Reads the latest commits, languages and stars of one of his public repositories.",
+            GetRepoActivityArguments,
+            get_repo_activity,
         ),
         Tool(
             "check_availability",

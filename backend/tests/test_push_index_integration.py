@@ -697,7 +697,11 @@ def test_the_loop_survives_an_error_and_cancels_cleanly(pg, monkeypatch):
         calls.append(1)
         raise RuntimeError("boom")
 
+    async def no_discovery(pool):
+        return 0
+
     monkeypatch.setattr(worker, "process_one", broken)
+    monkeypatch.setattr(worker, "discover_repos", no_discovery)
     monkeypatch.setattr(settings, "worker_poll_s", 0.01)
 
     async def go(pool):
@@ -1174,6 +1178,7 @@ def test_migrations_apply_once_and_are_recorded(pg):
         {"version": "002_provenance"},
         {"version": "003_trace_error"},
         {"version": "004_index_to_head"},
+        {"version": "005_trace_tools"},
     ]
 
 
@@ -1210,6 +1215,6 @@ def test_the_shipped_repos_yaml_lists_every_repo_once_and_limits_diablo():
 
     entries = yaml.safe_load((Path(__file__).parent.parent / "repos.yaml").read_text())["repos"]
     names = [e["repo"] for e in entries]
-    assert len(names) == len(set(names)) == 27
+    assert len(names) == len(set(names)) == 29
     assert all(n.startswith("Raghavendra1729-cell/") for n in names)
     assert {e["repo"]: e.get("include_paths") for e in entries}["Raghavendra1729-cell/Diablo"] == ["backend/data/"]

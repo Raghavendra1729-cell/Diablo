@@ -15,7 +15,7 @@ from src.llm import llm_client
 from src.retrieval import retriever
 from src.retrieval.retriever import RetrievedChunk
 from src.services import booking, chat_service, status_service
-from src.tools import calendar_tools
+from src.tools import calendar_tools, live_common
 from src.vectordb import vector_store
 from tests import fakes
 from tests.dates import DAY
@@ -132,6 +132,8 @@ def fake_settings(monkeypatch):
     monkeypatch.setattr(settings, "visitor_id_salt", "test-salt")
     monkeypatch.setattr(calendar_tools, "_http_client", None)
     calendar_tools.clear_slots_cache()
+    monkeypatch.setattr(live_common, "_shared", None)
+    live_common.clear_cache()
     monkeypatch.setattr(llm_client, "_clients", {})
     llm_client._fallback_times.clear()
     monkeypatch.setattr(status_service, "_status_cache", None)

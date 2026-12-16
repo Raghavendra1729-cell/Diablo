@@ -193,6 +193,8 @@ def test_repo_facts_asks_for_one_repo(http_mock):
         }
     )
     assert run(github.repo_facts("me/x")) == {
+        "full_name": None,
+        "archived": False,
         "description": "d",
         "fork": True,
         "pushed_at": "2026-01-01T00:00:00Z",
@@ -216,18 +218,27 @@ def test_owner_repos_gives_description_and_fork_flag_in_one_call(http_mock, fres
     repos = run(github.owner_repos("me"))
     assert repos == {
         "me/one": {
+            "full_name": "me/One",
+            "archived": False,
             "description": "first",
             "fork": False,
             "pushed_at": "2026-03-21T10:00:00Z",
             "created_at": "2025-09-23T08:00:00Z",
         },
-        "me/two": {"description": None, "fork": True, "pushed_at": None, "created_at": None},
+        "me/two": {
+            "full_name": "me/Two",
+            "archived": False,
+            "description": None,
+            "fork": True,
+            "pushed_at": None,
+            "created_at": None,
+        },
     }
     assert run(github.owner_repos("me")) is repos
     assert route.call_count == 1
 
 
-def test_owner_repos_is_fetched_again_after_ten_minutes(http_mock, fresh_owner_cache):
+def test_owner_repos_is_fetched_again_after_five_minutes(http_mock, fresh_owner_cache):
     route = http_mock.get(f"{API}/users/me/repos").respond(json=[])
     run(github.owner_repos("me"))
     stamp, repos = github._owner_repos_cache["me"]

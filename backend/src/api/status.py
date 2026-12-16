@@ -2,7 +2,7 @@ import logging
 
 from fastapi import APIRouter, HTTPException
 
-from src.services import status_service, trace_service
+from src.services import live_service, status_service, trace_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -16,6 +16,11 @@ async def index_status():
 @router.get("/v1/status")
 async def status():
     return await status_service.status()
+
+
+@router.get("/v1/live")
+async def live():
+    return await live_service.live_view()
 
 
 @router.get("/v1/trace/{request_id}")

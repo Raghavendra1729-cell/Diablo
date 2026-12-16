@@ -99,6 +99,17 @@ class Settings:
         default_factory=lambda: _env("DATABASE_URL", "postgresql://diablo:diablo@localhost:5434/diablo")
     )
     github_token: str = field(default_factory=lambda: _env("GITHUB_TOKEN"))
+    # The owner's public identities for the live tools. They come from here, never from a visitor.
+    github_owner: str = field(default_factory=lambda: _env("GITHUB_OWNER", "Raghavendra1729-cell"))
+    codeforces_handle: str = field(default_factory=lambda: _env("CODEFORCES_HANDLE", "Raghav1729420"))
+    leetcode_handle: str = field(default_factory=lambda: _env("LEETCODE_HANDLE", "Raghavendra-1729-cell"))
+    atcoder_handle: str = field(default_factory=lambda: _env("ATCODER_HANDLE", "Raghav1729"))
+    codechef_handle: str = field(default_factory=lambda: _env("CODECHEF_HANDLE", "raghav1729420"))
+    # Once an hour the worker looks for new repos and for pushes it has no webhook for: GitHub allows 60
+    # unauthenticated calls an hour and a new repo does not need to be searchable within minutes.
+    repo_discovery_every_s: int = field(default_factory=lambda: int(_env("REPO_DISCOVERY_EVERY_S", "3600")))
+    # He has older public repos he chose not to index, so only repos created after this are added by themselves.
+    discover_repos_since: str = field(default_factory=lambda: _env("DISCOVER_REPOS_SINCE", "2026-12-17T00:00:00+00:00"))
     github_webhook_secret: str = field(default_factory=lambda: _env("GITHUB_WEBHOOK_SECRET"))
     admin_key: str = field(default_factory=lambda: _env("ADMIN_KEY"))
     metrics_token: str = field(default_factory=lambda: _env("METRICS_TOKEN"))

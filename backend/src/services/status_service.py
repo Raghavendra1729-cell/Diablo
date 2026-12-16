@@ -14,7 +14,9 @@ logger = logging.getLogger(__name__)
 
 EVAL_RESULT = BASE_DIR / "eval" / "results" / "latest.json"
 GATEWAY_CACHE_S = 15
-STATUS_CACHE_S = 5
+# The VM has two cores and the page polls: one build of the status per 30 s, however many visitors ask.
+STATUS_CACHE_S = 30
+TOOL_EVAL_RESULT = BASE_DIR / "eval" / "results" / "tool_use.json"
 _gateway_cache: tuple[float, dict] | None = None
 _status_cache: tuple[float, dict] | None = None
 _status_building: asyncio.Task | None = None
@@ -54,6 +56,23 @@ def _eval_result() -> dict | None:
             "holdout_mrr",
             "code_read_n",
             "code_read_hit_rate",
+        )
+        return {k: data[k] for k in keys}
+    except (OSError, ValueError, KeyError):
+        return None
+
+
+def _tool_eval() -> dict | None:
+    try:
+        data = json.loads(TOOL_EVAL_RESULT.read_text())
+        keys = (
+            "run_at",
+            "git_sha",
+            "n",
+            "tool_selection_accuracy",
+            "live_fact_rate",
+            "latency_p50_ms",
+            "latency_p95_ms",
         )
         return {k: data[k] for k in keys}
     except (OSError, ValueError, KeyError):
@@ -138,12 +157,18 @@ async def _build_status() -> dict:
     latency = {"first_token": {"p50": None, "p95": None}, "total": {"p50": None, "p95": None}, "n": 0}
     fallbacks = None
     errors = None
+    usage = {"answers_24h": None, "answers_7d": None, "answers_total": None}
+    tools = {"calls_7d": None, "ok_7d": None, "success_rate_7d": None, "by_tool": []}
+    webhooks = {"enabled": bool(settings.github_webhook_secret), "last_received_at": None, "received_7d": None}
     try:
         async with get_pool().connection() as conn:
             last = await stats.last_indexed_at(conn)
             push = await stats.push_to_searchable(conn)
             lat = await stats.chat_latency(conn)
             errors = await stats.errors_24h(conn)
+            counts = await stats.answer_counts(conn)
+            by_tool = await stats.tool_calls_7d(conn)
+            hooks = await stats.webhook_activity(conn)
         index["last_indexed_at"] = last.isoformat() if last else None
         index["push_to_searchable_s"] = {"p50": _rounded(push["p50"]), "p95": _rounded(push["p95"]), "n": push["n"]}
         latency = {
@@ -152,6 +177,16 @@ async def _build_status() -> dict:
             "n": lat["n"],
         }
         fallbacks = lat["fallbacks"]
+        webhooks["last_received_at"] = hooks["last"].isoformat() if hooks["last"] else None
+        webhooks["received_7d"] = hooks["d7"]
+        usage = {"answers_24h": counts["d1"], "answers_7d": counts["d7"], "answers_total": counts["total"]}
+        calls, ok = sum(t["calls"] for t in by_tool), sum(t["ok"] for t in by_tool)
+        tools = {
+            "calls_7d": calls,
+            "ok_7d": ok,
+            "success_rate_7d": round(ok / calls, 3) if calls else None,
+            "by_tool": [{"name": t["name"], "calls": t["calls"], "ok": t["ok"]} for t in by_tool],
+        }
     except Exception as e:
         logger.warning("status: database unavailable: %s", e)
     features = {"booking": settings.booking_enabled, "voice": bool(settings.vapi_secret)}
@@ -168,4 +203,8 @@ async def _build_status() -> dict:
             "errors_24h": errors,
         },
         "features": features,
+        "usage": usage,
+        "tools": tools,
+        "tool_eval": _tool_eval(),
+        "webhooks": webhooks,
     }

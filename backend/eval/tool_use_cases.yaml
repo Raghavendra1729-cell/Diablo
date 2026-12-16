@@ -1,0 +1,54 @@
+# expected_tool: the live tool a good answer needs, or "none" when no live tool should be called.
+# fact: a live value, taken from /v1/live when the run starts, that the answer should contain.
+- question: What is his Codeforces rating?
+  expected_tool: get_cp_profiles
+  fact: cf_rating
+- question: How many problems has he solved on LeetCode?
+  expected_tool: get_cp_profiles
+  fact: lc_solved
+- question: What is his LeetCode contest rating?
+  expected_tool: get_cp_profiles
+  fact: lc_rating
+- question: What is his AtCoder rating?
+  expected_tool: get_cp_profiles
+  fact: atcoder_rating
+- question: What is his CodeChef rating?
+  expected_tool: get_cp_profiles
+  fact: codechef_rating
+- question: What was the last problem he solved on Codeforces?
+  expected_tool: get_cp_profiles
+  fact: recent_cf_problem
+- question: What was his most recent accepted LeetCode submission?
+  expected_tool: get_cp_profiles
+  fact: recent_lc_problem
+- question: Give me a quick summary of his competitive programming profiles.
+  expected_tool: get_cp_profiles
+  fact: cf_rating
+- question: Has he taken part in contests recently?
+  expected_tool: get_cp_profiles
+- question: What is his highest rating on Codeforces?
+  expected_tool: get_cp_profiles
+- question: What is he building right now?
+  expected_tool: list_my_repos
+  fact: latest_repo
+- question: What are his most recent repositories?
+  expected_tool: list_my_repos
+  fact: latest_repo
+- question: What did he push to GitHub lately?
+  expected_tool: list_my_repos
+- question: What are the latest commits on Diablo?
+  expected_tool: get_repo_activity
+- question: Has the llm-gateway repository been updated recently?
+  expected_tool: get_repo_activity
+- question: What is his education?
+  expected_tool: none
+- question: Which programming languages does he know?
+  expected_tool: none
+- question: Tell me about his multithreaded HTTP server project.
+  expected_tool: none
+- question: I want to book a call with him.
+  expected_tool: none
+- question: How does Diablo find the right context for a question?
+  expected_tool: none
+- question: Where has he done internships?
+  expected_tool: none

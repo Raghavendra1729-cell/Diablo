@@ -50,6 +50,7 @@ async def lifespan(app: FastAPI):
     from src.embeddings.embedder import get_embedder, get_sparse_embedder
     from src.llm.llm_client import close_clients
     from src.tools.calendar_tools import close_http_client
+    from src.tools.live_common import close_client as close_live_client
     from src.db import pool as db
     from src.indexing.worker import run_forever
 
@@ -70,6 +71,7 @@ async def lifespan(app: FastAPI):
     await db.close_pool()
     await close_clients()
     await close_http_client()
+    await close_live_client()
 
 
 app = FastAPI(title="Diablo API", lifespan=lifespan, max_body_size=MAX_BODY_BYTES)

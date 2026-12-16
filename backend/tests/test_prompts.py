@@ -61,7 +61,8 @@ def test_without_booking_voice_has_no_tool_section_and_web_only_read_file(monkey
     monkeypatch.setattr(settings, "cal_api_key", "")
     voice, web = build_system_prompt("voice"), build_system_prompt("web")
     assert "cannot be booked here" in voice and "do not offer" in voice
-    assert "TOOL:" not in voice and "Tools:" not in voice and "IST" not in voice
+    assert "- check_availability:" not in voice and "- book_meeting:" not in voice and "IST" not in voice
+    assert "- get_cp_profiles:" in voice and "- read_file:" not in voice
     assert "cannot be booked here" in web and "IST" not in web
     assert "- read_file:" in web and "- check_availability:" not in web
     assert "book a call" not in web and "book a call" not in voice

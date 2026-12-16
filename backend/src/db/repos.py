@@ -11,6 +11,22 @@ async def get_by_id(conn: AsyncConnection, repo_id: int) -> dict | None:
     return await cur.fetchone()
 
 
+async def all_names(conn: AsyncConnection) -> list[str]:
+    """Every repo the table knows, enabled or not."""
+    cur = await conn.execute("select full_name from repos")
+    return [r["full_name"] for r in await cur.fetchall()]
+
+
+async def indexed_info(conn: AsyncConnection, full_names: list[str]) -> list[dict]:
+    """When and at which commit each of these repos was last indexed (case does not matter)."""
+    cur = await conn.execute(
+        "select full_name, indexed_sha, indexed_at from repos "
+        "where lower(full_name) = any(%s) and indexed_sha is not null order by full_name",
+        ([n.lower() for n in full_names],),
+    )
+    return await cur.fetchall()
+
+
 async def list_enabled(conn: AsyncConnection) -> list[dict]:
     cur = await conn.execute("select * from repos where enabled order by id")
     return await cur.fetchall()

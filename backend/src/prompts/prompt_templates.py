@@ -4,7 +4,7 @@ from datetime import date
 from functools import cache
 
 from src.config import settings
-from src.tools.tool_executor import Tool, available_tools
+from src.tools.tool_executor import LIVE_TOOLS, Tool, available_tools
 from src.utils.guardrails import ASK_HIM, ASK_HIM_OR_BOOK, UNKNOWN_RESPONSE
 
 _RULES = """You are Diablo, the assistant on a developer's personal website. Visitors ask about him: his background, skills and projects. With each question you get context from his resume and from his GitHub repositories.
@@ -29,6 +29,18 @@ Politely decline anything that is not about him or about meeting him."""
 _READ_RULE = (
     "File cards list what a file defines. If the answer needs the code itself and the context shows no code for it, "
     "call read_file once. Otherwise answer from the context."
+)
+
+_LIVE_RULE = """Some questions need live data, not his notes. Context that starts with LIVE DATA was read from the source a moment ago. Every number about his ratings, problems solved, submissions, repositories and recent work comes only from LIVE DATA. It beats anything in his notes, which may be old. If LIVE DATA says a source could not be read, say "I couldn't fetch <site> right now" and give no number from his notes or from memory. When you give a live number, name the site and the time it was fetched, as the LIVE DATA states.
+If a question like that has no LIVE DATA in the context, call the matching tool before you answer, even when the context has nothing about it:
+- his ratings, contests, recent submissions or problems solved on coding sites: get_cp_profiles, with site when one is named
+- what he is building or working on now, his latest or recent repositories: list_my_repos
+- recent activity of one named repository: get_repo_activity
+Do not reply with the sentence above for such a question until a tool has answered. A tool result is context."""
+
+_INDEX_RULE = (
+    "Questions about how a repository's code works use the repository context. Name the repository you read "
+    "from and when it was indexed, as the INDEX INFO line in the context states."
 )
 
 _WEB_STYLE = "Short lists and bold are fine."
@@ -70,6 +82,8 @@ def _build(channel: str, booking: bool) -> str:
         _RULES.replace("{unknown}", f"{UNKNOWN_RESPONSE} {ask_him}"),
         *([_READ_RULE] if any(t.name == "read_file" for t in tools) else []),
     ]
+    if any(t.name in LIVE_TOOLS for t in tools):
+        parts.extend([_LIVE_RULE, _INDEX_RULE])
     parts.append(_VOICE_STYLE if channel == "voice" else _WEB_STYLE)
     parts.append(_BOOKING[channel] if booking else _NO_BOOKING)
     if tools:

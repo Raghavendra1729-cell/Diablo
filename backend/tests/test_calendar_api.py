@@ -168,7 +168,7 @@ def test_an_event_type_id_that_is_not_digits_means_booking_is_unavailable(client
     assert cal_slots.call_count == 0
 
 
-def test_status_is_cached_for_five_seconds(monkeypatch):
+def test_status_is_cached_for_thirty_seconds(monkeypatch):
     calls = []
 
     async def build():
@@ -181,7 +181,7 @@ def test_status_is_cached_for_five_seconds(monkeypatch):
     monkeypatch.setattr(status_service.time, "monotonic", lambda: clock[0])
 
     assert asyncio.run(status_service.status()) == {"n": 1}
-    clock[0] += 4.9
+    clock[0] += 29.9
     assert asyncio.run(status_service.status()) == {"n": 1}
     clock[0] += 0.2
     assert asyncio.run(status_service.status()) == {"n": 2}

@@ -1,3 +1,9 @@
+"""GitHub push webhooks. A push to the default branch of an indexed repo queues one index job for that repo
+only; the worker then asks GitHub for the head and indexes what changed. If a job for the repo is already
+queued, the push is not queued a second time (debounce), and a repeated delivery id is ignored. Pushes to other
+branches, to repos that are not indexed, and every other event type are acknowledged and ignored.
+"""
+
 import hashlib
 import hmac
 import json

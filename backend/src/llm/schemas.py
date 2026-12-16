@@ -35,6 +35,22 @@ class ReadFileArguments(StrictModel):
     start_line: int = Field(default=1, ge=1, description="First line to read")
 
 
+class GetCpProfilesArguments(StrictModel):
+    site: str = Field(
+        default="all",
+        max_length=30,
+        description="The one coding platform the visitor named, in lowercase, or all when none or several are named",
+    )
+
+
+class ListMyReposArguments(StrictModel):
+    limit: int = Field(default=6, ge=1, le=10, description="How many repositories to list, 1 to 10")
+
+
+class GetRepoActivityArguments(StrictModel):
+    repo: str = Field(min_length=1, max_length=120, description="Repository name only, as the visitor wrote it")
+
+
 class CheckAvailabilityCall(StrictModel):
     name: Literal["check_availability"]
     arguments: CheckAvailabilityArguments
@@ -50,4 +66,26 @@ class ReadFileCall(StrictModel):
     arguments: ReadFileArguments
 
 
-ToolCallSchema = Union[ReadFileCall, CheckAvailabilityCall, BookMeetingCall]
+class GetCpProfilesCall(StrictModel):
+    name: Literal["get_cp_profiles"]
+    arguments: GetCpProfilesArguments
+
+
+class ListMyReposCall(StrictModel):
+    name: Literal["list_my_repos"]
+    arguments: ListMyReposArguments
+
+
+class GetRepoActivityCall(StrictModel):
+    name: Literal["get_repo_activity"]
+    arguments: GetRepoActivityArguments
+
+
+ToolCallSchema = Union[
+    ReadFileCall,
+    CheckAvailabilityCall,
+    BookMeetingCall,
+    GetCpProfilesCall,
+    ListMyReposCall,
+    GetRepoActivityCall,
+]

@@ -13,14 +13,26 @@ async def save(
     first_token_ms: int | None,
     total_ms: int | None,
     error: str | None = None,
+    tools: list[dict] | None = None,
 ) -> None:
     await conn.execute(
         """
-        insert into traces (request_id, channel, stages, chunks, provider, fallback, first_token_ms, total_ms, error)
-        values (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+        insert into traces (request_id, channel, stages, chunks, provider, fallback, first_token_ms, total_ms, error, tools)
+        values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         on conflict (request_id) do nothing
         """,
-        (request_id, channel, Jsonb(stages), Jsonb(chunks), provider, fallback, first_token_ms, total_ms, error),
+        (
+            request_id,
+            channel,
+            Jsonb(stages),
+            Jsonb(chunks),
+            provider,
+            fallback,
+            first_token_ms,
+            total_ms,
+            error,
+            Jsonb(tools or []),
+        ),
     )
 
 

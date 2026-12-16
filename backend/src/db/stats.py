@@ -56,3 +56,30 @@ async def errors_24h(conn: AsyncConnection) -> dict[str, int]:
     )
     counted = {r["error"]: r["n"] for r in rows}
     return {code: counted.get(code, 0) for code in ERROR_CODES}
+
+
+async def answer_counts(conn: AsyncConnection) -> dict:
+    """Answered chats (no error) in the last day, the last week and ever."""
+    return await _one(
+        conn,
+        "select count(*) filter (where created_at > now() - interval '24 hours') as d1, "
+        "count(*) filter (where created_at > now() - interval '7 days') as d7, "
+        "count(*) as total from traces where error is null",
+    )
+
+
+async def tool_calls_7d(conn: AsyncConnection) -> list[dict]:
+    return await _all(
+        conn,
+        "select t->>'name' as name, count(*) as calls, count(*) filter (where (t->>'ok')::boolean) as ok "
+        "from traces, jsonb_array_elements(tools) as t "
+        "where created_at > now() - interval '7 days' group by 1 order by calls desc, name",
+    )
+
+
+async def webhook_activity(conn: AsyncConnection) -> dict:
+    return await _one(
+        conn,
+        "select max(received_at) as last, "
+        "count(*) filter (where received_at > now() - interval '7 days') as d7 from webhook_events",
+    )

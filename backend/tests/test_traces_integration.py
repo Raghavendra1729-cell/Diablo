@@ -58,6 +58,7 @@ def test_trace_is_saved_for_a_chat_answer_and_readable(pg, app, model):
         }
     ]
     assert trace["provider"] == "gateway" and trace["fallback"] is False
+    assert trace["tools"] == []
     assert "created_at" in trace
 
 
@@ -142,3 +143,26 @@ def test_chat_and_status_still_answer_when_postgres_is_down(model, monkeypatch):
         assert status.json()["latency_ms"]["total"] == {"p50": None, "p95": None}
         index = app.get("/v1/index/status")
         assert index.status_code == 200 and index.json()["repos"] == []
+
+
+def test_status_counts_answers_tool_calls_and_webhooks(pg, app, monkeypatch):
+    from tests import pg as pgdb
+
+    tools = json.dumps(
+        [{"name": "get_cp_profiles", "ok": True, "ms": 5}, {"name": "list_my_repos", "ok": False, "ms": 9}]
+    )
+    pgdb.query(
+        "insert into traces (request_id, channel, stages, chunks, tools, created_at) values "
+        "('a', 'web', '[]', '[]', %s, now()), ('b', 'web', '[]', '[]', '[]', now() - interval '3 days'), "
+        "('c', 'web', '[]', '[]', %s, now() - interval '10 days')",
+        (tools, tools),
+    )
+    pgdb.query("insert into traces (request_id, channel, stages, chunks, error) values ('d', 'web', '[]', '[]', 'x')")
+    pgdb.query("insert into webhook_events (delivery_id, event) values ('w1', 'push')")
+    monkeypatch.setattr(settings, "github_webhook_secret", "s")
+    body = app.get("/v1/status").json()
+    assert body["usage"] == {"answers_24h": 1, "answers_7d": 2, "answers_total": 3}
+    assert body["tools"]["calls_7d"] == 2 and body["tools"]["ok_7d"] == 1 and body["tools"]["success_rate_7d"] == 0.5
+    assert {t["name"] for t in body["tools"]["by_tool"]} == {"get_cp_profiles", "list_my_repos"}
+    assert body["webhooks"]["enabled"] is True and body["webhooks"]["received_7d"] == 1
+    assert body["webhooks"]["last_received_at"]

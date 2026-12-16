@@ -10,7 +10,8 @@ from src.config import settings
 API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
 COMPARE_MAX_FILES = 300
-OWNER_REPOS_TTL_S = 600
+# Shorter than the hour between worker sweeps, so each sweep sees fresh repo lists.
+OWNER_REPOS_TTL_S = 300
 
 
 class GitHubRateLimited(Exception):
@@ -99,8 +100,10 @@ async def commit(repo: str, ref: str) -> tuple[str, str]:
 
 def _facts(data: dict) -> dict:
     return {
+        "full_name": data.get("full_name"),
         "description": data.get("description"),
         "fork": bool(data["fork"]),
+        "archived": bool(data.get("archived")),
         "pushed_at": data.get("pushed_at"),
         "created_at": data.get("created_at"),
     }

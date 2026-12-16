@@ -45,6 +45,7 @@ async def _save(ctx: CallContext, outcome: ChatOutcome | None, error: str | None
                 t.get("first_token"),
                 t.get("total"),
                 error,
+                outcome.tools if outcome else [],
             )
     except Exception as e:
         logger.warning("could not save trace %s: %s", ctx.request_id, e)
@@ -83,4 +84,5 @@ async def get_trace(request_id: str) -> dict | None:
         "chunks": row["chunks"],
         "provider": row["provider"],
         "fallback": row["fallback"],
+        "tools": row["tools"],
     }
