@@ -6,6 +6,14 @@ __ADDRESS__ {
 	@metrics path /metrics /metrics/*
 	respond @metrics 404
 
+	# Browser hardening headers. Deleting Server makes Caddy apply these after the app's response, so they replace the app's values.
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
 	reverse_proxy diablo:8200 {
 		flush_interval -1
 	}
