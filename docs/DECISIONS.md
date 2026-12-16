@@ -102,7 +102,7 @@
   - Disabling a repo deletes its points and cancels its queued jobs; enabling it or changing its rules queues one full index. A job that was running when the repo was disabled deletes the repo's points again when it ends, whether it succeeded or failed.
   - Repo names match in any case, because GitHub's are case-insensitive and a webhook carries GitHub's spelling, which may differ from mine.
   - Not done: a heartbeat for long jobs. With more than one worker, a job running longer than 15 minutes could be requeued and run twice at once, and the late one could write over the index. There is one worker per deployment (`--workers 1`, one worker loop) and its own running job is never requeued while it runs, so I left it; a second worker would need a heartbeat on `locked_at` first.
-- **Status:** Built and tested with GitHub faked. The code is deployed, but I have not registered a real GitHub webhook.
+- **Status:** Deployed, with webhooks registered on every indexed repo since 2026-12-17.
 
 ## Eight files at a time for the whole index step
 
@@ -243,7 +243,7 @@ How a commit reaches the VM is in [DEPLOYMENT.md](DEPLOYMENT.md). These are the 
 
 ## Two kinds of "no"
 
-- **Choice:** A private matter gets "That's not something I discuss about him." plus what Diablo can talk about. A question my notes and repos do not answer gets "His notes here don't cover that." plus "You could ask him directly" (and "or book a call with him" when booking is on). When the context covers the thing asked but not the detail ("is he open to a paid internship?"), the answer gives what is known and says which detail is missing. A repo that my notes know only by its GitHub description gets that description, a plain "he has not written more about it here" and the repo link, which `project_index.md` gives for each such repo.
+- **Choice:** A private matter gets "That's not something I discuss about him." plus what Diablo can talk about. A question my notes and repos do not answer gets "His notes here don't cover that." plus "You could ask him directly" (and "or book a call with him" when booking is on). When the context covers the thing asked but not the detail ("is he open to a paid internship?"), the answer gives what is known and says which detail is missing. A repo that my notes know only by its GitHub description gets that description, a plain "he has not written more about it here" and the repo link.
 - **Rejected:** One sentence for both, which is what Diablo had. A recruiter could not tell "he keeps that private" from "nobody wrote it down", and "is he open to a paid internship?" was refused although my notes say what internship I am looking for.
 - **Both sentences count as refusals** in `is_refusal`, so they show no sources and the eval counts them. The `done` event says which it was (`kind`: `answer`, `private`, `not_covered` or `off_topic`), so the UI sets a non-answer apart from that field instead of from an empty source list, and guardrail replies stream their text as tokens like any answer. The kind comes from comparing the whole reply with the canned sentences, not from finding a phrase in it: `not_covered` is the not-covered sentence, alone or with only the next step after it, or one sentence from the model that only says it has nothing. Looking for phrases like "context does not" in any short reply labelled "His resume lists Python, Java ... but the context does not say how many years" as `not_covered` and hid its sources.
 

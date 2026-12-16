@@ -45,7 +45,7 @@ Everything indexed is prose. There are no code chunks.
 
 | kind | what | how it is split |
 |---|---|---|
-| `profile` | My knowledge files in `backend/data/` (`resume.md`, `highlights.md`, `project_index.md`, `contact.md`, `connected_projects.md`) | By headings, then paragraphs, up to 1000 characters with 200 overlap |
+| `profile` | My knowledge files in `backend/data/` (`resume.md`, `highlights.md`, `contact.md`; stable facts only, live numbers come from the tools) | By headings, then paragraphs, up to 1000 characters with 200 overlap |
 | `doc` | `.md` and `.mdx` files of each repo | The same way |
 | `file_card` | One per other indexed file (code, config, text): repo, path, language, line count, size, the top-level names a per-language regex finds, and dependencies for `requirements*.txt`, `pyproject.toml`, `package.json` and `pom.xml` | One item per file. The card describes the file; it does not hold its content |
 | `repo_card` | One per repo: fork or not, description, languages, dependencies, top-level folders and files, notable files, file count, last commit date and sha | Rebuilt after every index of the repo |
@@ -75,7 +75,7 @@ The text that is embedded is the short repo name, the path and the text, so a qu
 
 ## A push, step by step
 
-This is built and tested with GitHub faked. The code is deployed, but I have not registered a real GitHub webhook, so no real push has gone through it.
+Webhooks are registered on every indexed repo since 2026-12-17, from my machine with `backend/scripts/register_webhooks.py`. New repos are found by an hourly poll ([TOOLS_AND_INDEXING.md](TOOLS_AND_INDEXING.md)).
 
 1. GitHub sends a push. The webhook reads at most 5 MB of body, checks `X-Hub-Signature-256`, stores the delivery id (a repeat returns `duplicate`), ignores other branches, deleted branches and unknown or disabled repos, and queues a job. If a job for that repo is already queued it answers `already_queued` and adds nothing.
 2. The worker claims the oldest runnable job and marks the other queued jobs of that repo done, because one run to the head covers them all.

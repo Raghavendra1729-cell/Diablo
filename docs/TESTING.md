@@ -99,7 +99,7 @@ The eval collection `diablo_eval` had 1145 points in the recorded run ([latest.j
 
 ## Push to searchable
 
-The push flow is built and tested with GitHub faked. The code is deployed, but I have not registered a real GitHub webhook, so I have no push-to-searchable number from real deliveries. The status page fills `push_to_searchable_s` once push jobs run.
+The push flow is tested with GitHub faked. Real webhooks were registered on 2026-12-17; from the first five real pushes (my own pushes to this repo on 2026-12-17), the time from webhook to searchable was p50 5.8 s and p95 37.3 s, as `/v1/status` reported it. Five pushes is a small sample. The status page fills `push_to_searchable_s` once push jobs run.
 
 ## Deployment tests
 
@@ -113,3 +113,8 @@ The deploy scripts (`scripts/deploy.sh`, `backup.sh`, `restore-test.sh`, `caddy-
 - **The deploy key.** From my Mac with the Diablo key: `status` worked; `id` and `ls /; id` were refused; an ssh port forward was refused ("administratively prohibited"); asking the Diablo key to deploy the gateway image was refused; wrong input exited 2.
 - **Restore drill.** `scripts/restore-test.sh` on the VM restored the newest dump into a throwaway Postgres and the counts fit: `repos` 27, `index_jobs` 30. I did not restore into the live database.
 - **No record of a run for:** `deploy.yml` from GitHub for this repo (I have one for the gateway repo only), a failed public check that triggers the workflow's rollback step, a certificate renewal, and a deploy that changes a migration (the pre-deploy dump).
+
+## Live tools (2026-12-17)
+
+`python -m eval.tool_use --base-url https://diablo-raghav.duckdns.org` asks 26 questions of the live site, 8 seconds apart, reads which tools ran from `/v1/trace/{id}` and the true values from `/v1/live`. Result in `backend/eval/results/tool_use.json` (commit 721ac29): right tool or no tool 26/26, live value present in the answer 9/10, off-topic refused 5/5, p50 1.6 s and p95 2.8 s per answer measured by the client. The one miss was a LeetCode title the tool cut at 40 characters; I raised the cut to 90 afterwards and did not re-run. The questions were written together with the router, so they are not a held-out set. I also checked the parsed ratings against the raw Codeforces, LeetCode, AtCoder and CodeChef responses by hand once.
+

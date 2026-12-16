@@ -1,13 +1,50 @@
 # Diablo
 
-Diablo answers questions about my resume and my GitHub repos, in a web chat or on a phone call, and books an interview on my calendar when someone asks. In the web chat an answer lists the files it was built from, linked to the commit that was indexed.
+**Live:** https://diablo-raghav.duckdns.org (chat) and https://diablo-raghav.duckdns.org/status (every number it has, read only)
 
-![The LeetCode question answered, with the notes files it came from listed under it, and a question about pay marked Private below](docs/images/answer.png)
+Diablo answers questions about me: my projects, my GitHub repos and their code, my competitive programming profiles, my education, and booking a call with me. Ratings, recent submissions and what I pushed lately are fetched live when someone asks, so they are never older than a few minutes. Questions about code are answered from an index of my repos, and each answer lists the files it used. Anything not about me (general coding help, homework, other people) gets a one-line no.
 
 I built it because a recruiter does not have time to read twenty repos, and a resume line like "built a multithreaded HTTP server" says nothing about how well.
 
-- Live chat: https://diablo-raghav.duckdns.org
-- It calls my LLM gateway, live at https://gateway-raghav.duckdns.org (code: https://github.com/Raghavendra1729-cell/llm-gateway). Both run on one Oracle Cloud VM, behind one Caddy.
+## Try it
+
+Open the live link and click one of the example questions on the right, or ask:
+
+- "What are his current competitive programming ratings?" (live, from Codeforces, LeetCode, AtCoder and CodeChef)
+- "What is he building right now?" (live, from GitHub)
+- "Explain how his llm-gateway project works" (from the index, with the files it read)
+- "I'd like to book a call with him" (Cal.com, times in IST)
+
+The Status page shows answers served, latency, tool calls and their success rate, each live source with the time it was fetched, every indexed repo with its index time, the webhook state and the eval scores.
+
+
+## How it works
+
+```
+visitor -> Caddy (HTTPS) -> Diablo (FastAPI)
+             live question?  -> router runs a live tool (coding sites, GitHub), cached 5-10 min
+             code question?  -> Qdrant (dense + BM25) over my repos -> code read from GitHub at the indexed commit
+             then            -> my LLM gateway -> Hugging Face router
+GitHub push webhook -> job queue in Postgres -> index worker (one job at a time) -> Qdrant
+hourly: look for new repos and repos that missed a push
+```
+
+- **Live data beats notes.** A small router on the server spots questions about ratings, submissions or recent work and runs the tool before the model writes anything. The model is told to take numbers only from that live data and to say "I couldn't fetch it right now" when a site is down. Details: [docs/TOOLS_AND_INDEXING.md](docs/TOOLS_AND_INDEXING.md).
+- **The index holds prose, not code**: READMEs, my short notes and one card per source file. Code is read from GitHub at the indexed commit when a question needs it.
+- **Search is dense plus BM25**, merged with reciprocal rank fusion, because BM25 finds short exact words that the embedding misses.
+- **Off-topic and private questions are refused before the model is called**, so they cost no tokens.
+- It calls my LLM gateway (https://gateway-raghav.duckdns.org, code at https://github.com/Raghavendra1729-cell/llm-gateway), which holds the keys, rate limits and the daily budget. Both run on one Oracle Cloud free-tier VM.
+
+## How it is deployed
+
+```
+git push main -> CI (tests, lint, retrieval eval gate, Trivy repo scan)
+              -> build the image once (arm64), Trivy-scan it, push to ghcr.io by digest
+              -> deploy job: ssh with a one-command key -> pull by digest -> health check
+              -> rolls back to the previous image by itself if health or the public check fails
+```
+
+One VM, so a deploy restarts the app for a few seconds; there is no blue/green or staging. The full pipeline, failure paths and what I ran: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Quick start (run it locally)
 
@@ -50,39 +87,13 @@ cd ../chat-ui && npm install && npm run dev    # http://localhost:5175, proxied 
 
 For the real gateway, use `GATEWAY_URL=http://localhost:8100/v1 GATEWAY_KEY=<diablo key>` instead. Add `QDRANT_COLLECTION=diablo_eval` to answer from the eval collection. Check the wiring at http://localhost:5175/status: the gateway shows `up` with its provider list.
 
-The production setup uses `docker-compose.prod.yml`, not the files above; see "How it ships".
-
-## How it ships
-
-1. I push to `main`. CI runs the tests, the retrieval eval gate, the frontend checks, shellcheck, `docker compose config`, `promtool` and a Trivy scan of the repo.
-2. If everything passes, one job builds the image once on an arm64 runner (the VM is arm64), scans that exact image with Trivy and pushes it to ghcr.io.
-3. A deploy job (only when the repository variable `DEPLOY_ENABLED` is `true`) connects to the VM over ssh with a key that can run one forced command, which pulls the image by digest and replaces the app container.
-4. The VM checks health and the running version, and rolls back to the previous image by itself if that fails. The workflow then checks the public URL and rolls back if that fails.
-5. The VM is one machine, so every deploy restarts the app for a few seconds: there is no blue/green and no staging.
-
-The details, the failure paths and what I ran are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
-
-## What it looks like
-
-These screenshots are from the running app on my laptop, connected to the gateway; the answers in them were written by the hosted model the gateway routes to, not the local 3B model the measured latency numbers are for. A time shown in a screenshot is one request, not a measurement; the measured numbers are under "Measured results". There is no automated browser test.
-
-| | |
-|---|---|
-| ![Welcome screen](docs/images/welcome.png) | The welcome screen: four starting questions, and the repos in the index on the right. |
-| ![A project answer](docs/images/project-answer.png) | The end of an answer about one project's caching, with its sources: my notes, the repo and a code window from `routes.py`. |
-| ![A private question](docs/images/private-question.png) | A question about salary is not answered: it is marked Private, lists no sources and offers questions that are answered. |
-| ![How this was answered](docs/images/how-answered.png) | "How this was answered" for an earlier answer to the same caching question: the time each step took and the passages the model was given (my notes, README chunks and two code windows). |
-| ![Status page](docs/images/status.png) | The top of the status page: version, how fresh the index is and the holdout eval numbers. Answer latency and the gateway's providers are further down the page. |
-| ![Phone width](docs/images/phone.png) | The same chat at phone width. |
-| ![Dark mode](docs/images/dark.png) | Dark mode follows the system setting. Here a question my notes do not cover and an off-topic request each get their own label and next step. |
-
-The project in the second screenshot is in my live index but not in the pinned eval corpus, so a fresh `index-corpus` run does not have it ([docs/DECISIONS.md](docs/DECISIONS.md), "The live index has repos the eval corpus does not").
-
-Three questions to try: "What is his LeetCode rating?" (answered from my notes), "Which of his projects use FastAPI?" (answered from several repos), and "What is his favourite food?" (my notes do not cover it, so it says so and shows no sources). If the gateway refuses a request because of its per-visitor or budget limit, the chat shows a yellow notice with the wait the gateway gave. The request and event formats are in [docs/API.md](docs/API.md).
+The production setup uses `docker-compose.prod.yml`, not the files above; see "How it is deployed".
 
 ## Measured results
 
-- Retrieval, holdout questions: hit rate 0.72 (0.55 to 0.84, n=32), MRR 0.50. Full tables with intervals: [backend/eval/results/latest.md](backend/eval/results/latest.md). What I tried and dropped: [backend/eval/experiments.md](backend/eval/experiments.md).
+- Live tools, 26 questions against the live site on 2026-12-17 ([tool_use.json](backend/eval/results/tool_use.json), `python -m eval.tool_use`): the right tool (or no tool) for 26 of 26, the live number in the answer for 9 of 10 (the miss was a long problem title the tool cut short, since fixed), 5 of 5 off-topic requests refused, client-side time per answer p50 1.6 s and p95 2.8 s. I wrote these questions while writing the router, so this shows the router covers these phrasings, not that it catches every way to ask.
+- Push to searchable, real webhooks: p50 5.8 s and p95 37.3 s over the first five pushes, from `/v1/status`.
+- Retrieval, holdout questions (measured on 2026-12-15, before I cut the ratings and project lists out of my notes on 2026-12-17): hit rate 0.72 (0.55 to 0.84, n=32), MRR 0.50. Full tables with intervals: [backend/eval/results/latest.md](backend/eval/results/latest.md). What I tried and dropped: [backend/eval/experiments.md](backend/eval/experiments.md).
 - Time to first word with the local 3B model through the gateway: median 4.72 s on six new questions and 4.16 s on the same six again with top 6 context ([latency-top6.json](backend/eval/results/latency-top6.json)); 2.92 s and 2.87 s with top 4 ([latency-top4.json](backend/eval/results/latency-top4.json)).
 - Five visitors at once, the per-visitor limit, three voice turns and the model server being stopped: [live-checks.md](backend/eval/results/live-checks.md).
 - Answers with the mock model, which only shows the pipeline works: [answers.md](backend/eval/results/answers.md).
@@ -97,33 +108,10 @@ cd chat-ui && npm test && npm run typecheck && npm run lint && npm run build
 
 The integration tests reset the Postgres they are given, so I run them only against a database of their own.
 
-## How it connects to the gateway and Sasta Ollama
-
-Diablo sends an OpenAI-format streaming request to `GATEWAY_URL` with its gateway key and the model alias `main`. The gateway checks the key, applies the rate limits and the daily budget, and routes `main` to the Hugging Face router first and then, on my laptop, to Sasta Ollama, my own inference server for Apple Silicon. On the VM only the Hugging Face router is a provider; Sasta Ollama runs only on my Mac and is not deployed. There, Diablo reaches the gateway through Caddy (`caddy:8081`), so the path is visitor, Caddy, Diablo, Caddy, gateway, Hugging Face router.
-
-I put rate limiting only in the gateway, and Diablo passes a 429 on to the visitor with the wait. An in-process limiter in Diablo would be lost on every restart, and one in Postgres or Redis would be a second limiter doing the gateway's job. The only cap in Diablo is the one on direct Hugging Face calls, which protects my token when the gateway is not in the path. If the gateway is down and `HF_TOKEN` is set, Diablo calls the Hugging Face router directly under that cap. It does not fall back on a 429, because that is the gateway doing its job, or after the first token, because the visitor already sees an answer by then. On the VM `HF_TOKEN` is not set, so if the gateway is down the chat answers `model_unavailable`.
-
-## How it works
-
-```
-browser --POST /v1/chat/stream--> route (src/api/chat.py)
-                                  -> service (src/services/chat_service.py)
-                                       -> retriever -> Qdrant (dense + BM25)
-                                       -> code reader -> GitHub, file at the indexed commit
-                                       -> llm client -> gateway :8100 -> Hugging Face router, then Sasta Ollama :8000
-phone (Vapi) --POST /chat/completions--> the same service
-GitHub push webhook -> Postgres job queue -> index worker -> Qdrant
-```
-
-- **The index holds prose, not code**: my notes, READMEs and one short card per source file. Code is read from GitHub at the indexed commit when a question needs it. I did not embed code chunks because a character splitter cut code in the middle of functions and the chunks went stale between pushes.
-- **Search is dense plus BM25**, merged with reciprocal rank fusion in Python. I kept BM25 because it finds short exact words like CGPA or CodeChef that carry little meaning to the embedding. I did not use Qdrant's server-side fusion because its order for tied scores changed between runs, which made the eval gate flaky.
-- **The top 6 results go to the model.** Top 4 is faster (the latency numbers above), but on the tune questions it found the right file less often.
-- **Facts about me come from the index, not the prompt.** My notes in `backend/data/` are read from the checkout, so their sources link to `HEAD`; repo files link to the indexed commit.
-- **Private matters are refused before the model is called**, because a prompt rule alone once let a salary question be answered from a field in a school project. A question my notes do not cover gets a different sentence, so a recruiter can tell "he keeps that private" from "nobody wrote it down".
-
 ## Docs
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how a web question, a phone call and a push work step by step, and where it runs (the VM, networks and request path).
+- [docs/TOOLS_AND_INDEXING.md](docs/TOOLS_AND_INDEXING.md): the live tools, their caches, and how the index stays fresh.
 - [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): the environment, the pipeline from `git push` to live, credentials, settings, deploying and rolling back by hand, and what I ran.
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): monitoring and alerts, backups and restore, logs, TLS, and what to do when something fails.
 - [docs/DECISIONS.md](docs/DECISIONS.md): each choice with what I turned down and why.
@@ -137,10 +125,11 @@ GitHub push webhook -> Postgres job queue -> index worker -> Qdrant
 - No Alertmanager: alerts show on the Prometheus page only. Database backups are on the same VM unless I copy them off by hand. Qdrant is not backed up; it is rebuilt from GitHub.
 - The container images on ghcr.io are public.
 - I have a recorded GitHub run of the deploy workflow for the gateway repo, not for this one. Whether Oracle reclaims an almost idle instance on a Pay As You Go account is not verified.
-- On the VM, Diablo's gateway key has no per-visitor limit.
+- Diablo has no rate limiter of its own; the per-visitor and daily limits on its key live in the gateway.
 - No answer-quality run with a real model: the eval's answer thresholds are 0 and check nothing.
 - Follow-up questions are not covered by the retrieval eval. There is no automated browser test of the chat UI.
-- Push to index is built and tested with GitHub faked. I have not registered a real webhook, so there is no push-to-searchable time.
+- Push webhooks are registered on every indexed repo (from my machine, since the server token has no hook scope). New repos are only found by the hourly poll, so a new repo can take up to an hour to show up.
+- CodeChef has no API; its numbers come from the profile page and show as unavailable if the page changes.
 - Voice works in tests with requests shaped like Vapi's, and on the live site with a request I sent by hand. The Vapi assistant exists and is attached to the number, but I have not made a real call. Booking is on and the availability lookup returned real slots, but I have not made a booking.
 - The small model sometimes answers a follow-up weakly even when the right context is retrieved.
 - Answers can be wrong. In the live checks with the local 3B model one of three voice answers was wrong ([live-checks.md](backend/eval/results/live-checks.md)), and an acceptance test with recruiter-style questions on the connected stack got answers that made something up ([docs/incidents.md](docs/incidents.md)).
