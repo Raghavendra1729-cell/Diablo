@@ -33,7 +33,9 @@ _MARKER_TAIL = re.compile(r"[*_#]+$")
 # Bare web addresses, citation marks like [1] and code fences are never read aloud.
 _UNSPOKEN = re.compile(r"(?:https?://|www\.)\S+|\[\d+\]|```\w*")
 # The end of a piece that could still grow into one of those, held back until it is known.
-_UNSPOKEN_TAIL = re.compile(r"(?:(?<!\]\()(?:https?://|www\.)\S*|\bh(?:t(?:t(?:p(?:s)?)?)?)?|\bw(?:w(?:w)?)?|\[\d*|`{1,3}\w*)$")
+_UNSPOKEN_TAIL = re.compile(
+    r"(?:(?<!\]\()(?:https?://|www\.)\S*|\bh(?:t(?:t(?:p(?:s)?)?)?)?|\bw(?:w(?:w)?)?|\[\d*|`{1,3}\w*)$"
+)
 
 
 def _speak(text: str, line_start: bool) -> str:
