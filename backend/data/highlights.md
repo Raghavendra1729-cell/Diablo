@@ -8,9 +8,10 @@ His resume describes him as an AI Engineer with deployed retrieval-augmented gen
 Yes. He is doing two degrees at the same time, both started in Aug 2024: Software Engineering at Scaler School of Technology (to Aug 2028) and Computer Science at BITS Pilani (to Aug 2027).
 
 ## What role he is looking for
-He is seeking an AI Engineer internship.
+He is open to forward deployed engineer (FDE), DevOps and deployment engineering, software engineer (SDE) and AI engineer roles, internship or full-time.
 
 ## Strongest evidence
+- Recent work: the LLM gateway and Diablo, both deployed on his Oracle Cloud VM with a push-to-deploy pipeline, and Sasta Ollama, his local inference server.
 - Hackathon: ranked 7th out of 150+ teams for Hostel Hub.
 - Coding contest: ranked 1st among all peers in an all-night algorithm sprint hosted by Scaler.
 - Work: Teaching Assistant Buddy at Scaler School of Technology since Mar 2026; mentored 30+ students in Data Structures, Algorithms, and Object-Oriented Programming.

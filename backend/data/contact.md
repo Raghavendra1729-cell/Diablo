@@ -1,7 +1,8 @@
 # How to contact him
 
 To contact or reach Linga Seetha Rama Raghavendra, or to hire him:
-- Email: available on LinkedIn
-- Phone: available on LinkedIn
+- LinkedIn: https://linkedin.com/in/raghavendra-linga. His latest resume and his contact details are there.
+- Book a call with him here, in this chat.
+- Portfolio: https://raghav-1729-portfolio.hf.space
+- GitHub: https://github.com/Raghavendra1729-cell
 - Location: Bengaluru, Karnataka
-- His resume lists LinkedIn, GitHub, LeetCode, CodeChef and AtCoder profiles. His GitHub user is Raghavendra1729-cell.

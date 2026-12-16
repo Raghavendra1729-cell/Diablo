@@ -1,8 +1,8 @@
 # Linga Seetha Rama Raghavendra
-Bengaluru, Karnataka | available on LinkedIn | available on LinkedIn
-LinkedIn | GitHub | LeetCode | CodeChef | AtCoder
+Bengaluru, Karnataka | LinkedIn: https://linkedin.com/in/raghavendra-linga
+LinkedIn | GitHub | LeetCode | Codeforces | CodeChef | AtCoder
 
-AI Engineer with deployed RAG pipelines, agentic Al systems, and scalable backend services used by real users. Ranked on Dean's List at Scaler with a 9.07 CGPA. Proficient across the full Al engineering stack LangChain, Qdrant, Gemini embeddings, vision-language models, FastAPI with a strong systems design foundation (LLD+ HLD). Seeking an AI Engineer internship.
+AI Engineer with deployed RAG pipelines, agentic Al systems, and scalable backend services used by real users. Ranked on Dean's List at Scaler with a 9.07 CGPA. Proficient across the full Al engineering stack LangChain, Qdrant, Gemini embeddings, vision-language models, FastAPI with a strong systems design foundation (LLD+ HLD). Open to forward deployed engineer (FDE), DevOps and deployment engineering, software engineer (SDE) and AI engineer roles, internship or full-time.
 
 ## Technical Skills
 * **Languages:** Python, Java, C++, TypeScript, JavaScript, SQL
@@ -40,4 +40,8 @@ AI Engineer with deployed RAG pipelines, agentic Al systems, and scalable backen
 * **Coding Contest:** Ranked 1st among all peers in an all-night algorithm sprint hosted by Scaler.
 
 ## Projects
-His projects are described in their own GitHub repositories (user Raghavendra1729-cell). What he is working on now and his latest repositories come from the live GitHub tool.
+His main recent projects, newest first:
+- LLM gateway (llm-gateway): an OpenAI-format gateway with API keys, rate limits, a daily budget, provider failover and a public dashboard. Deployed on his Oracle Cloud VM at https://gateway-raghav.duckdns.org.
+- Diablo: this assistant. Retrieval over his GitHub repos, live tools for his coding profiles and GitHub, push webhooks that re-index a repo, Cal.com booking. Deployed on the same VM at https://diablo-raghav.duckdns.org.
+- Sasta Ollama (sasta-ollama): his own LLM inference server for Apple Silicon (MLX), with continuous batching and a prefix cache. It runs locally and is benchmarked; it is not deployed.
+His other projects are described in their own GitHub repositories (user Raghavendra1729-cell). What he is working on now and his latest repositories come from the live GitHub tool.
