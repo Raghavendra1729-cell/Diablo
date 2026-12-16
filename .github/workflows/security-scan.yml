@@ -1,7 +1,7 @@
 name: Security scan
 
 # New CVEs are published without any change to this repo, so the same scans that run in ci.yml
-# also run once a week on main.
+# also run once a week on main. The image scan looks at what is actually in the registry.
 on:
   schedule:
     - cron: "41 4 * * 1"
@@ -12,13 +12,14 @@ permissions:
 
 jobs:
   image:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: docker build -t diablo:scan --build-arg GIT_SHA="${GITHUB_SHA::7}" .
+      - name: Pull the published image
+        run: docker pull ghcr.io/raghavendra1729-cell/diablo:main
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: diablo:scan
+          image-ref: ghcr.io/raghavendra1729-cell/diablo:main
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           trivyignores: .trivyignore

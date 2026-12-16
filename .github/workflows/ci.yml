@@ -4,7 +4,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
 
 permissions:
   contents: read
@@ -123,7 +122,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: chat-ui/package-lock.json
       - run: npm ci
@@ -132,11 +131,55 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  docker:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - run: docker build -t diablo:ci --build-arg GIT_SHA="${GITHUB_SHA::7}" .
+      - name: shellcheck
+        run: shellcheck scripts/*.sh
+      - name: Production compose file
+        env:
+          ADMIN_KEY: dummy-admin-key
+          METRICS_TOKEN: dummy-metrics-token
+          POSTGRES_PASSWORD: dummy-postgres-password
+          VISITOR_ID_SALT: dummy-visitor-salt
+          GATEWAY_KEY: dummy-gateway-key
+          DIABLO_ADDRESS: diablo.example.com
+          DIABLO_IMAGE: diablo:ci
+        run: docker compose -f docker-compose.prod.yml config -q
+      - name: Prometheus alert rules
+        run: >-
+          docker run --rm --entrypoint promtool -v "$PWD/monitoring:/m:ro"
+          prom/prometheus:v2.55.1 check rules /m/alerts.yml
+
+  # Runs on a native arm64 runner because the VM is arm64: the image that is scanned here is the
+  # image that is pushed and later pulled by digest on the VM. Nothing is built again at deploy time.
+  image:
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Short sha
+        id: short
+        run: echo "sha7=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          push: false
+          tags: diablo:ci
+          build-args: GIT_SHA=${{ steps.short.outputs.sha7 }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=diablo
+          cache-to: type=gha,scope=diablo,mode=max
+          provenance: false
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: diablo:ci
@@ -144,6 +187,26 @@ jobs:
           ignore-unfixed: true
           trivyignores: .trivyignore
           exit-code: "1"
+      - name: Log in to ghcr.io
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push the scanned image
+        id: push
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          repo=ghcr.io/raghavendra1729-cell/diablo
+          docker tag diablo:ci "$repo:sha-$GITHUB_SHA"
+          docker tag diablo:ci "$repo:main"
+          docker push "$repo:sha-$GITHUB_SHA"
+          docker push "$repo:main"
+          image=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:sha-$GITHUB_SHA" | grep -m1 "^$repo@sha256:")
+          [[ "$image" =~ ^$repo@sha256:[0-9a-f]{64}$ ]] || { echo "no digest for the pushed image"; exit 1; }
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "Pushed $image" >> "$GITHUB_STEP_SUMMARY"
 
   trivy-repo:
     runs-on: ubuntu-latest
@@ -158,3 +221,13 @@ jobs:
           ignore-unfixed: true
           trivyignores: .trivyignore
           exit-code: "1"
+
+  deploy:
+    needs: [backend, integration, eval-gate, frontend, checks, image, trivy-repo]
+    # Off until the repository variable DEPLOY_ENABLED is set to true.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.DEPLOY_ENABLED == 'true'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      sha: ${{ github.sha }}
+      image: ${{ needs.image.outputs.image }}
+    secrets: inherit

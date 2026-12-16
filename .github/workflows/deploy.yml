@@ -1,67 +1,153 @@
 name: Deploy
 
+# Called by ci.yml after every check passed and the image is pushed, or started by hand.
+# The VM never builds anything: the forced command on the deploy key (vm-deploy diablo) pulls the
+# image by digest, replaces the containers, waits for health and rolls back by itself if that fails.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
+    inputs:
+      sha:
+        description: Full commit sha to deploy
+        required: true
+        type: string
+      image:
+        description: Image reference, ghcr.io/raghavendra1729-cell/diablo@sha256:...
+        required: true
+        type: string
   workflow_dispatch:
+    inputs:
+      action:
+        description: deploy or rollback
+        type: choice
+        options: [deploy, rollback]
+        default: deploy
+      sha:
+        description: Commit to deploy (empty = head of main)
+        required: false
+        type: string
+      image:
+        description: Image reference (empty = the sha-<commit> tag from ghcr.io)
+        required: false
+        type: string
 
 permissions:
   contents: read
 
-concurrency:
-  group: deploy
-  cancel-in-progress: false
-
 jobs:
   deploy:
-    # Off until the repository variable DEPLOY_ENABLED is set to true, so a push before
-    # the VM and the secrets exist does not make a red run.
-    if: >-
-      vars.DEPLOY_ENABLED == 'true' && (
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    environment: production
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
       DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
       PUBLIC_URL: ${{ vars.PUBLIC_URL }}
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+      ACTION: ${{ inputs.action || 'deploy' }}
+      INPUT_SHA: ${{ inputs.sha }}
+      INPUT_IMAGE: ${{ inputs.image }}
     steps:
       - name: Check settings
+        id: settings
         run: |
           for name in DEPLOY_HOST DEPLOY_USER DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS PUBLIC_URL; do
             test -n "${!name}" || { echo "$name is not set in the production environment"; exit 1; }
           done
-          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "bad commit sha"; exit 1; }
           [[ "$DEPLOY_HOST" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "DEPLOY_HOST must be a host name or IP"; exit 1; }
           [[ "$DEPLOY_USER" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "DEPLOY_USER looks wrong"; exit 1; }
           [[ "$PUBLIC_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || { echo "PUBLIC_URL must look like https://host, no path"; exit 1; }
+          [[ "$ACTION" =~ ^(deploy|rollback)$ ]] || { echo "action must be deploy or rollback"; exit 1; }
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "run this workflow from main"; exit 1; }
+          fi
+          sha=${INPUT_SHA:-$GITHUB_SHA}
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "bad commit sha"; exit 1; }
+          image=${INPUT_IMAGE:-ghcr.io/raghavendra1729-cell/diablo:sha-$sha}
+          [[ "$image" =~ ^ghcr\.io/raghavendra1729-cell/diablo(@sha256:[0-9a-f]{64}|:sha-[0-9a-f]{40})$ ]] || { echo "bad image reference"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+          echo "$ACTION $sha $image" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Deploy over ssh
+      - name: Prepare ssh
         run: |
           umask 077
-          dir=$(mktemp -d)
-          trap 'rm -rf "$dir"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$dir/key"
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$dir/known_hosts"
-          chmod 600 "$dir/key" "$dir/known_hosts"
-          ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
-            "$DEPLOY_USER@$DEPLOY_HOST" "cd /srv/diablo && scripts/deploy.sh $SHA"
+          mkdir "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$RUNNER_TEMP/ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/ssh/key" "$RUNNER_TEMP/ssh/known_hosts"
+          cat > "$RUNNER_TEMP/vm" <<'EOF'
+          #!/usr/bin/env bash
+          # usage: vm "<command for the forced command on the VM>"
+          exec ssh -i "$RUNNER_TEMP/ssh/key" \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=6 -o BatchMode=yes \
+            -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+            "$DEPLOY_USER@$DEPLOY_HOST" "$1"
+          EOF
+          cat > "$RUNNER_TEMP/check" <<'EOF'
+          #!/usr/bin/env bash
+          # Polls the public URL for about 2 minutes. EXPECT_VERSION empty = do not compare the version.
+          code() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$PUBLIC_URL$1" || true; }
+          for i in $(seq 1 24); do
+            problems=()
+            [ "$(code /health)" = 200 ] || problems+=("/health is not 200")
+            [ "$(code /ready)" = 200 ] || problems+=("/ready is not 200")
+            [ "$(code /metrics)" = 404 ] || problems+=("/metrics is not 404")
+            version=$(curl -fsS --max-time 5 "$PUBLIC_URL/v1/status" 2>/dev/null | jq -r '.version // empty' 2>/dev/null || true)
+            if [ -n "$EXPECT_VERSION" ] && [ "$version" != "$EXPECT_VERSION" ]; then
+              problems+=("/v1/status version is '${version}', expected '$EXPECT_VERSION'")
+            fi
+            if [ ${#problems[@]} -eq 0 ]; then
+              echo "ok after $i tries, version ${version:-unknown}"
+              exit 0
+            fi
+            echo "try $i: ${problems[*]}"
+            sleep 5
+          done
+          exit 1
+          EOF
+          chmod 700 "$RUNNER_TEMP/vm" "$RUNNER_TEMP/check"
 
-      - name: Smoke test the public URL
+      - name: Deploy over ssh
+        env:
+          SHA: ${{ steps.settings.outputs.sha }}
+          IMAGE: ${{ steps.settings.outputs.image }}
         run: |
-          curl -fsS --retry 10 --retry-delay 5 --retry-connrefused "$PUBLIC_URL/health"
-          echo
-          curl -fsS "$PUBLIC_URL/ready"
-          echo
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$PUBLIC_URL/metrics")
-          test "$code" = 404 || { echo "/metrics answered $code, expected 404"; exit 1; }
+          if [ "$ACTION" = rollback ]; then
+            "$RUNNER_TEMP/vm" "rollback"
+          else
+            "$RUNNER_TEMP/vm" "deploy $SHA $IMAGE"
+          fi
+
+      - name: Verify the public URL
+        id: verify
+        env:
+          SHA: ${{ steps.settings.outputs.sha }}
+        run: |
+          # After a rollback the running version is the older one, so only a deploy checks the version.
+          if [ "$ACTION" = deploy ]; then EXPECT_VERSION=${SHA::7}; else EXPECT_VERSION=; fi
+          export EXPECT_VERSION
+          "$RUNNER_TEMP/check"
+
+      - name: Roll back
+        id: rollback
+        if: failure() && steps.verify.outcome == 'failure'
+        run: |
+          "$RUNNER_TEMP/vm" "rollback"
+
+      - name: Check the public URL after the rollback
+        if: failure() && steps.verify.outcome == 'failure'
+        env:
+          EXPECT_VERSION: ""
+        run: |
+          "$RUNNER_TEMP/check"
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh" "$RUNNER_TEMP/vm" "$RUNNER_TEMP/check"
