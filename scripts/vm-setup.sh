@@ -39,7 +39,7 @@ cat <<MSG
 
 Done. Still to do by hand:
   1. cp $APP_DIR/.env.example $APP_DIR/.env, fill it in, chmod 600 $APP_DIR/.env
-     (docs/DEPLOY.md lists the values)
+     (docs/DEPLOYMENT.md lists the values)
   2. Deploy the gateway first (Caddy has to be running), then the first Diablo deploy by hand. It needs
      --allow-empty-index, which the ssh deploy command does not take. The GHCR package has to be public,
      or docker has to be logged in to ghcr.io on this machine:

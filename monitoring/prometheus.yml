@@ -1,6 +1,6 @@
 # Scrape Diablo's /metrics with METRICS_TOKEN sent as a bearer token. The token opens /metrics only.
 # monitoring/metrics_token holds just that value (no newline), mode 600, and is not in git.
-# On the VM the gateway's Prometheus does this scrape (see docs/DEPLOY.md, section 4); this file is
+# On the VM the gateway's Prometheus does this scrape (see docs/OPERATIONS.md, Monitoring); this file is
 # for any other Prometheus that is on the same Docker network as the app.
 global:
   scrape_interval: 15s
