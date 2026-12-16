@@ -25,21 +25,37 @@ API_PATHS = ("health", "ready", "metrics")
 MAX_BODY_BYTES = 1024 * 1024
 
 
+def is_production() -> bool:
+    """docker-compose.prod.yml sets DIABLO_ENV=production. A laptop and the tests leave it unset."""
+    return os.getenv("DIABLO_ENV", "").strip().lower() == "production"
+
+
+async def apply_migrations(pool) -> None:
+    """In production a failed migration stops the app (the container exits, deploy.sh sees it and rolls back),
+    because running new code on an old schema is worse than not running. Elsewhere it is a warning, so the
+    API still comes up for work that needs no database."""
+    from src.db.migrate import run_migrations
+
+    try:
+        await run_migrations(pool)
+    except Exception as e:
+        if is_production():
+            logger.error("migrations failed, refusing to start: %s", e)
+            raise
+        logger.warning("could not run migrations, is Postgres up? %s", e)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     from src.embeddings.embedder import get_embedder, get_sparse_embedder
     from src.llm.llm_client import close_clients
     from src.tools.calendar_tools import close_http_client
     from src.db import pool as db
-    from src.db.migrate import run_migrations
     from src.indexing.worker import run_forever
 
     validate_env()
     await db.open_pool()
-    try:
-        await run_migrations(db.get_pool())
-    except Exception as e:
-        logger.warning("could not run migrations, is Postgres up? %s", e)
+    await apply_migrations(db.get_pool())
     try:
         await run_in_threadpool(get_embedder)
         await run_in_threadpool(get_sparse_embedder)
