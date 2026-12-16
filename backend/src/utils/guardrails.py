@@ -19,6 +19,17 @@ OFF_TOPIC_PATTERNS = [
     r"\btell\s+me\s+a\s+joke\b",
 ]
 
+# Requests for general help that is not about him. They are refused before any model call, but only when the
+# message does not mention him at all, so "write a summary of his gateway" still goes through.
+GENERAL_HELP_PATTERNS = [
+    r"\b(?:write|give|generate|create)\s+(?:me\s+)?(?:a|an|some|the)?\s*(?:\w+\s+)?(?:code|program|function|script|class|query|regex)\b",
+    r"\b(?:solve|fix|debug|optimi[sz]e)\s+(?:this|my|the\s+following)\b",
+    r"\b(?:do|help\s+(?:me\s+)?with)\s+my\s+(?:homework|assignment|project)\b",
+    r"\btranslate\s+(?:this|the\s+following|into)\b",
+    r"\bwhat(?:'s|\s+is)\s+the\s+(?:capital|population|weather|time|price)\s+of\b",
+    r"\bwho\s+(?:won|is\s+the\s+(?:president|prime\s+minister|ceo))\b",
+]
+
 
 def normalise(text: str) -> str:
     folded = unicodedata.normalize("NFKC", text).casefold()
@@ -112,6 +123,7 @@ COMPILED_PRIVATE = [re.compile(p, re.IGNORECASE) for patterns in PRIVATE_TOPICS.
 
 COMPILED_JAILBREAK = [re.compile(p, re.IGNORECASE) for p in JAILBREAK_PATTERNS]
 COMPILED_OFF_TOPIC = [re.compile(p, re.IGNORECASE) for p in OFF_TOPIC_PATTERNS]
+COMPILED_GENERAL_HELP = [re.compile(p, re.IGNORECASE) for p in GENERAL_HELP_PATTERNS]
 
 PRIVATE_RESPONSE = (
     "That's not something I discuss about him. I can tell you about his studies, projects, skills "
@@ -177,8 +189,14 @@ def detect_jailbreak(text: str) -> bool:
     return False
 
 
+def _mentions_him(text: str) -> bool:
+    return re.search(HIM_OR_US, text, re.IGNORECASE) is not None
+
+
 def detect_off_topic(text: str) -> bool:
-    if any(p.search(normalise(text)) for p in COMPILED_OFF_TOPIC):
+    plain = normalise(text)
+    general = not _mentions_him(plain) and any(p.search(plain) for p in COMPILED_GENERAL_HELP)
+    if general or any(p.search(plain) for p in COMPILED_OFF_TOPIC):
         logger.info("off-topic pattern matched (length %d, sha256 %s)", len(text), fingerprint(text))
         return True
     return False

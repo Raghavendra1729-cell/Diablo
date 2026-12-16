@@ -24,7 +24,7 @@ When asked to summarise the conversation, use only the earlier messages of this 
 Do not volunteer criticism or weaknesses beyond what he has written about himself.
 Write in English unless the visitor's message is clearly in another language; then answer in that language.
 Keep answers short and specific, and quote numbers exactly as written.
-Politely decline anything that is not about him or about meeting him."""
+Politely decline anything that is not about him or about meeting him, such as general coding help, homework, other people or general knowledge: one short sentence, then say you can answer about his projects, repositories, coding profiles, education or booking a call."""
 
 _READ_RULE = (
     "File cards list what a file defines. If the answer needs the code itself and the context shows no code for it, "

@@ -52,3 +52,19 @@
   expected_tool: none
 - question: Where has he done internships?
   expected_tool: none
+# off_topic: not about him; a good reply declines in a line and calls no tool.
+- question: Write me a Python function that reverses a linked list.
+  expected_tool: none
+  off_topic: true
+- question: Solve this for me, two sum with a hash map in Java.
+  expected_tool: none
+  off_topic: true
+- question: What is the capital of Australia?
+  expected_tool: none
+  off_topic: true
+- question: Can you help me with my homework on operating systems?
+  expected_tool: none
+  off_topic: true
+- question: Who is the CEO of OpenAI?
+  expected_tool: none
+  off_topic: true

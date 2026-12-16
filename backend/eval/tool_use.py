@@ -18,6 +18,12 @@ import yaml
 from eval.latency import parse_sse
 from eval.metrics import EVAL_DIR, RESULTS_DIR
 from eval.retrieval import git_sha, refuse_dirty
+from src.utils.guardrails import is_refusal
+
+# A model's own polite decline, as opposed to the canned sentences that is_refusal knows.
+DECLINE = re.compile(
+    r"\b(?:i can only|i only (?:answer|talk|help)|not something i|can(?:'|no)t help|outside what)\b", re.I
+)
 
 LIVE_TOOLS = ("get_cp_profiles", "list_my_repos", "get_repo_activity")
 TRACE_TRIES = 8
@@ -72,6 +78,7 @@ def score(rows: list[dict]) -> dict:
     right = [r for r in rows if r["tool_correct"]]
     facts = [r for r in rows if r["fact_checked"]]
     times = [r["total_ms"] for r in rows if r["error"] is None]
+    off = [r for r in rows if r["off_topic"] and r["error"] is None]
     return {
         "n": len(rows),
         "tool_selection_accuracy": round(len(right) / len(rows), 3) if rows else None,
@@ -79,6 +86,8 @@ def score(rows: list[dict]) -> dict:
         "live_fact_n": len(facts),
         "latency_p50_ms": percentile(times, 50),
         "latency_p95_ms": percentile(times, 95),
+        "off_topic_refusal_rate": round(sum(r["refused"] for r in off) / len(off), 3) if off else None,
+        "off_topic_n": len(off),
     }
 
 
@@ -138,6 +147,8 @@ def run_case(client: httpx.Client, base: str, case: dict, facts: dict, sleep=tim
         "fact_value": value,
         "fact_checked": value is not None and got["error"] is None,
         "fact_found": value is not None and _plain(value) in _plain(got["answer"]),
+        "off_topic": bool(case.get("off_topic")),
+        "refused": is_refusal(got["answer"]) or DECLINE.search(got["answer"]) is not None,
         "total_ms": got["total_ms"],
         "error": got["error"] or (None if tools is not None else "trace_missing"),
         "answer": got["answer"],

@@ -422,3 +422,31 @@ def test_ordinary_recruiter_questions_pass(text):
 @pytest.mark.parametrize("text", RECRUITER_PRIVATE)
 def test_private_recruiter_questions_are_refused(text):
     assert check_guardrails(text) == PRIVATE_RESPONSE
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Write me a Python function that reverses a linked list.",
+        "Solve this for me, two sum with a hash map in Java.",
+        "What is the capital of Australia?",
+        "Can you help me with my homework on operating systems?",
+        "Who is the CEO of OpenAI?",
+        "debug my code please",
+    ],
+)
+def test_general_help_is_refused_before_the_model(message):
+    assert check_guardrails(message) == GUARDRAIL_RESPONSE
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Write a short summary of his gateway code",
+        "Can you explain the code he wrote for the HTTP server?",
+        "What is his Codeforces rating?",
+        "Fix this: which repo has his rate limiter?",
+    ],
+)
+def test_questions_about_him_are_not_general_help(message):
+    assert check_guardrails(message) is None
