@@ -113,7 +113,7 @@ def test_include_paths_keep_only_matching_prefixes():
         "OPENAI_API_KEY=sk-proj-" + "a1B2_" * 6,
         "rzp_live_" + "A1b2C3d4E5f6G7",
         "rzp_test_" + "A1b2C3d4E5f6G7",
-        "MONGO_URL=mongodb+srv://admin:hunter2@cluster0.example.net/db",
+        "MONGO_URL=mongodb+srv://admin:" + "hunter2" + "@cluster0.example.net/db",
         "postgres://u:p@db.example.com:5432/app",
         "GROQ_API_KEY=gsk_" + "a1B2" * 6,
         "stripe = sk_live_" + "a1B2" * 6,
@@ -151,7 +151,7 @@ def test_ordinary_text_is_not_a_secret(text):
 def test_placeholder_passwords_in_connection_strings_are_not_secrets():
     assert not looks_like_secret("MONGODB_URI=mongodb+srv://username:password@cluster.mongodb.net/db")
     assert not looks_like_secret("postgres://user:<password>@localhost/db")
-    assert looks_like_secret("mongodb+srv://admin:Xk29fLq@cluster0.abc.mongodb.net")
+    assert looks_like_secret("mongodb+srv://admin:" + "Xk29fLq" + "@cluster0.abc.mongodb.net")
 
 
 @pytest.mark.parametrize(
