@@ -1,4 +1,6 @@
-name: diablo
+# Not "diablo": that is the project name of docker-compose.prod.yml on the VM. If both stacks ever ran on
+# one Docker host, the same project name would mix their containers and volumes.
+name: diablo-dev
 
 services:
   postgres:
@@ -8,7 +10,7 @@ services:
       POSTGRES_PASSWORD: diablo
       POSTGRES_DB: diablo
     ports:
-      - "${DIABLO_PG_PORT:-5434}:5432"
+      - "127.0.0.1:${DIABLO_PG_PORT:-5434}:5432"
     volumes:
       - diablo_pg:/var/lib/postgresql/data
     healthcheck:
@@ -20,7 +22,7 @@ services:
   qdrant:
     image: qdrant/qdrant:v1.12.6
     ports:
-      - "${DIABLO_QDRANT_PORT:-6335}:6333"
+      - "127.0.0.1:${DIABLO_QDRANT_PORT:-6335}:6333"
     volumes:
       - diablo_qdrant:/qdrant/storage
     healthcheck:
@@ -37,7 +39,7 @@ services:
     image: diablo:local
     command: ["uvicorn", "mock_llm:app", "--host", "0.0.0.0", "--port", "8300"]
     ports:
-      - "${DIABLO_MOCK_PORT:-8300}:8300"
+      - "127.0.0.1:${DIABLO_MOCK_PORT:-8300}:8300"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8300/health', timeout=4)"]
       interval: 10s
@@ -51,7 +53,7 @@ services:
         GIT_SHA: ${GIT_SHA:-dev}
     image: diablo:local
     ports:
-      - "${DIABLO_PORT:-8200}:8200"
+      - "127.0.0.1:${DIABLO_PORT:-8200}:8200"
     env_file:
       - path: backend/.env
         required: false

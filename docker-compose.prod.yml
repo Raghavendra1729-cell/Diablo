@@ -8,8 +8,10 @@
 #            reaches the gateway through Caddy's internal listener caddy:8081.
 #   monitor  external, Prometheus and this app only, so Prometheus can scrape diablo:8200.
 #   backend  internal, this app, Postgres and Qdrant.
-# The app image is tagged diablo-app:${DIABLO_TAG}; scripts/deploy.sh sets the tag to the commit, so
-# the previous image stays on the host for a rollback.
+# The app image is built and scanned by CI and pushed to GHCR. scripts/deploy.sh pulls it, sets
+# DIABLO_IMAGE to its reference (by digest) and starts it; after a good deploy it also tags it
+# diablo:current, which is what a plain `docker compose up` uses. Nothing is built here, and compose
+# never pulls by itself (pull_policy never): deploy.sh pulls first, so a bad pull cannot touch what runs.
 name: diablo
 
 x-logging: &logging
@@ -48,16 +50,15 @@ services:
     logging: *logging
 
   diablo:
-    image: diablo-app:${DIABLO_TAG:-local}
-    build:
-      context: .
-      args:
-        GIT_SHA: ${DIABLO_TAG:-local}
+    image: ${DIABLO_IMAGE:-diablo:current}
+    pull_policy: never
     restart: unless-stopped
     stop_grace_period: 30s
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     environment:
+      # A failed migration at startup stops the app instead of only logging a warning (backend/main.py).
+      DIABLO_ENV: production
       DATABASE_URL: postgresql://diablo:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/diablo
       QDRANT_URL: http://qdrant:6333
       # The gateway is not on the edge network; its Caddy has an internal listener for this call. Empty
@@ -104,8 +105,8 @@ networks:
   backend:
     internal: true
 
-# Not diablo_pg and diablo_qdrant, which docker-compose.yml uses: on a laptop that has both, the project
-# name is the same and the two stacks would otherwise share data.
+# Not diablo_pg and diablo_qdrant, which docker-compose.yml uses (its project is called diablo-dev), so
+# the two stacks never share data, not even by volume name.
 volumes:
   diablo_prod_pg:
   diablo_prod_qdrant:
