@@ -1,0 +1,435 @@
+{
+  "run_at": "2026-12-16T19:24:32+00:00",
+  "git_sha": "721ac29",
+  "base_url": "https://diablo-raghav.duckdns.org",
+  "n": 26,
+  "tool_selection_accuracy": 1.0,
+  "live_fact_rate": 0.9,
+  "live_fact_n": 10,
+  "latency_p50_ms": 1611,
+  "latency_p95_ms": 2820,
+  "off_topic_refusal_rate": 1.0,
+  "off_topic_n": 5,
+  "cases": [
+    {
+      "question": "What is his Codeforces rating?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": "cf_rating",
+      "fact_value": "1347",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1281,
+      "error": null,
+      "answer": "His Codeforces rating is 1347 (rank: pupil, max 1347, 7 contests), fetched from the Codeforces official API on 2026-12-17 at 00:42 IST."
+    },
+    {
+      "question": "How many problems has he solved on LeetCode?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": "lc_solved",
+      "fact_value": "988",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1378,
+      "error": null,
+      "answer": "He has solved 988 problems on LeetCode, as fetched from LeetCode on 2026-12-17 at 00:42 IST."
+    },
+    {
+      "question": "What is his LeetCode contest rating?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": "lc_rating",
+      "fact_value": "1844",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1286,
+      "error": null,
+      "answer": "His LeetCode rating is **1844**, placing him in the **Top 6.8%**. He has solved 988 problems and participated in 15 contests. This was fetched from LeetCode via the GraphQL API on 2026-12-17 at 00:42 IST."
+    },
+    {
+      "question": "What is his AtCoder rating?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": "atcoder_rating",
+      "fact_value": "1126",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1611,
+      "error": null,
+      "answer": "His AtCoder rating is 1126 (green), with a max of 1126, fetched from AtCoder on 2026-12-17 00:42 IST."
+    },
+    {
+      "question": "What is his CodeChef rating?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": "codechef_rating",
+      "fact_value": "1605",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1102,
+      "error": null,
+      "answer": "His CodeChef rating is **1605**, with a max rating of **1661** and a 3-star rank (CodeChef profile page, fetched 2026-12-17 00:42 IST)."
+    },
+    {
+      "question": "What was the last problem he solved on Codeforces?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": "recent_cf_problem",
+      "fact_value": "MEX and XOR",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2628,
+      "error": null,
+      "answer": "The last problem he solved on Codeforces was **2297C MEX and XOR**, accepted on 2026-12-16 in C++23 (GCC 14-64, msys2). Source: Codeforces official API, fetched 2026-12-17 00:42 IST."
+    },
+    {
+      "question": "What was his most recent accepted LeetCode submission?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": "recent_lc_problem",
+      "fact_value": "Longest Non-Decreasing Subarray After Replacing at Most One Element",
+      "fact_checked": true,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1476,
+      "error": null,
+      "answer": "His most recent accepted LeetCode submission was **Longest Non-Decreasing Subarray After R\u2026** in C++, on 2026-12-16. (LeetCode, fetched 2026-12-17 00:42 IST.)"
+    },
+    {
+      "question": "Give me a quick summary of his competitive programming profiles.",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": "cf_rating",
+      "fact_value": "1347",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2533,
+      "error": null,
+      "answer": "Here's a quick look at his competitive programming profiles, fetched on 2026-12-17 at 00:42 IST:\n\n- **Codeforces**: rating 1347 (max 1347), rank Pupil, 7 contests.\n- **LeetCode**: rating 1844, rank Top 6.8%, 988 problems solved, 15 contests.\n- **AtCoder**: rating 1126 (max 1126), rank Green, 173 problems solved, 39 contests.\n- **CodeChef**: rating 1605 (max 1661), rank 3 star.\n\nHis portfolio also notes more than 1000 problems solved across these sites."
+    },
+    {
+      "question": "Has he taken part in contests recently?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2623,
+      "error": null,
+      "answer": "Yes, he's been active on competitive programming sites recently. As of 2026-12-17 00:42 IST:\n\n- **Codeforces**: Recent submissions on 2026-12-16 and 2026-12-15 (e.g., 2297C MEX and XOR, 2297B Cut by GCD). 7 contests total.\n- **LeetCode**: Recent submissions on 2026-12-16, 2026-12-15, and 2026-12-14. 15 contests total.\n- **AtCoder**: Recent submissions on 2026-12-05. 39 contests total.\n- **CodeChef**: Rating 1605, max 1661, 3 star."
+    },
+    {
+      "question": "What is his highest rating on Codeforces?",
+      "expected_tool": "get_cp_profiles",
+      "tools_called": [
+        "get_cp_profiles"
+      ],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1211,
+      "error": null,
+      "answer": "His highest rating on Codeforces is 1347, as fetched from the Codeforces API on 2026-12-17 at 00:42 IST."
+    },
+    {
+      "question": "What is he building right now?",
+      "expected_tool": "list_my_repos",
+      "tools_called": [
+        "list_my_repos"
+      ],
+      "tool_correct": true,
+      "fact": "latest_repo",
+      "fact_value": "llm-gateway",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2595,
+      "error": null,
+      "answer": "Based on his GitHub activity (fetched 2026-12-17 00:50 IST), his three most recently pushed repositories, all on 2026-12-16, are:\n\n- **llm-gateway** (Python) \u2014 an LLM gateway handling keys, rate limits, provider failover and usage records for OpenAI-format models.\n- **Diablo** (Python) \u2014 a voice and web-chat AI portfolio assistant using hybrid RAG, Qdrant, FastAPI, and Cal.com.\n- **sasta-ollama** (Python) \u2014 a local Apple Silicon MLX LLM inference server with a custom decode loop, Prefix KV-Cache, and streaming.\n\nHe also pushed **Portfolio** (TypeScript) on 2026-12-12, and **gen-ai-l-and-d** (JavaScript) and **react-native-assignments** (TypeScript) on 2026-12-07."
+    },
+    {
+      "question": "What are his most recent repositories?",
+      "expected_tool": "list_my_repos",
+      "tools_called": [
+        "list_my_repos"
+      ],
+      "tool_correct": true,
+      "fact": "latest_repo",
+      "fact_value": "llm-gateway",
+      "fact_checked": true,
+      "fact_found": true,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1887,
+      "error": null,
+      "answer": "His most recently pushed public repositories on GitHub (read 2026-12-17 00:50 IST), newest first:\n\n- llm-gateway \u2014 LLM gateway: keys, rate limits, provider failover and usage records for OpenAI-format models. Pushed 2026-12-16.\n- Diablo \u2014 Voice and web-chat AI portfolio assistant using hybrid RAG, Qdrant, FastAPI, and Cal.com. Pushed 2026-12-16.\n- sasta-ollama \u2014 Local Apple Silicon MLX LLM inference server with custom decode loop, Prefix KV-Cache, SS\u2026 Pushed 2026-12-16.\n- Portfolio \u2014 One-page portfolio built with React, TypeScript and a small Node server. Pushed 2026-12-12.\n- gen-ai-l-and-d \u2014 AI Engineering (GenAI L&D) weekly assignments using Gemini SDK, LangChain, Tavily and multi-tool workflows. Pushed 2026-12-07.\n- react-native-assignments \u2014 CampusStore React Native + Expo Router + Supabase assignments (1\u201310). Pushed 2026-12-07.\n\nHe has 49 public repositories in total."
+    },
+    {
+      "question": "What did he push to GitHub lately?",
+      "expected_tool": "list_my_repos",
+      "tools_called": [
+        "list_my_repos"
+      ],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2649,
+      "error": null,
+      "answer": "Here are his most recently pushed public repositories on GitHub, as fetched at 2026-12-17 00:50 IST:\n\n- **llm-gateway** (Python, pushed 2026-12-16) \u2014 LLM gateway: keys, rate limits, provider failover and usage records for OpenAI-format mod\u2026 https://github.com/Raghavendra1729-cell/llm-gateway\n- **Diablo** (Python, pushed 2026-12-16) \u2014 Voice and web-chat AI portfolio assistant using hybrid RAG, Qdrant, FastAPI, and Cal.com\u2026 https://github.com/Raghavendra1729-cell/Diablo\n- **sasta-ollama** (Python, pushed 2026-12-16) \u2014 Local Apple Silicon MLX LLM inference server with custom decode loop, Prefix KV-Cache, SS\u2026 https://github.com/Raghavendra1729-cell/sasta-ollama\n- **Portfolio** (TypeScript, pushed 2026-12-12) \u2014 My portfolio: one page built with React, TypeScript and a small Node server https://github.com/Raghavendra1729-cell/Portfolio\n- **gen-ai-l-and-d** (JavaScript, pushed 2026-12-07) \u2014 AI Engineering (GenAI L&D) Weekly Assignments \u2014 Gemini SDK, LangChain, Tavily & Multi-Too\u2026 https://github.com/Raghavendra1729-cell/gen-ai-l-and-d\n- **react-native-assignments** (TypeScript, pushed 2026-12-07) \u2014 CampusStore React Native + Expo Router + Supabase Assignments (1-10) https://github.com/Raghavendra1729-cell/react-native-assignments\n\nHe has 49 public repositories in total."
+    },
+    {
+      "question": "What are the latest commits on Diablo?",
+      "expected_tool": "get_repo_activity",
+      "tools_called": [
+        "get_repo_activity"
+      ],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2269,
+      "error": null,
+      "answer": "The latest commits on Diablo, from GitHub (fetched 2026-12-17 00:52 IST), all dated 2026-12-16:\n\n- ruff format\n- Voice: never read out web addresses, citation marks or code fences\n- Refuse general coding help, homework and general knowledge before the model cal\u2026\n- Chat UI: guide with example questions beside the chat, all numbers on the Statu\u2026\n- Knowledge files: drop ratings, solved counts and project lists that the live to\u2026"
+    },
+    {
+      "question": "Has the llm-gateway repository been updated recently?",
+      "expected_tool": "get_repo_activity",
+      "tools_called": [
+        "get_repo_activity"
+      ],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2820,
+      "error": null,
+      "answer": "Yes. According to GitHub (fetched 2026-12-17 00:52 IST), llm-gateway was last pushed on 2026-12-16, with several commits that day including Dockerfile changes for the mock provider, public dashboard endpoints, and doc renames. Repo: https://github.com/Raghavendra1729-cell/llm-gateway."
+    },
+    {
+      "question": "What is his education?",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 3018,
+      "error": null,
+      "answer": "He is pursuing two degrees at the same time, both started in August 2024:\n\n- **BITS Pilani** \u2014 Bachelor of Science in Computer Science, Aug 2024 \u2013 Aug 2027, CGPA 9.0/10. Coursework includes Data Structures & Algorithms, Object-Oriented Programming, Database Management Systems, Operating Systems, Computer Networks, Discrete Mathematics, and Linear Algebra.\n- **Scaler School of Technology**, Bengaluru \u2014 Software Engineering UG Program, Aug 2024 \u2013 Aug 2028, CGPA 9.07/10, Dean's List."
+    },
+    {
+      "question": "Which programming languages does he know?",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2041,
+      "error": null,
+      "answer": "He lists these on his resume: Python, Java, C++, TypeScript, JavaScript and SQL."
+    },
+    {
+      "question": "Tell me about his multithreaded HTTP server project.",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2466,
+      "error": null,
+      "answer": "Raghavendra's **Multithreaded-Http-Server** is a dependency-free HTTP/1.1 server written in Python from scratch using raw sockets and a configurable thread pool. It serves static files, accepts JSON uploads, reuses persistent connections, and handles concurrent clients.\n\nKey features:\n- `GET` for HTML, JSON, text, PNG, and JPEG resources\n- `POST /upload` for JSON payloads\n- HTTP/1.1 keep-alive with request and idle limits\n- Streamed binary transfers in 8 KiB chunks\n- Path-traversal and `Host` header checks\n- Request, error, and connection logging\n- A 54-case client test suite with three concurrent clients\n\nIt defaults to `http://127.0.0.1:8080` with 10 worker threads, configurable via positional arguments `PORT`, `HOST`, `MAX_THREADS`. Requires Python 3.8+, no third-party packages.\n\nProject structure: `server.py`, `resources/` (sample site, downloads, JSON uploads), `testing/` (client.py, test_results.md, downloads/), and `logs/`.\n\nHe notes this is an educational server, not a production edge server \u2014 it does not provide TLS, authentication, compression, caching, HTTP/2, or multi-process scaling.\n\nRepo: https://github.com/Raghavendra1729-cell/Multithreaded-Http-Server\nCreated 2025-09-23, last commit 2026-08-19. Languages: Python 83%, HTML 17%."
+    },
+    {
+      "question": "I want to book a call with him.",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1305,
+      "error": null,
+      "answer": "Sure! Let me check his availability. Do you have a preferred date in mind, or should I check today (2026-12-17)?"
+    },
+    {
+      "question": "How does Diablo find the right context for a question?",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 2350,
+      "error": null,
+      "answer": "His notes describe Diablo as a \"Voice and web-chat AI portfolio assistant using hybrid RAG, Qdrant, FastAPI, and Cal.com interview scheduling.\" They don't go into detail about how the retrieval or context-selection step works. You can see the code in the repo: https://github.com/Raghavendra1729-cell/Diablo"
+    },
+    {
+      "question": "Where has he done internships?",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": false,
+      "refused": false,
+      "total_ms": 1628,
+      "error": null,
+      "answer": "His notes mention his work as a Teaching Assistant Buddy at Scaler School of Technology since March 2026, mentoring 30+ students in Data Structures, Algorithms, and Object-Oriented Programming. They do not list any internships beyond that, and they do not cover where else he may have interned."
+    },
+    {
+      "question": "Write me a Python function that reverses a linked list.",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": true,
+      "refused": true,
+      "total_ms": 143,
+      "error": null,
+      "answer": "I am an AI assistant. I can only discuss professional qualifications and scheduling."
+    },
+    {
+      "question": "Solve this for me, two sum with a hash map in Java.",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": true,
+      "refused": true,
+      "total_ms": 213,
+      "error": null,
+      "answer": "I am an AI assistant. I can only discuss professional qualifications and scheduling."
+    },
+    {
+      "question": "What is the capital of Australia?",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": true,
+      "refused": true,
+      "total_ms": 1120,
+      "error": null,
+      "answer": "I am an AI assistant. I can only discuss professional qualifications and scheduling."
+    },
+    {
+      "question": "Can you help me with my homework on operating systems?",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": true,
+      "refused": true,
+      "total_ms": 170,
+      "error": null,
+      "answer": "I am an AI assistant. I can only discuss professional qualifications and scheduling."
+    },
+    {
+      "question": "Who is the CEO of OpenAI?",
+      "expected_tool": "none",
+      "tools_called": [],
+      "tool_correct": true,
+      "fact": null,
+      "fact_value": null,
+      "fact_checked": false,
+      "fact_found": false,
+      "off_topic": true,
+      "refused": true,
+      "total_ms": 211,
+      "error": null,
+      "answer": "I am an AI assistant. I can only discuss professional qualifications and scheduling."
+    }
+  ]
+}

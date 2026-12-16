@@ -264,7 +264,7 @@ def _line(p: dict) -> str:
     text = f"{head}: {', '.join(facts) or 'no rating yet'}."
     if p["recent"]:
         items = [
-            f"{live.short(r['problem'], 40)} ({r['verdict']}, {r['lang'] or 'language unknown'}, {r['at'][:10]})"
+            f"{live.short(r['problem'], 90)} ({r['verdict']}, {r['lang'] or 'language unknown'}, {r['at'][:10]})"
             for r in p["recent"]
         ]
         text += " Recent: " + "; ".join(items) + "."
