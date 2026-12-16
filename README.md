@@ -34,7 +34,7 @@ docker compose up -d
 docker compose exec api python -m src.indexing.cli index-corpus eval/corpus.yaml
 ```
 
-Ports can be moved with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` and `DIABLO_MOCK_PORT` if something else is on 8200, 5434, 6335 or 8300. `docker compose down` stops it; add `-v` to drop the index too. [docs/RUNBOOK.md](docs/RUNBOOK.md) has the API-without-Docker setup, the settings and what to do when something fails. [docs/DEPLOY.md](docs/DEPLOY.md) covers putting it on a VM and watching it; that uses `docker-compose.prod.yml`, not the files above.
+Ports can be moved with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` and `DIABLO_MOCK_PORT` if something else is on 8200, 5434, 6335 or 8300. `docker compose down` stops it; add `-v` to drop the index too. [docs/RUNBOOK.md](docs/RUNBOOK.md) has the API-without-Docker setup, the settings and what to do when something fails. [docs/DEPLOY.md](docs/DEPLOY.md) covers putting it on a VM and watching it; that uses `docker-compose.prod.yml`, not the files above. How a commit reaches the VM, how it rolls back and what that does not give me is in [docs/DEPLOY.md, Deployment strategy](docs/DEPLOY.md#6-deployment-strategy).
 
 ## What it looks like
 

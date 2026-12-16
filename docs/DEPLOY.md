@@ -61,19 +61,24 @@ The gateway is the normal path (`GATEWAY_URL`, `GATEWAY_KEY`). If it is down and
 
 ### What CI does
 
-`.github/workflows/ci.yml` has a `docker` job. It builds the image as `diablo:ci` and then runs `aquasecurity/trivy-action` on it, pinned by commit, with `severity: CRITICAL,HIGH`, `ignore-unfixed: true`, `trivyignores: .trivyignore` and `exit-code: "1"`. So a fixable HIGH or CRITICAL finding in the image fails CI, and the deploy workflow only starts after CI passes.
+Two jobs in `.github/workflows/ci.yml` use `aquasecurity/trivy-action`, pinned by commit (v0.36.0), with `severity: CRITICAL,HIGH`, `ignore-unfixed: true`, `trivyignores: .trivyignore` and `exit-code: "1"`:
 
-That scan covers the image only. Nothing scans the source tree or the Dockerfile and Compose files yet (not in the repo yet); run those by hand, below. CI has not run yet because nothing is pushed.
+- `docker` builds the image as `diablo:ci` and scans it.
+- `trivy-repo` scans the checkout (`scan-type: fs`, `scanners: vuln,secret,misconfig`): `backend/requirements.txt`, `chat-ui/package-lock.json`, any secret committed in a file, and the Dockerfile.
+
+So a fixable HIGH or CRITICAL finding fails CI, and the deploy workflow only starts after CI passes. The misconfiguration scanner only reads the Dockerfile here. It does not read the Compose files, the Caddy template or the workflow files, so nothing scans those.
+
+New CVEs appear without any commit, so `.github/workflows/security-scan.yml` runs both scans again every Monday (and on demand from the Actions tab) on `main`. A failed scheduled run emails whoever last changed the cron line.
 
 ### Run it locally
 
-Trivy is installed on this machine. It is not light, so run it when nothing else heavy is running.
+Trivy is installed on this machine. It is not light, so run it when nothing else heavy is running. Run the repo scan in a fresh clone, because it also reads an `.env` or `node_modules` in the folder you run it from.
 
 ```
 docker build -t diablo:local --build-arg GIT_SHA=$(git rev-parse --short HEAD) .
 trivy image --severity HIGH,CRITICAL --ignore-unfixed diablo:local
-trivy fs --severity HIGH,CRITICAL .        # Python (requirements*.txt) and npm (package-lock.json) dependencies
-trivy config .                              # Dockerfile, Compose files, workflows
+docker run --rm -v "$PWD":/repo aquasec/trivy:latest fs --scanners vuln,secret,misconfig \
+  --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 /repo
 ```
 
 ### What to do with a finding
@@ -284,3 +289,32 @@ Not run, because it needs the real VM or the internet: Let's Encrypt certificate
 - Voice: `vapi_setup.py` has never been run, and no real Vapi call has been made.
 - Webhooks: tested with GitHub faked; `register_webhooks.py` has never run against GitHub and no real webhook is registered.
 - Monitoring: no alert has been delivered anywhere (there is no Alertmanager), and nothing has scraped a deployed Diablo.
+
+## 6. Deployment strategy
+
+How a commit gets onto the VM and what protects it on the way. This describes `scripts/deploy.sh` and `.github/workflows/deploy.yml` as they are written.
+
+1. **What can start a deploy.** `deploy.yml` runs when `CI` finishes successfully for a push to `main` in this repo, or by hand from `main`. A pull request or another branch never deploys. CI includes the tests, the eval gate, the image scan and the repo scan, so a commit that fails one of them is not deployed. The whole job is skipped until the repository variable `DEPLOY_ENABLED` is `true`.
+2. **Secrets.** The job runs in the `production` environment, and the ssh key, host, user and pinned host key are secrets of that environment; the workflow token is read-only and the ssh connection uses `StrictHostKeyChecking=yes`. On the VM the application secrets live only in `/srv/diablo/.env`; `deploy.sh` refuses to run unless that file has mode 600, and it never prints a value from it. Rules on the environment itself (only `main`, a required reviewer) are settings in GitHub, not something the repo can enforce.
+3. **One deploy at a time.** The `deploy` concurrency group has `cancel-in-progress: false`, so a second deploy waits for the first instead of cutting it off. The group is per repository, so a Diablo deploy and a gateway deploy can overlap on the VM.
+4. **Build from the exact commit, on the VM.** The workflow passes the full commit sha of the CI run, not "latest main". `deploy.sh` fetches, checks that commit out and builds the image as `diablo-app:<short sha>`, with the sha also baked in as `GIT_SHA`.
+5. **Replace the container.** `docker compose -f docker-compose.prod.yml up -d` recreates the app container with the new tag. Postgres and Qdrant keep running. The build is finished before this step, so the gap is the container swap plus its start-up.
+6. **Health gate.** The script waits up to 180 seconds (`WAIT_SECONDS`) for the container's health check to pass, and stops waiting early if the container exits or keeps restarting.
+7. **Smoke test on the VM.** From inside the container: `/health` and `/v1/status` must answer 200 (each retried five times), `/ready` must be 200 (the only exception is `--allow-empty-index` on the first deploy, which accepts a 503 caused by an empty Qdrant collection), and `/v1/status` must report the sha that was just deployed, so an old container that is still answering cannot pass.
+8. **Automatic rollback.** If the build, the start, the health gate or the smoke test fails, the script checks out the commit of the tag that was running before, starts that tag with `--no-build`, waits for health, runs the smoke test again and exits non-zero either way, so the workflow run is red. On a first deploy nothing was running, so there is nothing to roll back to.
+9. **After the app is up.** The script writes the metrics token for Prometheus and installs Diablo's site in the gateway's Caddy (`scripts/caddy-site.sh`). A failure there does not roll back, because it is not about the version; the script says what to fix.
+10. **Public check.** When the script succeeds, the workflow calls the public URL: `/health` with retries, `/ready`, and `/metrics` must answer 404. This check goes through Caddy and TLS, which the checks in step 7 do not. If it fails the run is red, but it does not roll back; only the script rolls back.
+11. **Scans.** The image and the repo files are scanned on every push in CI and again every week (section 2).
+
+### What this is not
+
+- It is not zero downtime and not blue/green. There is one VM and one app container. While the old container is stopped and the new one is not healthy yet, requests through Caddy fail. I have not measured how long that is; it is the start-up time of the app.
+- There is no registry. Images are built on the VM, so a rollback only works while the previous `diablo-app:<sha>` is still on the disk. Nothing removes old tags, but if I delete one or lose the VM, the way back is to check out the old commit and rebuild by hand. The build also uses the VM's CPU and memory while Diablo is serving.
+- There is no canary. Every request goes to the new version as soon as it is up.
+- Rollback is for code. The Postgres and Qdrant volumes are not rolled back (section 5, Rollback).
+
+### What I would change with more than one machine
+
+- Build the image once in CI and push it to a registry, then deploy it by digest. Every machine runs the same bytes, and a rollback means deploying the previous digest, not hoping an old tag is still on a disk.
+- Put the machines behind a load balancer and bring the new version up next to the old one: blue/green (switch all traffic after the new set passes its checks, keep the old set for a quick switch back) or canary (send a small share, compare error rate and latency from `/metrics`, then widen).
+- Write database migrations so the old code still works on the new schema (add first, remove later), because during a rollout both versions run against the same database and a code rollback cannot undo a migration.
