@@ -2,7 +2,7 @@ import hashlib
 import hmac
 import ipaddress
 
-from fastapi import Request
+from fastapi import Header, HTTPException, Request
 
 from src.config import settings
 from src.llm.llm_client import CallContext
@@ -28,12 +28,41 @@ def hash_visitor(value: str) -> str:
     return hashlib.sha256((settings.visitor_id_salt + value).encode()).hexdigest()[:16]
 
 
+def _bearer(authorization: str) -> str:
+    scheme, _, token = authorization.partition(" ")
+    return token.strip() if scheme.lower() == "bearer" else ""
+
+
+def require_admin(x_admin_key: str = Header(""), authorization: str = Header("")) -> None:
+    """The key comes in X-Admin-Key, or as a bearer token because Prometheus can only send Authorization."""
+    if not settings.admin_enabled:
+        raise HTTPException(404, "Not Found")
+    key = settings.admin_key.encode()
+    sent_header = hmac.compare_digest(x_admin_key.encode(), key)
+    sent_bearer = hmac.compare_digest(_bearer(authorization).encode(), key)
+    if not (sent_header or sent_bearer):
+        raise HTTPException(401, "Wrong admin key")
+
+
+def require_metrics(x_admin_key: str = Header(""), authorization: str = Header("")) -> None:
+    """/metrics only: the admin key as above, or METRICS_TOKEN as a bearer token. Nothing else takes the token."""
+    if not (settings.admin_enabled or settings.metrics_token_enabled):
+        raise HTTPException(404, "Not Found")
+    bearer = _bearer(authorization).encode()
+    if settings.admin_enabled:
+        key = settings.admin_key.encode()
+        if hmac.compare_digest(x_admin_key.encode(), key) or hmac.compare_digest(bearer, key):
+            return
+    if settings.metrics_token_enabled and hmac.compare_digest(bearer, settings.metrics_token.encode()):
+        return
+    raise HTTPException(401, "Wrong key")
+
+
 def vapi_authenticated(request: Request) -> bool:
     secret = settings.vapi_secret
     if not secret:
         return False
-    auth = request.headers.get("authorization", "")
-    bearer = auth.removeprefix("Bearer ").strip() if auth.startswith("Bearer ") else ""
+    bearer = _bearer(request.headers.get("authorization", ""))
     candidates = [bearer, request.headers.get("x-vapi-secret", "")]
     return any([hmac.compare_digest(c.encode(), secret.encode()) for c in candidates])
 

@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, Gauge, generate_latest
 from starlette.concurrency import run_in_threadpool
 
-from src.api.admin import require_metrics
+from src.api.deps import require_metrics
 from src.config import settings
 from src.db.pool import get_pool
 from src.vectordb.vector_store import check_collection_ready
