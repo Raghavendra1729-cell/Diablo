@@ -111,18 +111,20 @@ async def index_corpus(corpus_path: str) -> dict[str, IndexResult]:
 
 async def rebuild(now: bool) -> None:
     """Loads repos.yaml into Postgres and queues one full index job per enabled repo."""
+    from src.db import jobs
     from src.db import pool as db
     from src.db.migrate import run_migrations
     from src.indexing import worker
-    from src.services import admin_service
 
     entries = yaml.safe_load(REPOS_YAML.read_text())["repos"]
     await db.open_pool()
     try:
-        await run_migrations(db.get_pool())
+        pool = db.get_pool()
+        await run_migrations(pool)
         for entry in entries:
             enabled = entry.get("enabled", True)
-            await admin_service.upsert_repo(
+            repo = await worker.upsert_repo(
+                pool,
                 entry["repo"],
                 enabled,
                 entry.get("include_paths"),
@@ -130,10 +132,11 @@ async def rebuild(now: bool) -> None:
                 entry.get("own_work", False),
             )
             if enabled:
-                job_id = await admin_service.queue_full(entry["repo"])
+                async with pool.connection() as conn:
+                    job_id = await jobs.enqueue_full_once(conn, repo["id"])
                 print(f"{entry['repo']}: queued job {job_id}")
         if now:
-            while await worker.process_one(db.get_pool()):
+            while await worker.process_one(pool):
                 pass
     finally:
         await db.close_pool()

@@ -24,7 +24,6 @@ from src.db import events, jobs, repos, traces
 from src.db.migrate import run_migrations
 from src.indexing import github
 from src.indexing.indexer import IndexResult, apply_changes, index_repo_full
-from src.services import admin_service
 from src.vectordb import vector_store
 
 logger = logging.getLogger(__name__)
@@ -98,7 +97,12 @@ async def _fail(pool: AsyncConnectionPool, job: dict, repo: dict, error: Excepti
     async with pool.connection() as conn:
         enabled = (await repos.get_by_id(conn, repo["id"]))["enabled"]
     if not enabled:
+        # The repo was switched off while the job ran. Its points go, and the job ends here: a retry would
+        # index a repo nobody wants, and the repo row must not say failed.
         await asyncio.to_thread(vector_store.delete_repo, repo["full_name"])
+        async with pool.connection() as conn:
+            await jobs.fail(conn, job, "repo disabled")
+        return
     async with pool.connection() as conn:
         if job["attempts"] >= settings.index_max_attempts or isinstance(error, github.TreeTruncated):
             if await jobs.fail(conn, job, message):
@@ -173,6 +177,35 @@ async def reconcile(pool: AsyncConnectionPool) -> int:
     return behind
 
 
+def _needs_reindex(before: dict | None, after: dict) -> bool:
+    if before is None or not before["enabled"]:
+        return True
+    return any(before[k] != after[k] for k in ("include_paths", "third_party_paths", "own_work"))
+
+
+async def upsert_repo(
+    pool: AsyncConnectionPool,
+    full_name: str,
+    enabled: bool,
+    include_paths: list[str] | None,
+    third_party_paths: list[str] | None = None,
+    own_work: bool = False,
+) -> dict:
+    """Insert or update a repo row, clearing its index on disable or queuing a full index when needed."""
+    async with pool.connection() as conn:
+        before = await repos.get(conn, full_name)
+        if before:
+            full_name = before["full_name"]
+        repo = await repos.upsert(conn, full_name, enabled, include_paths, third_party_paths, own_work)
+        if not enabled:
+            await jobs.cancel_queued(conn, repo["id"], "repo disabled")
+            await asyncio.to_thread(vector_store.delete_repo, full_name)
+            await repos.clear_indexed(conn, repo["id"])
+        elif _needs_reindex(before, repo):
+            await jobs.enqueue_full_once(conn, repo["id"])
+    return repo
+
+
 def _created_after(facts: dict, since: str) -> bool:
     created = facts.get("created_at")
     return bool(created) and datetime.fromisoformat(created) > datetime.fromisoformat(since)
@@ -196,7 +229,7 @@ async def discover_repos(pool: AsyncConnectionPool) -> int:
         if not _created_after(facts, settings.discover_repos_since):
             continue
         try:
-            await admin_service.upsert_repo(facts.get("full_name") or key, True, None)
+            await upsert_repo(pool, facts.get("full_name") or key, True, None)
             added += 1
         except Exception:
             logger.exception("could not add the new repo %s", key)

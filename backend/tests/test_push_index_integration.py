@@ -534,6 +534,9 @@ def test_a_failure_after_the_repo_was_disabled_removes_its_points(pg, embed, sto
     monkeypatch.setattr(worker, "apply_changes", write_disable_crash)
     pgdb.run(worker.process_one)
     assert vector_store.repo_payloads("me/demo") == []
+    job = pgdb.query("select status, error from index_jobs")[0]
+    assert (job["status"], job["error"]) == ("failed", "repo disabled")
+    assert pgdb.query("select status from repos where id = %s", (repo,))[0]["status"] != "failed"
 
 
 def test_backoff_doubles_with_each_attempt(pg, embed, store, gh):

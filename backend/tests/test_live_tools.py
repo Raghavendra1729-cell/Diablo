@@ -12,7 +12,7 @@ from src.indexing import github, worker
 from src.llm.llm_client import CallContext
 from src.prompts.prompt_templates import build_system_prompt
 from src.schemas import ChatRequest
-from src.services import admin_service, chat_service, status_service
+from src.services import chat_service, status_service
 from src.tools import cp_tools, github_tools
 from src.retrieval.retriever import RetrievedChunk
 from tests.conftest import CONTEXT_CHUNK, tool_reply
@@ -599,6 +599,7 @@ def test_discovery_adds_only_new_non_fork_non_archived_repos_after_the_cutoff(mo
     ):
         facts |= entry
     added = []
+    seen_pool = FakePool()
 
     async def owner_repos(owner):
         return facts
@@ -606,13 +607,14 @@ def test_discovery_adds_only_new_non_fork_non_archived_repos_after_the_cutoff(mo
     async def all_names(conn):
         return [f"{OWNER}/known", f"{OWNER}/DISABLED"]
 
-    async def upsert_repo(full_name, enabled, include_paths, *rest):
+    async def upsert_repo(pool, full_name, enabled, include_paths, *rest):
+        assert pool is seen_pool
         added.append((full_name, enabled, include_paths))
 
     monkeypatch.setattr(github, "owner_repos", owner_repos)
     monkeypatch.setattr(worker.repos, "all_names", all_names)
-    monkeypatch.setattr(admin_service, "upsert_repo", upsert_repo)
-    assert run(worker.discover_repos(FakePool())) == 1
+    monkeypatch.setattr(worker, "upsert_repo", upsert_repo)
+    assert run(worker.discover_repos(seen_pool)) == 1
     assert added == [(f"{OWNER}/Fresh", True, None)]
 
 
@@ -634,14 +636,14 @@ def test_a_repo_that_cannot_be_added_does_not_stop_the_others(monkeypatch):
     async def all_names(conn):
         return []
 
-    async def upsert_repo(full_name, *rest):
+    async def upsert_repo(pool, full_name, *rest):
         if full_name.endswith("/A"):
             raise RuntimeError("database busy")
         added.append(full_name)
 
     monkeypatch.setattr(github, "owner_repos", owner_repos)
     monkeypatch.setattr(worker.repos, "all_names", all_names)
-    monkeypatch.setattr(admin_service, "upsert_repo", upsert_repo)
+    monkeypatch.setattr(worker, "upsert_repo", upsert_repo)
     assert run(worker.discover_repos(FakePool())) == 1 and added == [f"{OWNER}/B"]
 
 
