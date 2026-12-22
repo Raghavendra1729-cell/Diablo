@@ -154,7 +154,12 @@ def _fill_with_cards(chunks: list[RetrievedChunk], question: str) -> list[Retrie
 async def with_code(chunks: list[RetrievedChunk], question: str) -> list[RetrievedChunk]:
     if not chunks or chunks[0].kind == "profile":
         return chunks
-    result = await asyncio.to_thread(_fill_with_cards, chunks, question)
+    try:
+        result = await asyncio.to_thread(_fill_with_cards, chunks, question)
+    except Exception:
+        # Looking for more files to read is an extra. If the index cannot be asked, answer from what was found.
+        logger.exception("could not look for more file cards")
+        result = list(chunks)
     cards_at = [i for i, c in enumerate(result) if c.kind == "file_card"][:READ_COUNT]
     reads = await asyncio.gather(*(read_for_question(result[i], question) for i in cards_at), return_exceptions=True)
     for i, read in zip(cards_at, reads):

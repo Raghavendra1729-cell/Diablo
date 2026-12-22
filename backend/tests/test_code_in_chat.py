@@ -80,6 +80,15 @@ def test_free_read_slots_are_filled_with_cards_from_the_main_repo(reads, monkeyp
     assert sorted(reads) == ["a.py", "b.py"]
 
 
+def test_a_failed_search_for_more_cards_keeps_what_was_found(reads, monkeypatch):
+    def file_cards_in(repo, question, limit):
+        raise RuntimeError("qdrant is down")
+
+    monkeypatch.setattr(code_reader.retriever, "file_cards_in", file_cards_in)
+    doc, card = chunk("doc", "README.md"), chunk("file_card", "a.py", 2)
+    assert run([doc, card]) == [doc, code_of(card)]
+
+
 def test_two_cards_in_the_results_need_no_extra_search(reads, monkeypatch):
     def file_cards_in(repo, question, limit):
         raise AssertionError("searched")
