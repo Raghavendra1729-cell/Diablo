@@ -151,6 +151,18 @@ jobs:
         run: >-
           docker run --rm --entrypoint promtool -v "$PWD/monitoring:/m:ro"
           quay.io/prometheus/prometheus:v2.55.1 check rules /m/alerts.yml
+      # The site block is a template that scripts/caddy-site.sh fills in on the VM. Same Caddy version
+      # as the gateway's compose file runs, so a typo is caught here and not at deploy time.
+      - name: Caddy site block validates
+        run: |
+          site=$(mktemp)
+          sed "s|__ADDRESS__|diablo.example.com|" caddy-sites/diablo.caddy.template >"$site"
+          chmod 644 "$site"
+          docker run --rm -v "$site:/etc/caddy/Caddyfile:ro" mirror.gcr.io/library/caddy:2.11.9 \
+            caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+      - name: Workflow files (actionlint)
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo mirror.gcr.io/rhysd/actionlint:1.7.7 -color
 
   # Runs on a native arm64 runner because the VM is arm64: the image that is scanned here is the
   # image that is pushed and later pulled by digest on the VM. Nothing is built again at deploy time.

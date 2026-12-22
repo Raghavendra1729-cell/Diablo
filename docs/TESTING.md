@@ -12,7 +12,7 @@ No test or eval run needs a paid model (requirement N10: no test or CI job calls
 
 There is no automated browser test: the frontend tests render components in jsdom, and nothing drives the built UI against the running backend in a real browser.
 
-CI also runs ruff check, ruff format --check, eslint, tsc, the eval gate, a `checks` job (shellcheck on `scripts/*.sh`, `docker compose -f docker-compose.prod.yml config -q`, `promtool check rules` on the alert rules), a Trivy scan of the repository, and a Trivy scan of the built image that fails on fixed high or critical findings. The image is pushed only after all of them pass ([DEPLOYMENT.md](DEPLOYMENT.md#the-pipeline)).
+CI also runs ruff check, ruff format --check, eslint, tsc, the eval gate, a `checks` job (shellcheck on `scripts/*.sh`, `docker compose -f docker-compose.prod.yml config -q`, `promtool check rules` on the alert rules, `caddy validate` on the site block, actionlint on the workflow files), a Trivy scan of the repository, and a Trivy scan of the built image that fails on fixed high or critical findings. The image is pushed only after all of them pass ([DEPLOYMENT.md](DEPLOYMENT.md#the-pipeline)).
 
 **Never point the integration tests at a database that matters.** They drop and recreate the `public` schema of `DATABASE_URL`, and the default is the compose Postgres on 5434. I give them a throwaway Postgres container, because I once ran them against the Postgres of the running stack and lost its rows ([incidents.md](incidents.md)). `load_dotenv` also reads `backend/.env`, so a `DATABASE_URL` there is used unless the command line sets one. Qdrant tests use their own `diablo_test_*` collections.
 
@@ -103,7 +103,7 @@ The push flow is tested with GitHub faked. Real webhooks were registered on 2026
 
 ## Deployment tests
 
-The deploy scripts (`scripts/deploy.sh`, `backup.sh`, `restore-test.sh`, `caddy-site.sh`) and the ssh dispatcher (`ops/vm-deploy` in the gateway repo) are not covered by pytest. CI only runs shellcheck on `scripts/*.sh`, `docker compose config` on the production file and `promtool` on the alert rules. What else I did, and what it showed:
+The deploy scripts (`scripts/deploy.sh`, `backup.sh`, `restore-test.sh`, `caddy-site.sh`) and the ssh dispatcher (`ops/vm-deploy` in the gateway repo) are not covered by pytest. CI only runs shellcheck on `scripts/*.sh`, `docker compose config` on the production file, `promtool` on the alert rules, `caddy validate` on the site block and actionlint on the workflows. What else I did, and what it showed:
 
 - **Fake `docker`.** I ran `deploy.sh` against a stand-in `docker` command to check its decisions without a real daemon. Those runs passed. The harness is a set of throwaway scripts of mine and is not committed in this repo.
 - **Real runs on the VM, 2026-12-16.** The first pull-by-digest deploy of Diablo took 41 s (the old build-on-the-VM way took about 5 minutes). Later forward deploys took 6 to 20 s. A commit older than the running one was refused with exit 3. A Diablo deploy printed "waiting for the deploy lock" and continued.
