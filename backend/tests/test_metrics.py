@@ -107,3 +107,24 @@ def test_made_up_methods_do_not_become_label_values(client):
         if "method" in s.labels
     }
     assert "BREW" not in methods
+
+
+def test_a_request_the_client_dropped_before_any_response_is_499_not_500():
+    import asyncio
+
+    from src.api.middleware import RequestContextMiddleware
+
+    async def app(scope, receive, send):
+        raise asyncio.CancelledError
+
+    async def call():
+        scope = {"type": "http", "method": "GET", "path": "/gone", "headers": []}
+        with pytest.raises(asyncio.CancelledError):
+            await RequestContextMiddleware(app)(scope, None, None)
+
+    labels = {"method": "GET", "route": "unmatched"}
+    before = value("diablo_http_requests_total", status="499", **labels)
+    errors = value("diablo_http_requests_total", status="500", **labels)
+    asyncio.run(call())
+    assert value("diablo_http_requests_total", status="499", **labels) == before + 1
+    assert value("diablo_http_requests_total", status="500", **labels) == errors

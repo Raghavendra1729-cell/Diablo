@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import re
 import time
@@ -11,6 +12,7 @@ logger = logging.getLogger(__name__)
 
 _VALID_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
+CLIENT_CLOSED = 499
 KNOWN_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
 HTTP_REQUESTS = Counter("diablo_http_requests", "HTTP requests", ["method", "route", "status"])
 HTTP_DURATION = Histogram(
@@ -48,17 +50,25 @@ class RequestContextMiddleware:
         client_id = incoming if _VALID_ID.fullmatch(incoming) else None
         token = request_id_var.set(request_id)
         status = 500
+        started_response = False
         started = time.perf_counter()
 
         async def send_with_id(message):
-            nonlocal status
+            nonlocal status, started_response
             if message["type"] == "http.response.start":
+                started_response = True
                 status = message["status"]
                 message["headers"] = [*message.get("headers", []), (b"x-request-id", request_id.encode())]
             await send(message)
 
         try:
             await self.app(scope, receive, send_with_id)
+        except asyncio.CancelledError:
+            # The client went away before any response started. That is not a server error, so it is
+            # counted and logged as 499 (the code nginx uses for "client closed the request").
+            if not started_response:
+                status = CLIENT_CLOSED
+            raise
         finally:
             seconds = time.perf_counter() - started
             method = scope["method"] if scope["method"] in KNOWN_METHODS else "OTHER"
