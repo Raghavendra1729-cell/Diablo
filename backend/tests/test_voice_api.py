@@ -6,6 +6,7 @@ import time
 from datetime import datetime
 
 import httpx
+from prometheus_client import REGISTRY
 import pytest
 
 from src.api.errors import SPOKEN_SLOW
@@ -411,6 +412,24 @@ def test_deadline_with_nothing_said_speaks_the_slow_line(client, model, monkeypa
     assert time.monotonic() - started < 3
     assert resp.status_code == 200
     assert resp.json()["choices"][0]["message"]["content"] == SPOKEN_SLOW
+
+
+def timeouts_counted() -> float:
+    return REGISTRY.get_sample_value("diablo_chat_requests_total", {"outcome": "timeout", "kind": "none"}) or 0.0
+
+
+def test_a_turn_that_passes_the_deadline_is_counted_as_a_timeout(client, model, monkeypatch):
+    monkeypatch.setattr(settings, "voice_turn_deadline_s", 0.3)
+    model.route.mock(
+        side_effect=lambda request: httpx.Response(
+            200, stream=SlowBody(b"", b"", None), headers={"content-type": "text/event-stream"}
+        )
+    )
+    before = timeouts_counted()
+    vapi(client, [user("What does he build?")])
+    assert timeouts_counted() == before + 1
+    vapi(client, [user("What does he build?")], stream=True)
+    assert timeouts_counted() == before + 2
 
 
 def test_deadline_with_nothing_said_speaks_the_slow_line_when_streaming(client, model, monkeypatch):

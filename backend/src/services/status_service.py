@@ -116,8 +116,8 @@ async def _gateway_state() -> dict:
                 result = {"state": "up", "providers": providers}
     except httpx.HTTPError:
         result["state"] = "down"
-    except Exception:
-        pass
+    except Exception as e:
+        logger.warning("could not read the gateway status reply: %s", e)
     _gateway_cache = (now, result)
     return result
 

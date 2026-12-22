@@ -76,6 +76,13 @@ def _failed(ctx, error: Exception) -> str:
     return spoken_error(error)
 
 
+def _timed_out(ctx) -> None:
+    """The caller has waited the whole turn deadline. Without this a slow turn would leave no log line, no trace
+    and no count, because the answer task is cancelled and never reports by itself."""
+    logger.warning("voice turn passed the deadline of %ss", settings.voice_turn_deadline_s)
+    trace_service.record_error(ctx, "timeout")
+
+
 async def _next(queue: asyncio.Queue, deadline: float):
     left = deadline - asyncio.get_running_loop().time()
     try:
@@ -104,6 +111,7 @@ async def _spoken_turn(chat_req: ChatRequest, ctx) -> AsyncIterator[str]:
         while True:
             item = await _next(queue, deadline)
             if item is None:
+                _timed_out(ctx)
                 if not spoken:
                     yield SPOKEN_SLOW
                 return
@@ -120,7 +128,9 @@ async def _spoken_turn(chat_req: ChatRequest, ctx) -> AsyncIterator[str]:
                     logger.exception("could not record the voice trace")
                 text = stripper.finish() if spoken else strip_voice_markdown(value.response.response)
             else:
-                text = stripper.finish() + (_failed(ctx, value) if not spoken else "")
+                # The error is always logged and counted; it is only spoken when nothing was said yet.
+                apology = _failed(ctx, value)
+                text = stripper.finish() + ("" if spoken else apology)
             yield text
             return
     finally:
@@ -133,6 +143,7 @@ async def _completed_turn(chat_req: ChatRequest, ctx) -> str:
     try:
         outcome = await asyncio.wait_for(answer(chat_req, ctx), settings.voice_turn_deadline_s)
     except asyncio.TimeoutError:
+        _timed_out(ctx)
         return SPOKEN_SLOW
     except Exception as e:
         return _failed(ctx, e)
