@@ -4,6 +4,7 @@ import re
 import unicodedata
 
 from src.config import BASE_DIR
+from src.schemas import Message
 
 logger = logging.getLogger(__name__)
 
@@ -220,3 +221,19 @@ def check_guardrails(user_message: str) -> str | None:
     if detect_private(user_message):
         return PRIVATE_RESPONSE
     return None
+
+
+def screen_history(history: list[Message]) -> list[Message]:
+    """Earlier turns come from the client, so nothing in them is trusted and nothing in them can get the
+    current message refused. A user turn the checks would refuse is left out with the replies after it,
+    whatever those say. A reply that tries to override the rules is left out."""
+    kept: list[Message] = []
+    dropping = False
+    for m in history:
+        if m.role == "user":
+            dropping = check_guardrails(m.content) is not None
+            if not dropping:
+                kept.append(m)
+        elif not dropping and not detect_jailbreak(m.content):
+            kept.append(m)
+    return kept

@@ -10,6 +10,7 @@ import pytest
 from src.config import settings
 from src.llm.llm_client import CallContext
 from src.llm.schemas import BookMeetingCall
+from src.retrieval.citations import backing
 from src.retrieval.retriever import RetrievedChunk
 from src.schemas import ChatRequest
 from src.services import booking, chat_service
@@ -884,29 +885,29 @@ PROFILE_README = _chunk("Raghavendra1729-cell")
 
 def test_shown_sources_are_the_repos_the_answer_names_and_his_notes_when_no_repo_is():
     chunks = [NOTE, SERVER, OTHER, PROFILE_README]
-    assert chat_service._backing(chunks, "The Multithreaded HTTP Server has 54 tests.") == [SERVER]
-    assert chat_service._backing(chunks, "His email is in his notes.") == [NOTE]
-    assert chat_service._backing(chunks, "See github.com/Raghavendra1729-cell for more.") == [NOTE]
+    assert backing(chunks, "The Multithreaded HTTP Server has 54 tests.") == [SERVER]
+    assert backing(chunks, "His email is in his notes.") == [NOTE]
+    assert backing(chunks, "See github.com/Raghavendra1729-cell for more.") == [NOTE]
 
 
 def test_a_repo_said_in_a_shorter_form_or_in_another_case_keeps_its_sources():
     chunks = [NOTE, SERVER, OTHER]
-    assert chat_service._backing(chunks, "The HTTP server uses a thread pool.") == [SERVER]
-    assert chat_service._backing(chunks, "LOST AND FOUND has chat.") == [OTHER]
+    assert backing(chunks, "The HTTP server uses a thread pool.") == [SERVER]
+    assert backing(chunks, "LOST AND FOUND has chat.") == [OTHER]
 
 
 def test_a_file_the_answer_cites_keeps_its_repo():
     code = RetrievedChunk(SERVER.repo, "server.py", "a" * 40, 1, 80, "code", "", 0.5, 1)
     chunks = [NOTE, SERVER, code, OTHER]
-    assert chat_service._backing(chunks, "In server.py a ThreadPoolExecutor takes each connection.") == [SERVER, code]
-    assert chat_service._backing(chunks, "See the README.md for more.") == [NOTE]
+    assert backing(chunks, "In server.py a ThreadPoolExecutor takes each connection.") == [SERVER, code]
+    assert backing(chunks, "See the README.md for more.") == [NOTE]
 
 
 def test_a_repo_the_question_names_keeps_its_sources_when_the_answer_says_only_it():
     chunks = [NOTE, SERVER, OTHER]
     answer = "The README states it keeps connections alive."
-    assert chat_service._backing(chunks, answer) == [NOTE]
-    assert chat_service._backing(chunks, answer, "How does his HTTP server work? Does it keep alive?") == [SERVER]
+    assert backing(chunks, answer) == [NOTE]
+    assert backing(chunks, answer, "How does his HTTP server work? Does it keep alive?") == [SERVER]
 
 
 def test_a_follow_up_shows_the_repo_of_the_question_before_it(client, model, monkeypatch):
@@ -929,11 +930,11 @@ def test_a_note_is_shown_next_to_a_repo_only_when_the_answer_has_words_from_it_a
     )
     server = RetrievedChunk(SERVER.repo, "README.md", "a" * 40, 1, 9, "doc", "a thread pool server", 0.5, 1)
     answer = "The HTTP server uses a thread pool. He studies at Scaler in Bengaluru with a CGPA of 9.07."
-    assert chat_service._backing([used, unused, server], answer) == [used, server]
+    assert backing([used, unused, server], answer) == [used, server]
 
 
 def test_all_sources_are_shown_when_the_filter_would_leave_none():
-    assert chat_service._backing([SERVER, OTHER], "It uses a thread pool.") == [SERVER, OTHER]
+    assert backing([SERVER, OTHER], "It uses a thread pool.") == [SERVER, OTHER]
 
 
 @pytest.mark.parametrize(

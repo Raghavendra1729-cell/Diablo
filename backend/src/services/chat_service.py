@@ -18,8 +18,8 @@ from src.llm.output_parser import parse_tool_call
 from src.llm.reply_stream import ReplyStream
 from src.llm.schemas import ToolCallSchema
 from src.prompts.prompt_templates import build_messages, tool_result_message
+from src.retrieval.citations import backing, sources_for
 from src.retrieval.code_reader import with_code
-from src.retrieval.names import repos_mentioned_in
 from src.retrieval.query import rewrite
 from src.retrieval.retriever import RetrievedChunk, repo_names, search_for_answer
 from src.schemas import ChatRequest, ChatResponse, Message
@@ -29,7 +29,7 @@ from src.tools.base import ToolResult
 from src.tools.calendar_tools import IST, today_ist
 from src.tools.tool_executor import LIVE_TOOLS, TOOLS, available_tools, execute_tool
 from src.utils.email_normalizer import extract_from_message, llm_fallback, wants_email_fix
-from src.utils.guardrails import check_guardrails, detect_jailbreak, reply_kind
+from src.utils.guardrails import check_guardrails, reply_kind, screen_history
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,6 @@ NOT_FOUND_REPLY = "I could not find that."
 RETRY_WITHOUT_TOOLS = "That tool call was not valid. Answer the visitor's question from the context, without tools."
 BAD_TOOL_REPLY = "I could not do that step. Could you say it again?"
 EMPTY_REPLY = "I could not put an answer together. Could you ask it another way?"
-NOTE_OWN_TERMS = 3
 INDEX_INFO_TIMEOUT_S = 1
 
 _bookings: set[asyncio.Task] = set()
@@ -128,66 +127,6 @@ class _Speaker:
     @property
     def text(self) -> str:
         return "".join(self._parts).strip()
-
-
-def _source(c: RetrievedChunk) -> dict:
-    return {
-        "repo": c.repo,
-        "path": c.path,
-        "sha": c.sha,
-        "start_line": c.start_line,
-        "end_line": c.end_line,
-        "url": c.url,
-        "score": c.score,
-        "kind": c.kind,
-        "origin": c.origin,
-    }
-
-
-def _cites_file(answer: str, path: str) -> bool:
-    name = path.rsplit("/", 1)[-1].lower()
-    generic = name.startswith(("readme", "index.", "__init__", "main."))
-    return "." in name and len(name) >= 6 and not generic and name in answer.lower()
-
-
-def _note_terms(text: str) -> set[str]:
-    return {w for w in re.findall(r"[a-z0-9][a-z0-9.+#@/-]{3,}", text.lower())}
-
-
-def _note_is_used(note: RetrievedChunk, answer_terms: set[str], repo_terms: set[str]) -> bool:
-    return len((answer_terms & _note_terms(note.text)) - repo_terms) >= NOTE_OWN_TERMS
-
-
-def _backing(
-    chunks: list[RetrievedChunk], answer: str, asked: str = "", show_all_if_none: bool = True
-) -> list[RetrievedChunk]:
-    """The chunks shown under an answer: every chunk of a repo the answer or the question names (in any case,
-    or by a shorter spoken form like "HTTP server"; for a follow-up the questions before it count too, so
-    "does it ..." keeps the repo it is about) or whose file the answer cites by name ("server.py"). A chunk
-    of his notes is shown when no repo is, or when the answer has words that only that note has. Everything
-    when that would leave nothing, unless show_all_if_none is off (an answer from a live tool is not backed by
-    chunks that nothing in it names)."""
-    repos = sorted({c.repo for c in chunks if c.short_repo.lower() != c.repo.split("/")[0].lower()})
-    named = set(repos_mentioned_in(f"{asked}\n{answer}", repos))
-    named |= {c.repo for c in chunks if c.kind != "profile" and _cites_file(answer, c.path)}
-    from_repos = [c for c in chunks if c.kind != "profile" and c.repo in named]
-    notes = [c for c in chunks if c.kind == "profile"]
-    if from_repos:
-        answer_terms = _note_terms(answer)
-        repo_terms = set().union(*(_note_terms(c.text) for c in from_repos))
-        notes = [c for c in notes if _note_is_used(c, answer_terms, repo_terms)]
-    kept = [c for c in chunks if c in notes or c in from_repos]
-    return kept or (chunks if show_all_if_none else [])
-
-
-def _sources(chunks: list[RetrievedChunk]) -> list[dict]:
-    seen, sources = set(), []
-    for c in chunks:
-        key = (c.repo, c.path, c.start_line, c.end_line)
-        if key not in seen:
-            seen.add(key)
-            sources.append(_source(c))
-    return sources
 
 
 async def _fix_spoken_email(question: str, ctx: CallContext) -> str:
@@ -419,22 +358,6 @@ async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock:
     return ChatResponse(response=speaker.text, ui=ui, truncated=turn.truncated)
 
 
-def _screen(history: list[Message]) -> list[Message]:
-    """Earlier turns come from the client, so nothing in them is trusted and nothing in them can get the
-    current message refused. A user turn the checks would refuse is left out with the replies after it,
-    whatever those say. A reply that tries to override the rules is left out."""
-    kept: list[Message] = []
-    dropping = False
-    for m in history:
-        if m.role == "user":
-            dropping = check_guardrails(m.content) is not None
-            if not dropping:
-                kept.append(m)
-        elif not dropping and not detect_jailbreak(m.content):
-            kept.append(m)
-    return kept
-
-
 async def answer(
     req: ChatRequest,
     ctx: CallContext,
@@ -446,7 +369,7 @@ async def answer(
 
     t = time.perf_counter()
     blocked = check_guardrails(req.message)
-    history = [] if blocked else _screen(req.history)
+    history = [] if blocked else screen_history(req.history)
     clock.add("guardrails", t)
     if blocked:
         if on_stage:
@@ -465,10 +388,10 @@ async def answer(
     kind = reply_kind(response.response)
     asked = rewrite(prep.question, req.history[-settings.history_limit :], [])
     live = any(t["name"] in LIVE_TOOLS for t in prep.tools)
-    shown = _backing(prep.chunks, response.response, asked, show_all_if_none=not live) if kind == "answer" else []
+    shown = backing(prep.chunks, response.response, asked, show_all_if_none=not live) if kind == "answer" else []
     return ChatOutcome(
         response=response,
-        sources=_sources(shown),
+        sources=sources_for(shown),
         context=prep.chunks,
         kind=kind,
         timings=clock.ms,
