@@ -5,8 +5,8 @@ from dataclasses import dataclass
 
 from src.embeddings.embedder import identifier_terms
 from src.indexing import cards, github
-from src.indexing.indexer import LOCAL_SHA
 from src.indexing.filters import MAX_FILE_BYTES, looks_like_secret
+from src.indexing.github import LOCAL_SHA
 from src.retrieval import retriever
 from src.retrieval.retriever import RetrievedChunk
 from src.vectordb import vector_store

@@ -9,6 +9,7 @@ from src.config import settings
 
 API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
+LOCAL_SHA = "HEAD"
 COMPARE_MAX_FILES = 300
 # Shorter than the hour between worker sweeps, so each sweep sees fresh repo lists.
 OWNER_REPOS_TTL_S = 300
@@ -60,6 +61,16 @@ def _client() -> httpx.AsyncClient:
         limits = httpx.Limits(max_connections=8)
         _shared = (loop, httpx.AsyncClient(headers=headers, timeout=httpx.Timeout(20, connect=10), limits=limits))
     return _shared[1]
+
+
+async def close_client() -> None:
+    global _shared
+    shared, _shared = _shared, None
+    if shared is not None and not shared[1].is_closed:
+        try:
+            await shared[1].aclose()
+        except RuntimeError:
+            pass  # the client belongs to an event loop that is already gone
 
 
 def _check(resp: httpx.Response) -> None:
@@ -114,7 +125,7 @@ async def repo_facts(repo: str) -> dict:
 
 
 async def owner_repos(owner: str) -> dict[str, dict]:
-    """Metadata of every public repo of the owner, by lowercase full name. One call, kept for ten minutes."""
+    """Metadata of every public repo of the owner, by lowercase full name. One call, kept for five minutes."""
     cached = _owner_repos_cache.get(owner)
     if cached and time.monotonic() - cached[0] < OWNER_REPOS_TTL_S:
         return cached[1]

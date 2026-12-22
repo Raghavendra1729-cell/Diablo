@@ -1,4 +1,5 @@
-"""The only module that writes to Qdrant."""
+"""Embeds repository files and cards and upserts them into Qdrant.
+Collection creation and whole-repo deletes also happen in worker and cli."""
 
 import asyncio
 import hashlib
@@ -13,7 +14,7 @@ from src.embeddings import embedder
 from src.indexing import cards, github
 from src.indexing.chunker import chunk_prose
 from src.indexing.filters import MAX_FILE_BYTES, is_indexable, looks_like_secret
-from src.indexing.github import FileChange
+from src.indexing.github import LOCAL_SHA, FileChange
 from src.vectordb import vector_store
 
 logger = logging.getLogger(__name__)
@@ -24,7 +25,6 @@ SECRET_SKIPS = Counter(
 
 FILE_CONCURRENCY = 8
 EMBED_BATCH = 32
-LOCAL_SHA = "HEAD"
 PROFILE_DIR = "backend/data/"
 
 
