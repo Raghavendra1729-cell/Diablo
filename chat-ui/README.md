@@ -13,6 +13,7 @@ npm run build      # tsc -b && vite build
 npm run lint
 npm run typecheck
 npm test
+npm run preview
 ```
 
 The built app calls same-origin paths, so the backend serves `dist/`.
@@ -25,7 +26,7 @@ A reply whose `done` event has a `kind` other than `answer` (a private matter, s
 
 All colours, font sizes and radii are tokens in `src/index.css`. Components use the token names (`bg-surface`, `text-muted`, `rounded-box`), never hex values. The same tokens have a dark set that switches with the system setting; there is no toggle.
 
-Motion is kept to four places: a pulsing dot while waiting for the first word, the caret while an answer streams, the source rows fading in when they arrive, and the side sheets sliding in. All of them turn off with reduced motion.
+Motion is kept to five places: a pulsing dot while waiting for the first word, the caret while an answer streams, the source rows fading in when they arrive, the side sheets sliding in (with a fading backdrop), and a spinner while checking open booking times. All of them turn off with reduced motion.
 
 States I designed for: waiting for the first word ("Searching his notes and repositories", then "Writing the answer"), rate limited (a yellow notice with the real reason and the wait), the model busy, an answer that ran too long, an error with Retry, offline or the server unreachable, an answer cut off or stopped (with Ask again), and the server waking up from a cold start (a line above the composer, and the composer stays usable). An answer that hits the length limit keeps its text and gets a short note; the backend marks it with `truncated` on the done event. Only the latest reply can be retried.
 
@@ -33,16 +34,16 @@ The conversation is kept in `sessionStorage` for the tab, so a reload brings it 
 
 If the status payload has `features.voice_number`, the side panel shows "Prefer to talk? Call ..." as a phone link. Without it, nothing is shown.
 
-The side panel on the right has three parts: example questions, a live snapshot of his coding profiles and latest push, and a short list of metrics (answers served, speed, tool calls, index freshness and the two evals). Every number comes from the API and a missing one shows as a dash. `/v1/status` refreshes every 60 s and `/v1/live` every 5 minutes, only while the tab is visible (`src/lib/polling.ts`). Below the `lg` breakpoint the panel opens from the Details button in the header.
+The side panel on the right lists what Diablo can do, the example questions, a note pointing to `/status`, and the voice line when configured. Below the `lg` breakpoint the panel opens from the Guide button in the header. On `/`, `/v1/status` is fetched once for the voice number. The live snapshot and metrics sit on `/status`, where every number comes from the API and a missing one shows as a dash. On `/status`, `/v1/status` and `/v1/index/status` refresh every 60 s and `/v1/live` every 5 minutes, only while the tab is visible (`src/lib/polling.ts`). `/ready` is polled every 5 s while starting or unreachable and every 60 s once ready.
 
 ## Layout
 
-- `src/api/` the only code that calls `fetch`: client, chat (SSE stream), trace, calendar, status
-- `src/lib/` pure functions: SSE parser, the chat message model and stream event handling (`chatMessage.ts`), history, response and source validation, source sorting, URLs, formatting
-- `src/hooks/` chat stream, readiness and status polling, index status, calendar, copy
-- `src/components/` chat (messages, source list, composer), the side sheet, trace drawer, side panel (example questions, live profiles from `/v1/live`, metrics from `/v1/status`), booking form, status sections
+- `src/api/` the only code that calls `fetch`: client, chat (SSE stream), trace, calendar, status, types
+- `src/lib/` SSE parser, the chat message model and stream event handling (`chatMessage.ts`), errors, history, `sessionStorage` persistence, response and source validation, source sorting, suggestions, polling intervals, page titles, URLs, formatting
+- `src/hooks/` chat stream, shared polling (`useFetched`), readiness, status, live profiles, index status, calendar, copy, document title
+- `src/components/` layout, header, error boundary, chat (messages, source list, composer), the side sheet, trace drawer, side panel (what Diablo can do, example questions, voice line), booking form, status and live sections
 - `src/pages/` ChatPage and StatusPage
 
 ## Accessibility
 
-Keyboard focus is a 2px accent outline everywhere. Enter sends, Shift+Enter adds a line, Escape stops a streaming answer, and New chat puts focus back in the composer. The keyboard hint is hidden on touch screens. The trace drawer and the mobile "Details" sheet are dialogs: focus moves in, Tab stays inside, Escape closes, and focus goes back to the button that opened them. Screen readers get one polite live region that says the stage and then "Answer ready" (or the error), instead of the whole token stream. Inputs are 16px so phones do not zoom in on focus. The page uses `100dvh`, the viewport resizes with the on-screen keyboard, and the composer and sheets keep clear of the phone's safe areas.
+Keyboard focus is a 2px accent outline everywhere. Enter sends, Shift+Enter adds a line, Escape stops a streaming answer, and New chat puts focus back in the composer. The keyboard hint is hidden on touch screens. The trace drawer and the mobile "Guide" sheet are dialogs: focus moves in, Tab stays inside, Escape closes, and focus goes back to the button that opened them. Screen readers get one polite live region that says the stage and then "Answer ready" (or the error), instead of the whole token stream. Inputs are 16px so phones do not zoom in on focus. The page uses `100dvh`, the viewport resizes with the on-screen keyboard, and the composer and sheets keep clear of the phone's safe areas.

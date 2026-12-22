@@ -82,7 +82,7 @@ No real-model answer run exists, so the answer thresholds in `thresholds.yaml` s
 ## Not measured
 
 - **Follow-up questions.** `backend/eval/retrieval.py` calls `search_for_answer` on each question alone, without the follow-up `rewrite`. The eval numbers do not say anything about the follow-up change (the repo name and last questions added to a short follow-up). `test_query_rewrite.py` only checks what the rewritten query looks like.
-- Answer quality with a real model, and push to searchable (both below).
+- Answer quality with a real model (above).
 - The UI in a real browser. No test opens one.
 
 ## Latency

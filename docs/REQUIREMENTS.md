@@ -26,7 +26,7 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 | F7 | Index to the head of the default branch: re-split changed docs, update the cards of changed, added and removed files, rebuild the repo card; fall back to a full index when the history does not line up |
 | F8 | Ignore a repeated webhook delivery |
 | F9 | Retry failed index jobs with a growing delay and show jobs that keep failing |
-| F10 | Keep a per-repo record of the indexed commit and time, and catch repos that fell behind with a daily sweep |
+| F10 | Keep a per-repo record of the indexed commit and time, find new public repos and catch repos that fell behind with an hourly sweep |
 | F11 | Run retrieval evals (hit rate and MRR at top 6 with intervals, on tune and holdout splits, plus a code read check) and an answer check (groundedness, refusals) from a question file |
 | F12 | Fail the build when holdout retrieval drops below the recorded run by more than a margin |
 | F13 | Public status page: freshness, eval numbers, latency, gateway health |

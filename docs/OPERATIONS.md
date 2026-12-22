@@ -39,7 +39,7 @@ The gateway repo has a scheduled workflow, `uptime.yml`, that every 30 minutes a
 | `diablo_index_jobs_total` | counter | `status` (`done`, `failed`, `retry`) | Index jobs that ended |
 | `diablo_push_to_searchable_seconds` | histogram | none, buckets 5 to 1800 s | Seconds from a push job queued to searchable |
 | `diablo_index_secret_skips_total` | counter | none | Files left out because they matched the secrets filter |
-| `diablo_chat_requests_total` | counter | `outcome` (`ok`, or the error code: `model_unavailable`, `model_busy`, `rate_limited`, `internal`, `cancelled`), `kind` (`answer`, `private`, `not_covered`, `off_topic`; `none` when the request failed) | Chat requests, web and voice |
+| `diablo_chat_requests_total` | counter | `outcome` (`ok`, or the error code: `model_unavailable`, `model_busy`, `rate_limited`, `internal`, `cancelled`, and `timeout` for a voice turn that passed its deadline), `kind` (`answer`, `private`, `not_covered`, `off_topic`; `none` when the request failed) | Chat requests, web and voice |
 | `diablo_first_token_seconds` | histogram | none, buckets 0.25 to 30 s | Seconds from the request to the first streamed token |
 | `diablo_answer_seconds` | histogram | none, buckets 0.5 to 60 s | Seconds from the request to the finished answer |
 | `diablo_retrieval_seconds` | histogram | none, buckets 0.05 to 5 s | Seconds spent retrieving context (not recorded for a blocked question) |
@@ -59,7 +59,9 @@ Which metric answers which question:
 | Is the slow part search or the model? | `diablo_retrieval_seconds` against `diablo_first_token_seconds` |
 | Is the model path healthy? | `diablo_llm_calls_total` by `outcome`, `diablo_llm_fallback_total`, `diablo_llm_fallback_refused_total` |
 | Do the live tools and booking work? | `diablo_tool_calls_total` by `tool` and `result` |
-| Is the index keeping up with pushes? | `diablo_index_jobs_total` by `status`, `diablo_push_to_searchable_seconds`, `diablo_webhooks_total` by `result` | Not measured: a per-channel split of requests (web or voice), model token counts, and the cost of a call. A request cancelled by the visitor is counted as `cancelled` but has no timing.
+| Is the index keeping up with pushes? | `diablo_index_jobs_total` by `status`, `diablo_push_to_searchable_seconds`, `diablo_webhooks_total` by `result` |
+
+Not measured: a per-channel split of requests (web or voice), model token counts, and the cost of a call. A request cancelled by the visitor is counted as `cancelled` but has no timing. The `ChatErrorRateHigh` alert leaves out `cancelled` and `rate_limited`, because a visitor pressing stop or hitting the limit is not a fault of the server.
 
 ### Who may read `/metrics`
 
@@ -93,7 +95,7 @@ docker run -d --name diablo-prometheus -p 127.0.0.1:9091:9090 --network monitor 
 
 ## Backups and restore
 
-- **What.** `scripts/backup.sh` dumps Diablo's Postgres with `pg_dump -Fc`, checks the file with `pg_restore --list`, and writes it with mode 600 to `/srv/backups/diablo/diablo-<UTC time>.dump`. Postgres holds the repo records, index jobs, webhook deliveries, traces and chat events.
+- **What.** `scripts/backup.sh` dumps Diablo's Postgres with `pg_dump -Fc`, checks the file with `pg_restore --list`, and writes it with mode 600 to `/srv/backups/diablo/diablo-<UTC time>.dump`. Postgres holds the repo records, index jobs, webhook deliveries and traces.
 - **When.** Cron on the VM at 03:30 for Diablo (03:15 for the gateway); the lines are in the gateway repo's `ops/crontab.example`, installed with `crontab`. `deploy.sh` also takes a dump tagged `pre-deploy` before a deploy that changes the migrations.
 - **How long.** Daily dumps are kept 14 days, `pre-deploy` dumps 30. Every run adds a line (UTC time, app, file, OK or FAILED, size or error) to `/srv/backups/backups.log`. Cron mails nothing, so I check that log.
 - **Where.** On the same VM. If the VM is lost, so are the dumps, unless I have copied them. Copying is manual: from my Mac, `rsync -av <my login>@diablo-raghav.duckdns.org:/srv/backups/ ~/vm-backups/`. This is a limit.
@@ -128,7 +130,7 @@ Caddy gets and renews the Let's Encrypt certificates for both host names and kee
 curl -X POST https://diablo-raghav.duckdns.org/admin/repos -H "X-Admin-Key: $ADMIN_KEY" -H 'content-type: application/json' -d '{"full_name":"owner/name"}'
 ```
 
-Adding or enabling a repo queues one full index. In the app container (`docker compose exec diablo ...`), `python -m src.indexing.cli index-repo OWNER/NAME` indexes one repo at the head of its default branch and writes its row in Postgres, and `record-indexed` writes the rows of repos in `repos.yaml` that are in Qdrant but have none. Five repos are in `repos.yaml` and not in the pinned eval corpus (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER); `rebuild` and `index-repo` index them, `index-corpus` never does. Use `third_party_paths` in `repos.yaml` for files that speak as or copy other people, and `own_work: true` for a fork that is my own project.
+Adding or enabling a repo queues one full index. In the app container (`docker compose exec diablo ...`), `python -m src.indexing.cli index-repo OWNER/NAME` indexes one repo at the head of its default branch and writes its row in Postgres, and `record-indexed` writes the rows of repos in `repos.yaml` that are in Qdrant but have none. Seven repos are in `repos.yaml` and not in the pinned eval corpus (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER, llm-gateway, sasta-ollama); `rebuild` and `index-repo` index them, `index-corpus` never does. Use `third_party_paths` in `repos.yaml` for files that speak as or copy other people, and `own_work: true` for a fork that is my own project.
 
 **Rebuild the whole index.**
 
@@ -139,7 +141,7 @@ python -m src.indexing.cli rebuild --now    # run them in this process and wait
 
 On the VM, `scripts/first-index.sh` runs `rebuild --now` inside the container and needs `GITHUB_TOKEN` in `.env`. Unchanged files are skipped by their blob sha, so a rebuild of an up-to-date index mostly makes GitHub calls. To start from empty, delete the collection in Qdrant first.
 
-**Webhook.** `backend/scripts/register_webhooks.py` creates the push webhook on every repo in `repos.yaml`, or updates an existing one with the current secret (GitHub never shows a stored secret, so this is also how to rotate it), pings it and prints GitHub's last response code. A ping GitHub did not get a 2xx for counts as failed and the script exits 1. `--check` creates and changes nothing. It needs `GITHUB_TOKEN` (here one that may manage webhooks, not the read-only one the server uses), `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`. It is tested against a fake GitHub only; I have never run it against GitHub.
+**Webhook.** `backend/scripts/register_webhooks.py` creates the push webhook on every repo in `repos.yaml`, or updates an existing one with the current secret (GitHub never shows a stored secret, so this is also how to rotate it), pings it and prints GitHub's last response code. A ping GitHub did not get a 2xx for counts as failed and the script exits 1. `--check` creates and changes nothing. It needs `GITHUB_TOKEN` (here one that may manage webhooks, not the read-only one the server uses), `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`. I ran it from my machine on 2026-12-17 to register push webhooks on every indexed repo; unit tests also run it against a fake GitHub.
 
 **Voice.** `backend/scripts/vapi_setup.py` (with `VAPI_API_KEY`, `VAPI_SECRET` and `PUBLIC_URL` set) creates the assistant, or updates it when `VAPI_ASSISTANT_ID` is set, with `model.url` = `PUBLIC_URL`, `X-Vapi-Secret` in the model headers and recording off. The same `VAPI_SECRET` must be on the server. I ran it against the live site and attached the assistant to the Vapi number. I have not made a real phone call or Vapi web call.
 
@@ -153,7 +155,7 @@ On the VM, `scripts/first-index.sh` runs `rebuild --now` inside the container an
 | A deploy run is red | The run's log; `ssh ... status`; `/srv/deploy/deploys.log` | Exit 1 means it already rolled back. Fix the cause and push again. Exit 3 means refused with nothing touched: read the message (pull failed, wrong image, older commit). Exit 2: see "If a rollback fails" in [DEPLOYMENT.md](DEPLOYMENT.md#deploy-and-roll-back-by-hand) |
 | App container fails after a deploy and the log shows a migration error | `docker compose logs diablo` | In production a failed migration stops the app. `deploy.sh` rolls back; the pre-deploy dump is in `/srv/backups/diablo` if the data needs restoring |
 | `/ready` is 503 | The `checks` in its body | Qdrant empty: run `scripts/first-index.sh` (or `rebuild --now`). Postgres down: `docker compose up -d postgres` |
-| Answers do not know a recent push | `/v1/index/status`, `GET /admin/jobs?status=failed` | Fix the cause (often the GitHub rate limit or a missing token), then `POST /admin/jobs/{id}/retry`. The daily sweep also queues repos that fell behind |
+| Answers do not know a recent push | `/v1/index/status`, `GET /admin/jobs?status=failed` | Fix the cause (often the GitHub rate limit or a missing token), then `POST /admin/jobs/{id}/retry`. The hourly sweep also queues repos that fell behind |
 | Webhook deliveries show 401 on GitHub | The webhook secret on both sides | Make them equal |
 | Webhook deliveries show 500 | Postgres | Start it. The next push or the sweep catches up; a redelivery of the same delivery id only returns `duplicate` |
 | Chat says `model_unavailable` | `/v1/status` `providers`; the gateway project (`cd /srv/gateway && docker compose ps`) | Diablo's direct fallback is off on the VM, so the gateway has to be up. Start it, and check `GATEWAY_KEY` is the key the gateway gave Diablo |

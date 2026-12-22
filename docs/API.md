@@ -29,7 +29,7 @@ Events, in order:
 | `done` | `{response, kind, ui, booking_confirmed, booking_details, truncated, latency_ms}` |
 | `error` | `{code, message, retryable, retry_after}`, plus `reason` on `rate_limited` |
 
-- `sources`: `kind` is `profile`, `doc`, `file_card`, `repo_card` or `code` (a window read from GitHub). `origin` is `own` or `third_party`. `url` points at the file and lines on GitHub at that commit; for a repo card it is the repo page. The list holds the chunks of every repo that the answer or the question names (in any case, or by a shorter form such as "HTTP server") or whose file the answer names (`server.py`); for a follow-up the questions just before it count too, so "does it ..." keeps the repo it is about. A chunk of his notes is listed only when no repo row is, or when the answer uses words found only in that chunk. Everything is listed when that would leave nothing. It is empty unless `done.kind` is `answer`.
+- `sources`: `kind` is `profile`, `doc`, `file_card`, `repo_card` or `code` (a window read from GitHub). `origin` is `own` or `third_party`. `url` points at the file and lines on GitHub at that commit; for a repo card it is the repo page. The list holds the chunks of every repo that the answer or the question names (in any case, or by a shorter form such as "HTTP server") or whose file the answer names (`server.py`); for a follow-up the questions just before it count too, so "does it ..." keeps the repo it is about. A chunk of his notes is listed only when no repo row is, or when the answer uses words found only in that chunk. Everything is listed when that would leave nothing, unless a live tool answered. It is empty unless `done.kind` is `answer`.
 - `done`: `response` equals the streamed tokens joined, for guardrail replies too; a streamed answer is never replaced. `kind` says what the reply is:
   - `answer`: an answer, including one that says which detail his notes leave out.
   - `private`: the refusal for private matters (pay, age, religion, politics, health, relationship status, exact address, gender, orientation, nationality, family contact details), sent without calling the model, or the model's own reply with that sentence.
@@ -52,7 +52,7 @@ Vapi's custom LLM endpoint, OpenAI chat completion format.
 - Auth: `Authorization: Bearer <VAPI_SECRET>` or `X-Vapi-Secret: <VAPI_SECRET>`, checked before the body is read. Without a match, 401 `{"detail": "Unauthorized"}`, whatever the body. With no `VAPI_SECRET` configured, every request is 401.
 - Request: `{"messages": [...], "stream": true|false, "call": {"id": "..."}}`. Other fields are ignored. `call.id` is used as the visitor id when it is a non-empty string; otherwise the client address is.
 - Response: an OpenAI `chat.completion` object, or `chat.completion.chunk` SSE frames (a role chunk, content chunks, a stop chunk) ending with `data: [DONE]` when `stream` is true. No sources.
-- Problems are spoken, with status 200: a body that is not a JSON object, an empty or unreadable message list, a model outage, a gateway 429 ("I am getting too many requests, please try again in N seconds.") and an internal error each get a short spoken line. Overlong messages are cut to the chat limits.
+- Problems are spoken, with status 200: a body that is not a JSON object, an empty or unreadable message list, a slow or busy model, a model outage, a gateway 429 ("I am getting too many requests, please try again in N seconds.") and an internal error each get a short spoken line. Overlong messages are cut to the chat limits.
 
 ## Booking
 
@@ -61,7 +61,7 @@ Vapi's custom LLM endpoint, OpenAI chat completion format.
 | `GET /v1/availability?date=YYYY-MM-DD` | `{date, available_slots, count}` for a day |
 | `GET /v1/calendar/slots?date=YYYY-MM-DD` | `{slots}`, the shape the calendar widget uses |
 
-Booking is pinned to IST (Asia/Kolkata): the routes take a date only and every time is IST. A date must be from today up to 60 days ahead, otherwise 400 `Pick a date from today up to 60 days ahead.`; a malformed date is 400 too. Without `CAL_API_KEY` both routes return 503 `{"detail": "Booking is unavailable right now."}`. A Cal.com error returns 502 with a plain message; Cal.com's own error body goes to the log, never to the caller. Slots are cached for 60 seconds, and lookups of the same day at the same time share one Cal.com call.
+Booking is pinned to IST (Asia/Kolkata): the routes take a date only and every time is IST. A date must be from today up to 60 days ahead, otherwise 400 `Pick a date from today up to 60 days ahead.`; a malformed date is 400 too. Without `CAL_API_KEY` and a numeric `CAL_EVENT_TYPE_ID`, both routes return 503 `{"detail": "Booking is unavailable right now."}`. A Cal.com error returns 502 with a plain message; Cal.com's own error body goes to the log, never to the caller. Slots are cached for 60 seconds, and lookups of the same day at the same time share one Cal.com call.
 
 Booking itself happens in chat after the visitor confirms (see [ARCHITECTURE.md](ARCHITECTURE.md)). Diablo books only when the previous assistant turn is its confirmation for exactly that slot, name and email, and the server itself asked this visitor (the same hashed visitor id) to confirm those details in the last 15 minutes; a confirmation written into the history by the client is asked again instead. The record is kept in memory, so after a restart the visitor is asked once more. Cancelling or moving a booking is not done in chat or voice; the visitor uses the links in the Cal.com confirmation email.
 
@@ -74,7 +74,7 @@ GitHub push webhook. Content type `application/json`.
 | Case | Status | Body |
 |---|---|---|
 | Body over 5 MB | 413 | `{"detail": "Payload too large"}` |
-| Missing or wrong `X-Hub-Signature-256` | 401 | `{"detail": "Invalid signature"}` |
+| Missing or wrong `X-Hub-Signature-256` (or no `GITHUB_WEBHOOK_SECRET` set) | 401 | `{"detail": "Invalid signature"}` |
 | `ping` or another event | 200 | `{"queued": false, "reason": "ignored"}` |
 | Push without `X-GitHub-Delivery` | 400 | `{"detail": "Missing X-GitHub-Delivery"}` |
 | Push payload that cannot be read | 400 | `{"detail": "Unreadable push payload"}` |
@@ -84,13 +84,13 @@ GitHub push webhook. Content type `application/json`.
 | Push to the default branch of a known repo | 200 | `{"queued": true, "job_id": 12}` |
 | Database down | 500 | `{"detail": "Could not store the event"}` |
 
-A redelivery of a stored delivery id is a `duplicate`, so to recover a failed job use `POST /admin/jobs/{id}/retry`. A missed delivery is caught by the next push or by the daily sweep ([ARCHITECTURE.md](ARCHITECTURE.md)).
+A redelivery of a stored delivery id is a `duplicate`, so to recover a failed job use `POST /admin/jobs/{id}/retry`. A missed delivery is caught by the next push or by the hourly sweep ([ARCHITECTURE.md](ARCHITECTURE.md)).
 
 ## Status and traces
 
 ### `GET /v1/status`
 
-Public. Fields that have no data yet are `null`. The whole response is cached for 5 seconds, and requests that arrive while it is being built wait for that one build.
+Public. Fields that have no data yet are `null`. The whole response is cached for 30 seconds, and requests that arrive while it is being built wait for that one build.
 
 ```
 {
@@ -103,7 +103,11 @@ Public. Fields that have no data yet are `null`. The whole response is cached fo
     "fallbacks_24h": <n>,
     "errors_24h": {"model_unavailable": <n>, "model_busy": <n>, "rate_limited": <n>}
   },
-  "features": {"booking": false, "voice": false}
+  "features": {"booking": false, "voice": true, "voice_number": "<number>"},
+  "usage": {"answers_24h": <n>, "answers_7d": <n>, "answers_total": <n>},
+  "tools": {"calls_7d": <n>, "ok_7d": <n>, "success_rate_7d": <0..1>, "by_tool": [{"name": "get_cp_profiles", "calls": <n>, "ok": <n>}]},
+  "tool_eval": {"run_at": "...", "git_sha": "...", "n": <n>, "tool_selection_accuracy": <0..1>, "live_fact_rate": <0..1>, "latency_p50_ms": <ms>, "latency_p95_ms": <ms>},
+  "webhooks": {"enabled": false, "last_received_at": null, "received_7d": <n>}
 }
 ```
 
@@ -113,7 +117,46 @@ This shows the shape, not a measured run.
 - `eval` is read from `backend/eval/results/latest.json`, or `null` if that file is missing or has another shape.
 - `latency_ms` covers answers without an error in the last 24 hours; first token is web only.
 - `providers.gateway.state` is `up`, `down`, `unknown`, or `off` when `GATEWAY_URL` is set empty, read from the gateway's `/v1/status` at most every 15 seconds. `providers` is that endpoint's list of `name`, `healthy` and `last_seen`, or `null`. `fallbacks_24h` counts answers that used the direct provider. `errors_24h` counts failed chats in the last 24 hours by code.
-- `features.voice` is true when `VAPI_SECRET` is set, `features.voice_number` appears when `VOICE_NUMBER` is set, and `features.booking` is true when `CAL_API_KEY` is set and `CAL_EVENT_TYPE_ID` is a number.
+- `features.voice` is true when `VAPI_SECRET` is set, `features.voice_number` appears only when `VOICE_NUMBER` is set, and `features.booking` is true when `CAL_API_KEY` is set and `CAL_EVENT_TYPE_ID` is a number.
+- `usage` counts answered chats without an error in Postgres for the last 24 hours, the last 7 days, and all stored traces.
+- `tools` counts tool calls from traces in the last 7 days, total and per tool (`by_tool`, ordered by calls descending). `success_rate_7d` is `null` when `calls_7d` is 0.
+- `tool_eval` is read from `backend/eval/results/tool_use.json`, or `null` if that file is missing or has another shape.
+- `webhooks.enabled` is true when `GITHUB_WEBHOOK_SECRET` is set. `last_received_at` and `received_7d` come from stored webhook deliveries in Postgres.
+
+### `GET /v1/live`
+
+Public. Live competitive programming profiles (Codeforces, LeetCode, AtCoder, CodeChef) and a GitHub summary for the configured handles. It reads through the live tools' in-memory caches (10 minutes per coding site, 5 minutes for GitHub, 1 minute after a failed fetch), and concurrent requests share one upstream fetch.
+
+```
+{
+  "fetched_at": "...",
+  "cp": [
+    {
+      "site": "codeforces",
+      "label": "Codeforces",
+      "handle": "...",
+      "url": "https://codeforces.com/profile/...",
+      "ok": true,
+      "rating": <n>,
+      "max_rating": <n>,
+      "rank": "...",
+      "solved": null,
+      "contests": <n>,
+      "recent": [{"problem": "...", "verdict": "Accepted", "lang": "...", "at": "..."}],
+      "fetched_at": "..."
+    }
+  ],
+  "github": {
+    "public_repos": <n>,
+    "latest_push": {"repo": "...", "url": "https://github.com/...", "pushed_at": "..."}
+  }
+}
+```
+
+This shows the shape, not a live fetch.
+
+- `cp` has one entry each for `codeforces`, `leetcode`, `atcoder` and `codechef`. When a site cannot be read, its entry has `ok: false`, `null` stats and an empty `recent` list; the route still returns 200. `recent` holds up to 5 recent submissions.
+- `github.public_repos` counts all public repositories of `GITHUB_OWNER` (up to 100 from one API call), and `latest_push` is the most recently pushed non-fork repository. Both are `null` when GitHub cannot be read.
 
 ### `GET /v1/index/status`
 
@@ -121,7 +164,7 @@ Per-repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error t
 
 ### `GET /v1/trace/{request_id}`
 
-`request_id`, `channel`, `created_at`, stages with milliseconds, the sources with rank and score, provider and fallback flag. 404 if unknown, 503 if the database is down. No message text is stored.
+`request_id`, `channel`, `created_at`, `stages` with milliseconds (`guardrails`, `retrieve`, `model`, `tools`), `chunks` (the sources with rank and score), `provider`, `fallback`, and `tools` (each tool call as `{name, ok, ms}`, plus `routed: true` when the server ran it before the model call). 404 if unknown, 503 if the database is down. No message text is stored.
 
 ## Health
 
@@ -139,5 +182,5 @@ All under `/admin`, header `X-Admin-Key` (or `Authorization: Bearer <ADMIN_KEY>`
 |---|---|---|
 | `POST /admin/repos` | `{"full_name": "owner/name", "enabled": true, "include_paths": null, "third_party_paths": null, "own_work": false}` | Add or update a repo. Returns `{full_name, enabled, include_paths}`. Enabling a repo or changing its rules queues one full job; disabling it deletes its points, cancels its queued jobs and clears its indexed sha |
 | `POST /admin/reindex` | `{"repo": "owner/name"}` | Queue a full index (or return the full job already queued) as `{"job_id": 12}`; 404 for an unknown repo |
-| `GET /admin/jobs?status=failed` | | Last 100 jobs: `id, repo, kind, status, attempts, error, created_at, finished_at`. `kind` is `push`, `full` or `sweep` |
+| `GET /admin/jobs?status=failed` | | Optional `status` filter. Last 100 jobs: `id, repo, kind, status, attempts, error, created_at, finished_at`. `kind` is `push`, `full` or `sweep` |
 | `POST /admin/jobs/{id}/retry` | | Requeue a failed job: 200 `{"job_id", "status": "queued"}`, or 409 `Only a failed job can be retried`. The job indexes the current head, so it cannot wind the index back |

@@ -17,16 +17,17 @@
 - **Rejected:** Leaving all code reads to model tool calls.
 - **Why:** The local 3B model is weak at tool calls. It skips them, calls them with made-up paths, or loops. With the service doing the main read, an answer works with zero tool calls, and the tool is only for the case where the first two cards were the wrong files.
 
-## Three tools, each with a fence
+## Six tools, each with a fence
 
 - **`read_file(repo, path, start_line)`** exists so the model can see code the service did not read for it. Its result goes back to the model inside a `<context>` block, escaped like retrieved text, so a file cannot pose as the visitor or as instructions. It may only read a repo and path pair the index already knows, at the indexed sha, from raw.githubusercontent.com, up to 120 lines, with a 3 s timeout and the size cap of the indexer. It refuses unknown repos, any path that is not exactly a stored path (so no traversal and no arbitrary URL), files over the cap and files that match the secrets filter, and it is not offered on voice.
+- **`get_cp_profiles(site)`, `list_my_repos(limit)` and `get_repo_activity(repo)`** read my live coding ratings, submissions and recent GitHub activity from Codeforces, LeetCode, AtCoder (with the kenkoooo API), CodeChef and GitHub. The handles and GitHub owner come from settings, never from the visitor, so an argument can only pick a coding site or a repo from my own public list. Results are cached for 10 minutes on coding sites, 5 minutes on GitHub and 1 minute on a failed fetch, with a 5 s request timeout and one upstream fetch at a time per source; `src/tools/live_router.py` runs the matching tool before the model answers when it spots a live question, and the model can also call them itself.
 - **`check_availability(date)`** exists so the times offered to a visitor are real. It may only call Cal.com's slots endpoint for one IST date from today up to 60 days ahead, and its result is the only source of the slots in a booking widget. It refuses other dates and is not offered at all without `CAL_API_KEY`.
 - **`book_meeting(date, time, email, name)`** exists so a visitor can book without leaving the chat or the call. It may create one Cal.com booking, and the Cal.com call is shielded so a visitor closing the tab cannot cut it in half. It runs only when the previous assistant message was the exact confirmation for that slot and email, the server itself asked this visitor (same hashed visitor id) for that confirmation in the last 15 minutes, and the visitor's reply is a plain yes ("yes, but..." is not); otherwise Diablo asks for the confirmation instead. The history is sent by the client, so without the server's own record anyone could write the confirmation into it and book in one request. The record lives in memory (at most 1000 entries): a restart only means one more question.
 - **Why `read_file` may read any indexed file, not only this turn's cards:** the card the model needs is often not among the six results; that is the reason the tool exists. Everything it can read is already in my index, a file labelled as other people's text keeps that label, and the result is data inside `<context>`.
-- **Why tools and not retrieval:** retrieval only knows what was indexed. Code is not indexed, free slots change by the minute, and a booking is an action, so each needs a live call.
+- **Why tools and not retrieval:** retrieval only knows what was indexed. Code is not indexed, ratings and recent pushes change often, free slots change by the minute, and a booking is an action, so each needs a live call.
 - **Arguments are checked before anything runs.** A `TOOL:` line is parsed against a strict pydantic model per tool (unknown fields refused, date and time patterns, length caps). A line that does not parse, names an unknown tool, or names a tool the channel does not offer never runs; the visitor gets a short "could not do that step" sentence instead.
-- **When a tool fails:** `read_file` returns the reason (unknown repo or path, too large, secrets filter, GitHub timeout) to the model, which then answers from the context it already had. `check_availability` returns an error line to the model, which tells the visitor the calendar could not be checked. A failed `book_meeting` tells the visitor the calendar could not book it, and if the slot was taken in the meantime it offers the other free slots of that day. Any exception inside a tool is caught and turned into a failed result, so a tool can never end the chat with a 500.
-- **Rejected:** `list_files` (the repo card already has the top-level tree, and search surfaces file cards), and `search_knowledge_base` and `list_repos` (retrieval always runs before the model, so these only gave the model a way to loop). At most two model calls per question: one tool round, then the answer.
+- **When a tool fails:** `read_file` returns the reason (unknown repo or path, too large, secrets filter, GitHub timeout) to the model, which then answers from the context it already had. A live tool that cannot reach a site returns an unavailable message, and the bot tells the visitor it could not fetch that site right now without guessing a number. `check_availability` returns an error line to the model, which tells the visitor the calendar could not be checked. A failed `book_meeting` tells the visitor the calendar could not book it, and if the slot was taken in the meantime it offers the other free slots of that day. Any exception inside a tool is caught and turned into a failed result, so a tool can never end the chat with a 500.
+- **Rejected:** `list_files` (the repo card already has the top-level tree, and search surfaces file cards), and `search_knowledge_base` (retrieval always runs before the model, so it only gave the model a way to loop; `list_my_repos` reads live from GitHub rather than the index). At most two model calls per question: one tool round, then the answer.
 
 ## Plain streamed prose, with one tool line
 
@@ -83,7 +84,7 @@
 
 ## Facts about me come from the index, not the prompt
 
-- **Choice:** The system prompts hold behaviour only: tone, the refusal rule, the tool format. Every fact about me (ratings, CGPA, school, projects, location) lives in a file under `backend/data/` or in a repo, and reaches the model only if retrieval finds it. `tests/test_prompt_has_no_personal_facts.py` fails if a platform name, school, repo name, resume project title or a number from my resume shows up in a prompt.
+- **Choice:** The system prompts hold behaviour only: tone, the refusal rule, the tool format. Stable facts about me (CGPA, school, projects, location) live in a file under `backend/data/` or in a repo, and reach the model only if retrieval finds them; ratings, solved counts and recent GitHub activity come from the live tools. `tests/test_prompt_has_no_personal_facts.py` fails if a platform name, school, repo name, resume project title or a number from my resume shows up in a prompt.
 - **Why:** A fact in the prompt never shows a source and goes stale silently. If the index does not have it, Diablo should not say it.
 - **Knowledge files:** `resume.md` is the authority, and the prompt says so when sources disagree. Projects with no public repo are not in `backend/data/`. `highlights.md` is a short summary for vague questions, and I review it by hand against the resume.
 
@@ -98,7 +99,7 @@
   - Claiming a job marks the other queued jobs of that repo done, and a queued full job makes the claimed one full.
   - The claim takes a short advisory lock, so two workers never run one repo at once.
   - A worker may only finish, fail or requeue a job while it still holds the attempt it claimed. Jobs stuck in `running` for 15 minutes go back to the queue, or fail if that was their last attempt. A worker stopped during a job puts it back at once.
-  - GitHub does not redeliver failed webhooks by itself. A sweep at start-up and every 24 hours makes one call per owner for the repo list with `pushed_at`, and queues a `sweep` job for each repo pushed after it was indexed.
+  - GitHub does not redeliver failed webhooks by itself, and a personal account has no event for a new repo. At start-up and every hour (`REPO_DISCOVERY_EVERY_S`, default 3600 s), the worker lists my public repos to add any new non-fork, non-archived repo created after `DISCOVER_REPOS_SINCE`, and queues a `sweep` job for each indexed repo pushed after it was indexed.
   - Disabling a repo deletes its points and cancels its queued jobs; enabling it or changing its rules queues one full index. A job that was running when the repo was disabled deletes the repo's points again when it ends, whether it succeeded or failed.
   - Repo names match in any case, because GitHub's are case-insensitive and a webhook carries GitHub's spelling, which may differ from mine.
   - Not done: a heartbeat for long jobs. With more than one worker, a job running longer than 15 minutes could be requeued and run twice at once, and the late one could write over the index. There is one worker per deployment (`--workers 1`, one worker loop) and its own running job is never requeued while it runs, so I left it; a second worker would need a heartbeat on `locked_at` first.
@@ -114,7 +115,7 @@
 
 - **Choice:** Plain numbered SQL files in `src/db/migrations`, applied in order at start-up and recorded in a `schema_migrations` table.
 - **Rejected:** Alembic.
-- **Why:** Four tables (`001_init.sql` to `004_index_to_head.sql`), no ORM. Alembic would be more code than the schema.
+- **Why:** Four tables (`001_init.sql` to `005_trace_tools.sql`), no ORM. Alembic would be more code than the schema.
 
 ## Hybrid search with split identifiers, fused in Python
 
@@ -229,7 +230,7 @@ How a commit reaches the VM is in [DEPLOYMENT.md](DEPLOYMENT.md). These are the 
 
 ## Traces hold no visitor text
 
-- **Choice:** Each answer stores a trace (stage timings, the sources with scores, provider, fallback flag, and an error code for failed chats) in Postgres in the background, kept 30 days. No message text, emails or IPs. Logs follow the same rule: visitor text appears only as its length and a short sha256 prefix, and tool calls log argument names only.
+- **Choice:** Each answer stores a trace (stage timings, the sources with scores, tool calls with name, outcome and timing, provider, fallback flag, and an error code for failed chats) in Postgres in the background, kept 30 days. No message text, emails or IPs. Logs follow the same rule: visitor text appears only as its length and a short sha256 prefix, and tool calls log argument names only.
 - **Why:** Enough to debug "why did it answer that" and to draw latency and error counts on the status page, without keeping anything personal. A missing database never slows an answer.
 
 ## Private matters are refused before the model
@@ -254,7 +255,7 @@ How a commit reaches the VM is in [DEPLOYMENT.md](DEPLOYMENT.md). These are the 
 
 ## Chat UI: answers with receipts
 
-- **Choice:** The answer is serif prose (Source Serif 4) with no bubble, the question is a small box on the right, and under each answer is a list of the files it came from with repo, path, lines and the commit hash. Geist and Geist Mono for the rest, one ink blue accent (#2B4ACB), 1px borders, two radii. All colours and sizes are tokens in `index.css`, with a dark set that follows the system. Motion only in three places: the streaming caret, the source rows arriving, and the side sheets.
+- **Choice:** The answer is serif prose (Source Serif 4) with no bubble, the question is a small box on the right, and under each answer is a list of the files it came from with repo, path, lines and the commit hash. Geist and Geist Mono for the rest, one ink blue accent (#2B4ACB), 1px borders, two radii. All colours and sizes are tokens in `index.css`, with a dark set that follows the system. Motion only in four places: the pulsing dot while waiting for the first word, the streaming caret, the source rows arriving, and the side sheets.
 - **Rejected:** The earlier neo-brutalist theme (yellow, orange, black offset shadows). It made every element loud, so the answer was no louder than a badge, and it looked like a UI kit rather than something made for this app. Avatars, bouncing dots and a theme toggle were also cut.
 - **Why:** A recruiter reads the answer; an engineer checks the files. The source list is the part that proves the answer, so it is the one designed moment and everything around it is quiet. Geist and the blue accent are shared with my gateway dashboard and the Sasta playground, so the three projects look related.
 
@@ -262,19 +263,19 @@ How a commit reaches the VM is in [DEPLOYMENT.md](DEPLOYMENT.md). These are the 
 
 - **The "cut off" notice** comes from `truncated` on the `done` event, read in one function, `isTooLongAnswer` in `chat-ui/src/lib/chatMessage.ts`, with a test.
 - **Voice:** no call button in the browser. A web call would need the Vapi SDK, a public key in the bundle and a microphone prompt, which is one more way for a demo to fail. If `/v1/status` has `features.voice_number`, the chat shows "Prefer to talk? Call ..." as a phone link; otherwise nothing.
-- **No header portal.** "New chat" and "What I know" sit under the composer, so a reader finds them in the chat page instead of in a portal into the header.
+- **No header portal.** "New chat" sits under the composer. The "What I can do" side panel sits on the right on wide screens, and on narrower screens a "Guide" button in `Header.tsx` opens it as a sheet through `PanelContext` in `Layout.tsx` instead of a portal.
 - **Readiness is polled twice** (header dot and the composer's "waking up" line each call `/ready`, once a minute when up). Sharing it would need a context for one boolean; two cheap polls were simpler.
 - **The trace drawer and the mobile panel are one `Sheet` dialog**: focus moves in, Tab stays inside, Escape closes, and focus goes back to the opener.
 
 ## The live index has repos the eval corpus does not
 
-- **Choice:** The live collection indexes five repos that are not in the pinned `eval/corpus.yaml`: kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon and CSES-BOOKMARKER. They are listed in `repos.yaml`.
+- **Choice:** The live collection indexes seven repos that are not in the pinned `eval/corpus.yaml`: kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER, llm-gateway and sasta-ollama. They are listed in `repos.yaml`.
 - **Why:** I want recruiters to get answers about these from their READMEs, not only from a one-line GitHub description. I did not add them to the corpus because the eval numbers are only comparable while the corpus stays the same.
 
 ## A public host
 
 - **CORS is off by default.** The built UI is served by the same app and the dev UI goes through the Vite proxy, so no other site needs to call the API from a browser. `ALLOWED_ORIGINS` lists any that should. Before, every origin was allowed, so any page could make its visitors' browsers spend my model budget.
-- **`/metrics` needs the admin key and is off without one,** like `/admin`. Before, it was public when `ADMIN_KEY` was empty.
+- **`/metrics` needs `ADMIN_KEY` or `METRICS_TOKEN` and is off without either.** Before, it was public when `ADMIN_KEY` was empty.
 - **The public index status has no error text.** A failed job's error can hold hostnames and URLs, so it stays on `/admin/jobs`; the public page only says `failed`.
 - **Voice checks the secret before reading the body,** so a caller without it cannot make the server parse anything.
 - **A GitHub file read stops at the size cap as the bytes arrive,** not by the length header, which a chunked or compressed response does not give truthfully.
