@@ -3,15 +3,36 @@ import re
 import time
 import uuid
 
+from prometheus_client import Counter, Histogram
+
 from src.logging_setup import request_id_var
 
 logger = logging.getLogger(__name__)
 
 _VALID_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
+KNOWN_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
+HTTP_REQUESTS = Counter("diablo_http_requests", "HTTP requests", ["method", "route", "status"])
+HTTP_DURATION = Histogram(
+    "diablo_http_request_duration_seconds",
+    "Seconds from the request arriving to the response ending (for a streamed answer, the whole stream)",
+    ["method", "route"],
+    buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60),
+)
+
+
+def route_label(scope) -> str:
+    """The route template, never the raw path, so a scanner asking for a thousand made-up paths cannot
+    make a thousand time series. The router writes the matched route into the scope."""
+    route = scope.get("route")
+    if route is not None:
+        return route.path
+    return scope.get("root_path") or "unmatched"
+
 
 class RequestContextMiddleware:
-    """Gives every request a server-made id, returns it in X-Request-Id and writes one access log line.
+    """Gives every request a server-made id, returns it in X-Request-Id, writes one access log line
+    and counts and times the request by route.
     A valid id sent by the caller is only logged as client_request_id."""
 
     def __init__(self, app):
@@ -39,11 +60,16 @@ class RequestContextMiddleware:
         try:
             await self.app(scope, receive, send_with_id)
         finally:
+            seconds = time.perf_counter() - started
+            method = scope["method"] if scope["method"] in KNOWN_METHODS else "OTHER"
+            route = route_label(scope)
+            HTTP_REQUESTS.labels(method, route, str(status)).inc()
+            HTTP_DURATION.labels(method, route).observe(seconds)
             extra = {
                 "method": scope["method"],
                 "path": scope["path"],
                 "status": status,
-                "ms": round((time.perf_counter() - started) * 1000),
+                "ms": round(seconds * 1000),
             }
             if client_id:
                 extra["client_request_id"] = client_id

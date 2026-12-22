@@ -30,6 +30,8 @@ The gateway repo has a scheduled workflow, `uptime.yml`, that every 30 minutes a
 
 | Metric | Type | Labels | What it tells you |
 |---|---|---|---|
+| `diablo_http_requests_total` | counter | `method`, `route` (the route template such as `/v1/trace/{request_id}`, never the raw path; `unmatched` when no route matched), `status` | Request rate and error rate for every endpoint, not only chat. `rate(...{status=~"5.."})` over `rate(...)` is the error ratio |
+| `diablo_http_request_duration_seconds` | histogram | `method`, `route`, buckets 0.01 to 60 s | How long each endpoint takes. For the chat stream this is the whole stream, so use `diablo_first_token_seconds` for how fast an answer starts |
 | `diablo_llm_calls_total` | counter | `provider` (`gateway` or `direct`), `outcome` (`ok`, `error`; `rate_limited` for the gateway only) | Model calls and how they ended |
 | `diablo_llm_fallback_total` | counter | none | Calls sent to the direct provider. With no gateway this counts every call |
 | `diablo_model_output_total` | counter | `outcome` (`prose`, `tool`, `tool_invalid`) | What the model returned. A rise in `tool_invalid` means malformed tool calls |
@@ -41,11 +43,23 @@ The gateway repo has a scheduled workflow, `uptime.yml`, that every 30 minutes a
 | `diablo_first_token_seconds` | histogram | none, buckets 0.25 to 30 s | Seconds from the request to the first streamed token |
 | `diablo_answer_seconds` | histogram | none, buckets 0.5 to 60 s | Seconds from the request to the finished answer |
 | `diablo_retrieval_seconds` | histogram | none, buckets 0.05 to 5 s | Seconds spent retrieving context (not recorded for a blocked question) |
-| `diablo_tool_calls_total` | counter | `tool` (`check_availability`, `book_meeting`, `read_file`), `result` (`ok`, `error`) | Tool calls the model asked for |
+| `diablo_tool_calls_total` | counter | `tool` (`get_cp_profiles`, `list_my_repos`, `get_repo_activity`, `read_file`, `check_availability`, `book_meeting`), `result` (`ok`, `error`) | Tool calls, whether the router or the model asked for them. `error` on a live tool means the outside site did not answer |
 | `diablo_llm_fallback_refused_total` | counter | none | Direct calls refused by the `FALLBACK_MAX_PER_MINUTE` cap |
 | `diablo_build_info` | gauge | `version` | Always 1; the label is the deployed version (the commit's first 7 characters, from `GIT_SHA`) |
 
-The three timing histograms are filled from the timings the chat service already measures, when the reply is recorded. No label holds a visitor id, an address or any message text. Not measured: a per-channel split of requests (web or voice), model token counts, and the cost of a call. A request cancelled by the visitor is counted as `cancelled` but has no timing.
+The two HTTP metrics are written by the request middleware, the same place that writes the access log line, so they cover every route including `/health`, `/ready`, the webhook and the static files (under the route `/assets`). The three chat timing histograms are filled from the timings the chat service already measures, when the reply is recorded. No label holds a visitor id, an address, a raw path or any message text, and the method label only takes the standard HTTP methods (anything else is `OTHER`), so a scanner cannot create new time series.
+
+Which metric answers which question:
+
+| Question | Metric |
+|---|---|
+| Is the service up, and which commit is running? | `up{job="diablo"}`, `diablo_build_info` |
+| How many requests, and how many fail? | `diablo_http_requests_total` by `status`; for chat, `diablo_chat_requests_total` by `outcome` |
+| How slow is it? | `diablo_http_request_duration_seconds` by `route`; for chat, `diablo_first_token_seconds` and `diablo_answer_seconds` |
+| Is the slow part search or the model? | `diablo_retrieval_seconds` against `diablo_first_token_seconds` |
+| Is the model path healthy? | `diablo_llm_calls_total` by `outcome`, `diablo_llm_fallback_total`, `diablo_llm_fallback_refused_total` |
+| Do the live tools and booking work? | `diablo_tool_calls_total` by `tool` and `result` |
+| Is the index keeping up with pushes? | `diablo_index_jobs_total` by `status`, `diablo_push_to_searchable_seconds`, `diablo_webhooks_total` by `result` | Not measured: a per-channel split of requests (web or voice), model token counts, and the cost of a call. A request cancelled by the visitor is counted as `cancelled` but has no timing.
 
 ### Who may read `/metrics`
 

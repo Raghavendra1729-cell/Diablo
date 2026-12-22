@@ -72,3 +72,38 @@ def test_build_info_carries_the_version():
     from src.api import health  # noqa: F401
 
     assert value("diablo_build_info", version=settings.git_sha) == 1
+
+
+def test_http_requests_are_counted_and_timed_by_route_template(client):
+    labels = {"method": "GET", "route": "/health", "status": "200"}
+    before = value("diablo_http_requests_total", **labels)
+    timed = value("diablo_http_request_duration_seconds_count", method="GET", route="/health")
+    assert client.get("/health").status_code == 200
+    assert value("diablo_http_requests_total", **labels) == before + 1
+    assert value("diablo_http_request_duration_seconds_count", method="GET", route="/health") == timed + 1
+
+
+def test_a_path_with_an_id_in_it_is_counted_under_its_template(client):
+    client.get("/v1/trace/req_0123456789abcdef")
+    client.get("/v1/trace/req_fedcba9876543210")
+    routes = {
+        s.labels["route"]
+        for m in REGISTRY.collect()
+        if m.name == "diablo_http_requests"
+        for s in m.samples
+        if "route" in s.labels
+    }
+    assert not any("req_" in r for r in routes)
+    assert any("{" in r and r.startswith("/v1/trace") for r in routes)
+
+
+def test_made_up_methods_do_not_become_label_values(client):
+    client.request("BREW", "/health")
+    methods = {
+        s.labels["method"]
+        for m in REGISTRY.collect()
+        if m.name == "diablo_http_requests"
+        for s in m.samples
+        if "method" in s.labels
+    }
+    assert "BREW" not in methods
