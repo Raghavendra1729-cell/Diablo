@@ -12,11 +12,11 @@ I do not keep Prometheus or Grafana on a public port. To open Grafana from my Ma
 ssh -L 3001:127.0.0.1:3001 <my login>@diablo-raghav.duckdns.org
 ```
 
-and open http://localhost:3001. The same works for Prometheus on port 9090. Two dashboards are provisioned, "LLM gateway" and "Diablo". Each has a "Running version" panel from the `*_build_info` metric and shows a deploy annotation when the version changes. The Diablo dashboard has: chat requests per second by outcome, replies by kind, first token p50 and p95, answer time p50 and p95, retrieval p95, model calls by provider and outcome, fallbacks to the direct provider, tool calls, index jobs by status, push to searchable p95, webhooks by result, and the running version.
+and open http://localhost:3001. The same works for Prometheus on port 9090. Two dashboards are provisioned, "LLM gateway" and "Diablo". Each has a "Running version" panel from the `*_build_info` metric and shows a deploy annotation when the version changes. The Diablo dashboard has: chat requests per second by outcome, replies by kind, first token p50 and p95, answer time p50 and p95, retrieval p95, model calls by provider and outcome, fallbacks to the direct provider, tool calls, index jobs by status, push to searchable p95, webhooks by result, HTTP requests per second by route, the HTTP 5xx ratio, HTTP duration p50 and p95 by route (without the two streaming routes), and the running version.
 
 ### Alerts
 
-`monitoring/alerts.yml` has nine rules: `DiabloDown`, `ModelCallsFailing`, `ChatErrorRateHigh`, `SlowFirstToken` (p95 above 8 s), `GatewayFallingBack`, `DirectCapRefusing`, `IndexJobsFailing`, `PushSlowToSearchable` and `WebhooksRejected`. Together with the gateway's seven, 16 rules are loaded on the VM and none is firing. The thresholds are starting points I would tune after seeing real traffic.
+`monitoring/alerts.yml` has eleven rules: `DiabloDown`, `ModelCallsFailing`, `ChatErrorRateHigh`, `SlowFirstToken` (p95 above 8 s), `GatewayFallingBack`, `DirectCapRefusing`, `IndexJobsFailing`, `PushSlowToSearchable`, `WebhooksRejected`, `HttpServerErrorsHigh` (more than 5% of all HTTP requests end in a 5xx for 10 minutes) and `HttpSlowRequests` (the p95 duration of a route that does not stream stays above 2 s for 10 minutes). Prometheus on the VM loads them next to the gateway's own rules. The thresholds are starting points I would tune after seeing real traffic.
 
 There is no Alertmanager, so an alert shows on the Prometheus page (Alerts) and goes nowhere else. That is a limit, and it is why I also have the outside check below.
 
@@ -30,8 +30,8 @@ The gateway repo has a scheduled workflow, `uptime.yml`, that every 30 minutes a
 
 | Metric | Type | Labels | What it tells you |
 |---|---|---|---|
-| `diablo_http_requests_total` | counter | `method`, `route` (the route template such as `/v1/trace/{request_id}`, never the raw path; `unmatched` when no route matched), `status` | Request rate and error rate for every endpoint, not only chat. `rate(...{status=~"5.."})` over `rate(...)` is the error ratio |
-| `diablo_http_request_duration_seconds` | histogram | `method`, `route`, buckets 0.01 to 60 s | How long each endpoint takes. For the chat stream this is the whole stream, so use `diablo_first_token_seconds` for how fast an answer starts |
+| `diablo_http_requests_total` | counter | `method`, `route` (the route template such as `/v1/trace/{request_id}`, never the raw path; `unmatched` when no route matched), `status` | Request rate and error rate for every endpoint, not only chat. `rate(...{status=~"5.."})` over `rate(...)` is the error ratio. A request the client dropped before any response started is `499`, not a 5xx. Graphed in "HTTP requests per second by route" and "HTTP 5xx ratio"; alert `HttpServerErrorsHigh` |
+| `diablo_http_request_duration_seconds` | histogram | `method`, `route`, buckets 0.01 to 60 s | How long each endpoint takes. For the chat stream this is the whole stream, so use `diablo_first_token_seconds` for how fast an answer starts. Graphed in "HTTP duration p50 by route" and "HTTP duration p95 by route"; alert `HttpSlowRequests` (both leave out the two streaming routes) |
 | `diablo_llm_calls_total` | counter | `provider` (`gateway` or `direct`), `outcome` (`ok`, `error`; `rate_limited` for the gateway only) | Model calls and how they ended |
 | `diablo_llm_fallback_total` | counter | none | Calls sent to the direct provider. With no gateway this counts every call |
 | `diablo_model_output_total` | counter | `outcome` (`prose`, `tool`, `tool_invalid`) | What the model returned. A rise in `tool_invalid` means malformed tool calls |

@@ -55,3 +55,25 @@ groups:
         expr: increase(diablo_webhooks_total{result="rejected"}[1h]) > 0
         annotations:
           summary: Bad signature on a delivery. The secret differs between GitHub and the server
+
+      # Every endpoint, not only chat. 4xx (a bad request, a wrong key, a 429) and 499 (the client left)
+      # are the caller's side, so only 5xx counts. /ready answers 503 while the index or the database
+      # is missing, which is a server fault and stays in.
+      - alert: HttpServerErrorsHigh
+        expr: |
+          sum(rate(diablo_http_requests_total{status=~"5.."}[10m]))
+            / sum(rate(diablo_http_requests_total[10m])) > 0.05
+        for: 10m
+        annotations:
+          summary: More than 5% of HTTP requests end in a 5xx. Look at the "HTTP 5xx ratio" panel and the logs for the route
+
+      # The two streaming routes are left out: their duration is the whole answer, which
+      # SlowFirstToken already watches from the first-token side.
+      - alert: HttpSlowRequests
+        expr: |
+          histogram_quantile(0.95, sum by (le, route) (
+            rate(diablo_http_request_duration_seconds_bucket{route!~"/v1/chat/stream|/chat/completions"}[10m])
+          )) > 2
+        for: 10m
+        annotations:
+          summary: The p95 duration of {{ $labels.route }} is above 2 seconds
