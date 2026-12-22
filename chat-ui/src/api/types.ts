@@ -117,7 +117,7 @@ export interface ServiceStatus {
   latency_ms: { first_token: Percentiles; total: Percentiles; n: number }
   providers: {
     gateway: {
-      url_configured: boolean; state: 'up' | 'down' | 'unknown'
+      url_configured: boolean; state: 'up' | 'down' | 'unknown' | 'off'
       providers: { name: string; healthy: boolean; last_seen: string | null }[] | null
     }
     fallbacks_24h: number | null

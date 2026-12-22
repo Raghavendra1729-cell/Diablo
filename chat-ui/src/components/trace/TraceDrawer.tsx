@@ -35,7 +35,7 @@ export function TraceDrawer({ requestId, onClose }: { requestId: string; onClose
 const STAGE_NAMES: Record<string, string> = {
   guardrails: 'Safety checks',
   retrieve: 'Search',
-  read_file: 'Reading a file',
+  tools: 'Tools',
   model: 'Writing the answer',
 }
 
