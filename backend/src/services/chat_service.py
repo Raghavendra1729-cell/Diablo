@@ -168,12 +168,22 @@ async def _retrieve(req: ChatRequest, question: str) -> list[RetrievedChunk]:
         return []
 
 
-def _live_route(req: ChatRequest, question: str) -> live_router.Route | None:
+async def _indexed_repos() -> list[str]:
+    """The repo names the live router matches against. The lookup can be a blocking Qdrant call, so it runs
+    off the event loop, and an index that cannot be reached means no names, not a failed chat."""
+    try:
+        return await run_in_threadpool(repo_names)
+    except Exception:
+        logger.exception("could not list the indexed repos")
+        return []
+
+
+def _live_route(req: ChatRequest, question: str, repos: list[str]) -> live_router.Route | None:
     """The live tool the server runs itself for this question, if it needs one and the channel offers it."""
     if _is_recap(req, question):
         return None
     users = [m.content for m in req.history if m.role == "user"]
-    found = live_router.route(req.message.strip(), users[-1] if users else None, repo_names())
+    found = live_router.route(req.message.strip(), users[-1] if users else None, repos)
     allowed = {t.name for t in available_tools(req.channel)}
     return found if found and found.tool in allowed else None
 
@@ -219,17 +229,22 @@ async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepar
         question = await _fix_spoken_email(question, ctx)
 
     tools: list[dict] = []
-    found = _live_route(req, question)
+    found = _live_route(req, question, await _indexed_repos())
     live_task = asyncio.ensure_future(_run_routed(found, req.channel, tools)) if found else None
-    t = time.perf_counter()
-    chunks = await _retrieve(req, question)
-    chunks = sorted(await with_code(chunks, req.message.strip()), key=lambda c: c.kind != "profile")
-    clock.add("retrieve", t)
-    live_block = []
-    if live_task:
+    try:
         t = time.perf_counter()
-        live_block = [await live_task]
-        clock.add("tools", t)
+        chunks = await _retrieve(req, question)
+        chunks = sorted(await with_code(chunks, req.message.strip()), key=lambda c: c.kind != "profile")
+        clock.add("retrieve", t)
+        live_block = []
+        if live_task:
+            t = time.perf_counter()
+            live_block = [await live_task]
+            clock.add("tools", t)
+    finally:
+        # The visitor left or retrieval failed: do not keep calling the outside site for nobody.
+        if live_task and not live_task.done():
+            live_task.cancel()
 
     kept = _recap_history(req.history) if _is_recap(req, question) else req.history[-settings.history_limit :]
     history = [{"role": m.role, "content": m.content} for m in kept]

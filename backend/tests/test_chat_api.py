@@ -1014,3 +1014,13 @@ def test_details_then_one_confirmation_then_the_booking(client, model, cal_booki
     assert second["booking_confirmed"] is True
     assert cal_bookings.call_count == 1
     assert model.calls == 2
+
+
+def test_a_chat_is_still_answered_when_the_repo_list_cannot_be_read(client, model, monkeypatch):
+    def down():
+        raise RuntimeError("qdrant is down")
+
+    monkeypatch.setattr(chat_service, "repo_names", down)
+    model.says("He built an HTTP server in C++.")
+    _, events = stream_events(client, "What did he build?")
+    assert dict(events)["done"]["response"] == "He built an HTTP server in C++."
