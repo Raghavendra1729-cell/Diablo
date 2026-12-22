@@ -6,6 +6,10 @@
 chat-ui/node_modules/
 chat-ui/dist/
 
+# Tests and their tools are not needed to run the app.
+backend/tests/
+backend/requirements-dev.txt
+
 **/__pycache__/
 **/*.pyc
 **/.venv/

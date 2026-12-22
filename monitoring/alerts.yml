@@ -18,11 +18,11 @@ groups:
 
       - alert: ChatErrorRateHigh
         expr: |
-          sum(rate(diablo_chat_requests_total{outcome!="ok"}[10m]))
+          sum(rate(diablo_chat_requests_total{outcome!~"ok|cancelled|rate_limited"}[10m]))
             / sum(rate(diablo_chat_requests_total[10m])) > 0.1
         for: 10m
         annotations:
-          summary: More than a tenth of chat requests end in an error
+          summary: More than a tenth of chat requests end in a server-side error (a visitor pressing stop or hitting the rate limit is not counted)
 
       - alert: SlowFirstToken
         expr: histogram_quantile(0.95, sum by (le) (rate(diablo_first_token_seconds_bucket[10m]))) > 8

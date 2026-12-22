@@ -146,7 +146,8 @@ jobs:
           "$RUNNER_TEMP/vm" "rollback"
 
       - name: Check the public URL after the rollback
-        if: failure() && steps.verify.outcome == 'failure'
+        # Only when the rollback step ran and worked; otherwise there is nothing new to check.
+        if: failure() && steps.rollback.outcome == 'success'
         env:
           EXPECT_VERSION: ""
         run: |
