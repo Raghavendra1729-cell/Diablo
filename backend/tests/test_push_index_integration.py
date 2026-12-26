@@ -695,9 +695,12 @@ def test_cleanup_deletes_old_traces_and_events_only(pg):
 
 def test_the_loop_survives_an_error_and_cancels_cleanly(pg, monkeypatch):
     calls = []
+    third_call = asyncio.Event()
 
     async def broken(pool):
         calls.append(1)
+        if len(calls) == 3:
+            third_call.set()
         raise RuntimeError("boom")
 
     async def no_discovery(pool):
@@ -709,7 +712,9 @@ def test_the_loop_survives_an_error_and_cancels_cleanly(pg, monkeypatch):
 
     async def go(pool):
         task = asyncio.create_task(worker.run_forever(pool))
-        await asyncio.sleep(0.2)
+        # The time limit only ends a hung test; a slow machine just takes longer to get here.
+        await asyncio.wait_for(third_call.wait(), 30)
+        assert not task.done()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
