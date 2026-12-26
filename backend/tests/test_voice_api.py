@@ -11,6 +11,7 @@ import pytest
 
 from src.api.errors import SPOKEN_SLOW
 from src.config import settings
+from src.tools.calendar_tools import spoken_day
 from tests.conftest import TEST_BOOKING, sse_body, tool_reply
 from tests.dates import DAY
 
@@ -26,7 +27,7 @@ def vapi_secret(monkeypatch):
 
 ASKED = (
     "Please confirm these interview details before I book them: "
-    f"{DAY} at 10:00 IST for Asha Rao (asha@example.com). Is that correct?"
+    f"{spoken_day(DAY)} ({DAY}) at 10:00 IST for Asha Rao (asha@example.com). Is that correct?"
 )
 
 

@@ -15,6 +15,7 @@ from src.retrieval.retriever import RetrievedChunk
 from src.schemas import ChatRequest
 from src.services import booking, chat_service
 from src.tools import calendar_tools
+from src.tools.calendar_tools import spoken_day
 from src.utils.guardrails import GUARDRAIL_RESPONSE, PRIVATE_RESPONSE, UNKNOWN_RESPONSE
 from tests.conftest import (
     CONTEXT_CHUNK,
@@ -43,7 +44,7 @@ DETAILS_HISTORY = [
     {
         "role": "assistant",
         "content": "Please confirm these interview details before I book them: "
-        f"{DAY} at 10:00 IST for Asha Rao (asha@example.com). Is that correct?",
+        f"{spoken_day(DAY)} ({DAY}) at 10:00 IST for Asha Rao (asha@example.com). Is that correct?",
     },
 ]
 
@@ -693,6 +694,34 @@ def test_a_cal_validation_error_body_is_not_passed_on(client, model, cal_booking
     assert "LEAK-MARKER" not in resp.text
 
 
+@pytest.mark.parametrize("status", [422, 500])
+def test_the_visitors_email_in_a_cal_error_body_is_not_logged(client, model, cal_bookings, asked, caplog, status):
+    body = {"message": "asha@example.com is not allowed for this event"}
+    cal_bookings.mock(return_value=httpx.Response(status, json=body))
+    model.says(tool_reply(BOOK_CALL))
+    stream_events(client, "yes", DETAILS_HISTORY)
+    logged = "\n".join(r.getMessage() for r in caplog.records)
+    assert "[email] is not allowed for this event" in logged
+    assert "asha@example.com" not in logged
+
+
+def test_a_booking_that_gets_no_answer_is_not_called_a_failure(client, model, cal_bookings, asked):
+    cal_bookings.mock(side_effect=httpx.ReadTimeout("slow"))
+    model.says(tool_reply(BOOK_CALL))
+    _, events = stream_events(client, "yes", DETAILS_HISTORY)
+    done = done_event(events)
+    assert "cannot say whether the booking was made" in done["response"]
+    assert done["booking_confirmed"] is False
+
+
+def test_the_confirmation_names_the_weekday_and_survives_a_day_that_does_not_exist():
+    call = BookMeetingCall.model_validate(BOOK_CALL)
+    friday = call.model_copy(update={"arguments": call.arguments.model_copy(update={"date": "2027-01-01"})})
+    assert "Friday 1 January (2027-01-01) at 10:00 IST" in booking.confirmation_message(friday)
+    nowhere = call.model_copy(update={"arguments": call.arguments.model_copy(update={"date": "2027-02-31"})})
+    assert ": 2027-02-31 at 10:00 IST" in booking.confirmation_message(nowhere)
+
+
 def test_a_booking_is_sent_to_cal_in_ist(client, model, cal_bookings, asked):
     cal_bookings.mock(return_value=httpx.Response(201, json={"data": {"uid": "abc123"}}))
     model.says(tool_reply(BOOK_CALL))
@@ -708,7 +737,7 @@ def test_booking_without_confirmation_asks_first(client, model, cal_bookings):
     done = done_event(events)
     assert done["response"] == (
         "Please confirm these interview details before I book them: "
-        f"{DAY} at 10:00 IST for Asha Rao (asha@example.com). Is that correct?"
+        f"{spoken_day(DAY)} ({DAY}) at 10:00 IST for Asha Rao (asha@example.com). Is that correct?"
     )
     assert tokens(events) == done["response"]
     assert done["ui"] == {"type": "confirm"}

@@ -259,11 +259,19 @@ def _slots_reply(user_message: str, asked_day: str, free_day: str, slots: list[s
     return f"{start}{fact}{' Pick it below to book.' if free else ''}"
 
 
+def _named_day(iso_day: str) -> str:
+    """The weekday next to the date, so that a visitor who said "Friday" sees a wrong day before saying yes."""
+    try:
+        return f"{spoken_day(iso_day)} ({iso_day})"
+    except ValueError:
+        return iso_day
+
+
 def confirmation_message(call: BookMeetingCall) -> str:
     args = call.arguments
     return (
         "Please confirm these interview details before I book them: "
-        f"{args.date} at {args.time} IST for {args.name} ({args.email}). Is that correct?"
+        f"{_named_day(args.date)} at {args.time} IST for {args.name} ({args.email}). Is that correct?"
     )
 
 

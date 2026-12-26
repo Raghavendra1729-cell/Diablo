@@ -79,12 +79,18 @@ def _headers(version: str) -> dict[str, str]:
     }
 
 
+_EMAIL = re.compile(r"[^\s\"'<>]+@[^\s\"'<>]+")
+
+
+def _body(response: httpx.Response) -> str:
+    """The start of Cal.com's error body for the log. It can repeat the visitor's email, which stays out of logs."""
+    return _EMAIL.sub("[email]", response.text[:2000])[:300]
+
+
 def _failed(action: str, exc: Exception) -> ToolResult:
     """Cal.com's answer stays in the server log; the model and the visitor get a plain message."""
     if isinstance(exc, httpx.HTTPStatusError):
-        logger.warning(
-            "cal.com %s failed: status %s, body %s", action, exc.response.status_code, exc.response.text[:300]
-        )
+        logger.warning("cal.com %s failed: status %s, body %s", action, exc.response.status_code, _body(exc.response))
         error = "api_error"
     else:
         logger.warning("cal.com %s failed: %s", action, exc)
@@ -239,10 +245,19 @@ async def book_slot(date: str, time: str, email: str, name: str = "Interviewer")
             clear_slots_cache()
             return _bad("slot_unavailable", "That slot is no longer available. Please choose another time.")
         if response.status_code == 422:
-            logger.warning("cal.com booking rejected: status 422, body %s", response.text[:300])
+            logger.warning("cal.com booking rejected: status 422, body %s", _body(response))
             return _bad("validation_error", "The calendar rejected those booking details.")
         response.raise_for_status()
         data = response.json()
+    except httpx.ReadTimeout as e:
+        # The request was sent, so Cal.com may have made the booking.
+        clear_slots_cache()
+        logger.warning("cal.com did not answer a booking in time: %s", type(e).__name__)
+        return _bad(
+            "no_answer",
+            "The calendar did not answer in time, so I cannot say whether the booking was made. "
+            "Look for a confirmation email before you try again.",
+        )
     except Exception as e:
         return _failed("book that slot", e)
 
