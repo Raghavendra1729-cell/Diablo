@@ -1,4 +1,5 @@
 import asyncio
+import random
 import time
 from dataclasses import dataclass
 from urllib.parse import quote
@@ -11,6 +12,13 @@ API = "https://api.github.com"
 RAW = "https://raw.githubusercontent.com"
 LOCAL_SHA = "HEAD"
 COMPARE_MAX_FILES = 300
+# GitHub or its CDN is overloaded for a moment. All the waits of one request together stay well under a minute.
+RETRY_STATUS = (500, 502, 503, 504)
+SERVER_ERROR_ATTEMPTS = 5
+# A dropped connection can take the whole timeout each time, so it gets fewer.
+DROPPED_ATTEMPTS = 3
+MAX_BACKOFF_S = 8
+MAX_RETRY_AFTER_S = 10
 # Shorter than the hour between worker sweeps, so each sweep sees fresh repo lists.
 OWNER_REPOS_TTL_S = 300
 
@@ -83,19 +91,45 @@ def _check(resp: httpx.Response) -> None:
     resp.raise_for_status()
 
 
-async def _retrying(call, attempts: int = 3):
-    # raw.githubusercontent.com drops some connections when a big repo is fetched in parallel.
-    for attempt in range(attempts):
+def _backoff(attempt: int, error: httpx.HTTPError) -> float:
+    """Seconds to wait before the next attempt. Random, because the parallel downloads of one repo tend to fail
+    together and should not all come back at the same moment."""
+    wait = min(2**attempt, MAX_BACKOFF_S) * random.uniform(0.5, 1.5)
+    if isinstance(error, httpx.HTTPStatusError):
+        asked = error.response.headers.get("retry-after", "")
+        if asked.isdecimal() and int(asked) <= MAX_RETRY_AFTER_S:
+            wait = max(wait, int(asked))
+    return wait
+
+
+async def _retrying(call):
+    # raw.githubusercontent.com drops some connections, or answers 503, when a big repo is fetched in parallel.
+    attempt = 0
+    while True:
         try:
             return await call()
-        except httpx.TransportError:
-            if attempt == attempts - 1:
+        except httpx.TransportError as e:
+            error, attempts = e, DROPPED_ATTEMPTS
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code not in RETRY_STATUS:
                 raise
-            await asyncio.sleep(2**attempt)
+            error, attempts = e, SERVER_ERROR_ATTEMPTS
+        attempt += 1
+        if attempt >= attempts:
+            raise error
+        await asyncio.sleep(_backoff(attempt - 1, error))
 
 
 async def _get(url: str, params: dict | None = None) -> httpx.Response:
-    return await _retrying(lambda: _client().get(url, params=params))
+    """Statuses that are not retried are left to the caller: a 404 means something of its own to compare()."""
+
+    async def call() -> httpx.Response:
+        resp = await _client().get(url, params=params)
+        if resp.status_code in RETRY_STATUS:
+            resp.raise_for_status()
+        return resp
+
+    return await _retrying(call)
 
 
 async def _get_json(url: str, params: dict | None = None) -> dict | list:

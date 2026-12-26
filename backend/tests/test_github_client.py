@@ -161,9 +161,72 @@ def test_plain_403_is_an_ordinary_http_error(http_mock):
         run(github.commit(REPO, "HEAD"))
 
 
-def test_fetch_retries_a_dropped_connection(http_mock, monkeypatch):
+@pytest.fixture
+def waits(monkeypatch) -> list[float]:
+    """The backoff waits, recorded and not slept."""
+    seen = []
     real_sleep = asyncio.sleep
-    monkeypatch.setattr(github.asyncio, "sleep", lambda s: real_sleep(0))
+
+    def sleep(seconds):
+        seen.append(seconds)
+        return real_sleep(0)
+
+    monkeypatch.setattr(github.asyncio, "sleep", sleep)
+    return seen
+
+
+RAW_FILE = (f"{github.RAW}/{REPO}/abc/a.py", lambda: github.fetch_text(REPO, "abc", "a.py"))
+API_CALL = (f"{API}/repos/{REPO}/commits/HEAD", lambda: github.commit(REPO, "HEAD"))
+COMMIT_BODY = {"sha": "abc", "commit": {"committer": {"date": "d"}}}
+both_paths = pytest.mark.parametrize("url, call", [RAW_FILE, API_CALL], ids=["raw", "api"])
+
+
+@both_paths
+@pytest.mark.parametrize("status", [500, 502, 503, 504])
+def test_a_server_error_is_retried(http_mock, waits, url, call, status):
+    route = http_mock.get(url).mock(side_effect=[httpx.Response(status), httpx.Response(200, json=COMMIT_BODY)])
+    assert run(call())
+    assert route.call_count == 2
+
+
+@both_paths
+@pytest.mark.parametrize("status, calls", [(503, 5), (404, 1), (403, 1)])
+def test_only_server_errors_use_up_the_attempts(http_mock, waits, url, call, status, calls):
+    route = http_mock.get(url).respond(status)
+    with pytest.raises(httpx.HTTPStatusError) as err:
+        run(call())
+    assert err.value.response.status_code == status
+    assert route.call_count == calls
+    assert sum(waits) <= 30
+
+
+@both_paths
+def test_a_rate_limit_is_not_retried(http_mock, waits, url, call):
+    route = http_mock.get(url).respond(429, headers={"retry-after": "30"})
+    with pytest.raises(GitHubRateLimited):
+        run(call())
+    assert route.call_count == 1
+
+
+@pytest.mark.parametrize("header, low, high", [("7", 7, 7), ("3600", 0.5, 1.5), ("soon", 0.5, 1.5)])
+def test_only_a_short_retry_after_is_honoured(http_mock, waits, header, low, high):
+    url, call = RAW_FILE
+    http_mock.get(url).mock(
+        side_effect=[httpx.Response(503, headers={"retry-after": header}), httpx.Response(200, text="ok")]
+    )
+    assert run(call()) == "ok"
+    assert len(waits) == 1 and low <= waits[0] <= high
+
+
+def test_a_connection_that_keeps_dropping_is_tried_three_times(http_mock, waits):
+    url, call = RAW_FILE
+    route = http_mock.get(url).mock(side_effect=httpx.ConnectTimeout("dropped"))
+    with pytest.raises(httpx.ConnectTimeout):
+        run(call())
+    assert route.call_count == 3
+
+
+def test_fetch_retries_a_dropped_connection(http_mock, waits):
     route = http_mock.get(f"{github.RAW}/o/r/abc/a.py").mock(
         side_effect=[httpx.ConnectTimeout("dropped"), httpx.Response(200, text="print(1)")]
     )
