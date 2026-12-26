@@ -43,6 +43,7 @@ _TIME_QUESTION = re.compile(
 )
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 ASKED_TTL_S = 900
+MAX_SHORT_MESSAGE = 120
 MAX_ASKED = 1000
 
 _asked: OrderedDict[tuple, float] = OrderedDict()
@@ -104,9 +105,16 @@ def needs_calendar_ui(user_message: str, channel: str) -> bool:
     )
 
 
+def _is_only(pattern: re.Pattern[str], user_message: str) -> bool:
+    """Whether the pattern covers the whole message. Runs of spaces are collapsed and long messages skipped first:
+    the patterns have many optional parts, and a message padded with spaces kept one busy for seconds."""
+    text = " ".join(user_message.split())
+    return len(text) <= MAX_SHORT_MESSAGE and bool(pattern.fullmatch(text))
+
+
 def is_plain_wish(user_message: str) -> bool:
     """ "I'd like to book a call": nothing to answer but the free day."""
-    return bool(_PLAIN_WISH.fullmatch(user_message.replace("\u2019", "'")))
+    return _is_only(_PLAIN_WISH, user_message.replace("\u2019", "'"))
 
 
 def pick_a_time(asked_day: str, free_day: str) -> str:
@@ -150,7 +158,7 @@ def short_reply(user_message: str, asked_day: str, free_day: str, slots: list[st
     if is_plain_wish(user_message):
         return pick_a_time(asked_day, free_day)
     fact = time_fact(user_message, free_day, slots)
-    if fact is None or not _TIME_QUESTION.fullmatch(user_message):
+    if fact is None or not _is_only(_TIME_QUESTION, user_message):
         return None
     free = fact.endswith("is free.")
     if free_day == asked_day:
