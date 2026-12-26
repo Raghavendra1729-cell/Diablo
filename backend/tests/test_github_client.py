@@ -333,6 +333,21 @@ def test_a_repo_is_public_only_when_github_says_so(http_mock, answer, public):
 
 
 @pytest.mark.parametrize(
+    ("answer", "public"),
+    [
+        (httpx.Response(200, json={"fork": False, "private": False}), True),
+        (httpx.Response(200, json={"fork": False, "private": True}), False),
+        (httpx.Response(404), False),
+    ],
+)
+def test_a_renamed_repo_is_judged_by_what_it_is_now(http_mock, answer, public):
+    moved = httpx.Response(301, headers={"location": f"{API}/repositories/7"})
+    http_mock.get(f"{API}/repos/me/x").mock(return_value=moved)
+    http_mock.get(f"{API}/repositories/7").mock(return_value=answer)
+    assert run(github.is_public("me/x")) is public
+
+
+@pytest.mark.parametrize(
     "answer",
     [httpx.Response(403, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1"}), httpx.Response(500), None],
 )

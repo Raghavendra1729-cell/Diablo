@@ -120,11 +120,11 @@ async def _retrying(call):
         await asyncio.sleep(_backoff(attempt - 1, error))
 
 
-async def _get(url: str, params: dict | None = None) -> httpx.Response:
+async def _get(url: str, params: dict | None = None, follow: bool = False) -> httpx.Response:
     """Statuses that are not retried are left to the caller: a 404 means something of its own to compare()."""
 
     async def call() -> httpx.Response:
-        resp = await _client().get(url, params=params)
+        resp = await _client().get(url, params=params, follow_redirects=follow)
         if resp.status_code in RETRY_STATUS:
             resp.raise_for_status()
         return resp
@@ -132,8 +132,8 @@ async def _get(url: str, params: dict | None = None) -> httpx.Response:
     return await _retrying(call)
 
 
-async def _get_json(url: str, params: dict | None = None) -> dict | list:
-    resp = await _get(url, params)
+async def _get_json(url: str, params: dict | None = None, follow: bool = False) -> dict | list:
+    resp = await _get(url, params, follow)
     _check(resp)
     return resp.json()
 
@@ -156,7 +156,8 @@ def _facts(data: dict) -> dict:
 
 
 async def repo_facts(repo: str) -> dict:
-    return _facts(await _get_json(f"{API}/repos/{repo}"))
+    """GitHub answers a renamed repo with a redirect, so the facts are those of the repo under its new name."""
+    return _facts(await _get_json(f"{API}/repos/{repo}", follow=True))
 
 
 async def is_public(repo: str) -> bool:
