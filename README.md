@@ -25,7 +25,7 @@ The Status page shows answers served, latency, tool calls and their success rate
 |---|---|
 | ![Empty chat](docs/images/chat.png) | ![Phone](docs/images/phone.png) |
 
-Screenshots from the live site on 2026-12-17. I hid the voice number in them.
+Screenshots from the live site on 2026-12-26. I hid the voice number in them.
 
 
 ## How it works
