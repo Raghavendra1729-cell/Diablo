@@ -56,7 +56,7 @@ Holdout results:
 | | Hit rate at 6 | MRR | Fact in the code that was read, after a search |
 |---|---|---|---|
 | Recorded run, 15 December 2026 ([latest.md](../backend/eval/results/latest.md), with all groups) | 0.72 (23 of 32, interval 0.55 to 0.84) | 0.50 | 0.45 (9 of 20, interval 0.26 to 0.66) |
-| CI run, 26 December 2026 | 0.72 (23 of 32) | 0.546 | 0.45 (9 of 20) |
+| Later run, 26 December 2026 | 0.72 (23 of 32) | 0.546 | 0.45 (9 of 20) |
 
 The code read check uses all 20 questions with an expected fact, not only the holdout ones. The groups are small, so the intervals are wide and I do not read much into a difference of one or two questions.
 

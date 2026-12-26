@@ -23,7 +23,7 @@ Under each answer, "How this was answered" shows the time of every step and ever
 
 | What | Result | Measured |
 |---|---|---|
-| Search finds a right source in the top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.55 | [Retrieval eval](docs/TESTING.md#retrieval-eval), CI run of 26 December 2026 |
+| Search finds a right source in the top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.55 | [Retrieval eval](docs/TESTING.md#retrieval-eval), run of 26 December 2026 |
 | Live tools | the right tool, or no tool, for 26 of 26 questions; the live number in 9 of 10 answers; p50 1.6 s per answer | [Live tools](docs/TESTING.md#live-tools), on the live site, my own questions |
 | A push is searchable | p50 5.8 s, p95 37.3 s over five real pushes | [Push to searchable](docs/TESTING.md#push-to-searchable) |
 | First paint on a simulated phone | 2.94 s before and 1.10 s after I split and compressed the page; 512 to 177 KB | [Page load](docs/TESTING.md#page-load), median of 5, localhost |
