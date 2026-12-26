@@ -360,11 +360,6 @@ async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock:
             break
         result_text, ui, chunk = await _run_read_tool(tool, ctx.channel, clock, prep.tools)
         if ctx.channel == "web" and ui and ui["slots"]:
-            reply = booking.short_reply(prep.question, tool.arguments.date, ui["date"], ui["slots"])
-            if reply:
-                speaker.next_turn()
-                await speaker.say(reply)
-                return ChatResponse(response=speaker.text, ui=ui)
             if fact := booking.time_fact(prep.question, ui["date"], ui["slots"]):
                 result_text = f"{fact}\n{result_text}"
         if chunk is not None:
@@ -377,9 +372,30 @@ async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock:
         ]
     if not speaker.text:
         await speaker.say(_fallback_reply(turn, retried))
+    if ctx.channel == "web" and ui is None and settings.booking_enabled and booking.claims_a_free_time(speaker.text):
+        # The model copied "... is free" from the history. The final reply replaces what was streamed.
+        return ChatResponse(response=booking.NOT_CHECKED_REPLY, ui={"type": "calendar"})
     if ui is None and booking.needs_calendar_ui(prep.question, ctx.channel):
         ui = {"type": "calendar"}
     return ChatResponse(response=speaker.text, ui=ui, truncated=turn.truncated)
+
+
+async def _answer_availability(
+    req: ChatRequest, day: str, speaker: _Speaker, clock: _Clock, on_stage: StageCallback | None
+) -> ChatOutcome:
+    """The server looks the day up and answers, without the model: it copied "4 pm is free" from its last reply."""
+    call = _TOOL_CALL.validate_python({"name": "check_availability", "arguments": {"date": day}})
+    tools: list[dict] = []
+    t = time.perf_counter()
+    result = await execute_tool(call)
+    clock.add("tools", t)
+    _note_tool(tools, call, result, t, routed=True)
+    if on_stage:
+        await on_stage("writing")
+    response = booking.availability_reply(req.message, day, result)
+    await speaker.say(response.response)
+    clock.ms["total"] = clock.elapsed()
+    return ChatOutcome(response=response, timings=clock.ms, tools=tools)
 
 
 async def answer(
@@ -403,6 +419,10 @@ async def answer(
         return ChatOutcome(response=ChatResponse(response=blocked), kind=reply_kind(blocked), timings=clock.ms)
 
     req = req.model_copy(update={"history": history})
+    if ctx.channel == "web" and settings.booking_enabled:
+        replies = [m.content for m in history if m.role == "assistant"]
+        if day := booking.day_to_check(req.message, replies, today_ist()):
+            return await _answer_availability(req, day.isoformat(), speaker, clock, on_stage)
     prep = await _prepare(req, ctx, clock)
     if on_stage:
         await on_stage("writing")

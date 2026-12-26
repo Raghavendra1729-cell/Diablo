@@ -7,7 +7,7 @@ from src.config import settings
 from src.llm.schemas import BookMeetingCall
 from src.schemas import BookingUI, ChatResponse
 from src.tools.base import ToolResult
-from src.tools.calendar_tools import check_availability, spoken_day, today_ist
+from src.tools.calendar_tools import BOOKING_WINDOW_DAYS, check_availability, spoken_day, today_ist
 
 _YES = (
     r"yes|yeah|yep|yup|sure|ok(?:ay)?|please(?:\s+do)?|do\s+it|book\s+it|go\s+ahead|confirm(?:ed)?"
@@ -41,6 +41,35 @@ _TIME_QUESTION = re.compile(
     rf"{_CLOCK}(?:\s*ist\b)?\s*(?:(?:free|available|open|ok|okay|possible|work)\b)?[\s.?!]*",
     re.IGNORECASE,
 )
+# A bare "4 pm" may be the answer to "what time suits you?", so it is not taken as a question.
+_ASKS = re.compile(
+    r"\?|\b(?:is|are|would|does|can|could|about|free|available|open|possible|work|book)\b", re.IGNORECASE
+)
+_DAY_QUESTION = re.compile(
+    r"\s*(?:(?:and|ok|okay|so)\b[\s,]*)?(?:is|are|would)\s+(?:he|you|linga)\s+(?:be\s+)?(?:free|available)[\s.?!]*",
+    re.IGNORECASE,
+)
+_WEEKDAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+_MONTH = (
+    r"(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?"
+    r"|nov(?:ember)?|dec(?:ember)?)"
+)
+_WEEKDAY = rf"(?:{'|'.join(_WEEKDAYS)})"
+_DAY = re.compile(
+    rf"\b(?:(?:on|for)\s+)?(?:(?P<near>today|tomorrow)|(?P<iso>\d{{4}}-\d{{2}}-\d{{2}})"
+    rf"|(?:(?P<weekday>{_WEEKDAY}),?\s+)?(?:the\s+)?(?:(?P<d1>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<m1>{_MONTH})"
+    rf"|(?P<m2>{_MONTH})\s+(?P<d2>\d{{1,2}})(?:st|nd|rd|th)?)(?:,?\s+(?P<year>20\d{{2}}))?|(?P<alone>{_WEEKDAY}))\b",
+    re.IGNORECASE,
+)
+# What a reply looks like when it says a time is free: the server's own sentences, and a clock time that "is free".
+_FREE_CLAIM = re.compile(
+    r"\bhas (?:no )?free times\b|\bPick (?:it|one|a time) below\b"
+    rf"|{_CLOCK}(?:(?<!\.)|(?<=\.m\.))[^.?!\n]{{0,60}}\bis (?:not )?free\b"
+    rf"|\bis (?:not )?(?:free|available) (?:at |from )?{_CLOCK}",
+    re.IGNORECASE,
+)
+NOT_CHECKED_REPLY = "I have not checked the calendar for that. Pick a day below to see the times that are free."
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 ASKED_TTL_S = 900
 MAX_SHORT_MESSAGE = 120
@@ -105,16 +134,65 @@ def needs_calendar_ui(user_message: str, channel: str) -> bool:
     )
 
 
-def _is_only(pattern: re.Pattern[str], user_message: str) -> bool:
-    """Whether the pattern covers the whole message. Runs of spaces are collapsed and long messages skipped first:
-    the patterns have many optional parts, and a message padded with spaces kept one busy for seconds."""
-    text = " ".join(user_message.split())
-    return len(text) <= MAX_SHORT_MESSAGE and bool(pattern.fullmatch(text))
+def _short_text(user_message: str) -> str | None:
+    """The message with runs of spaces collapsed, or None if it is long. The patterns have many optional parts, and
+    a message padded with spaces kept one busy for seconds."""
+    text = " ".join(user_message.replace("\u2019", "'").split())
+    return text if len(text) <= MAX_SHORT_MESSAGE else None
 
 
-def is_plain_wish(user_message: str) -> bool:
-    """ "I'd like to book a call": nothing to answer but the free day."""
-    return _is_only(_PLAIN_WISH, user_message.replace("\u2019", "'"))
+def _to_date(match: re.Match[str], today: datetime.date) -> datetime.date | None:
+    """The day a _DAY match means, or None when it is not certain."""
+    if near := match["near"]:
+        return today + datetime.timedelta(days=near.lower() == "tomorrow")
+    if alone := match["alone"]:
+        # "Monday" said on a Monday can mean today or next week.
+        ahead = (_WEEKDAYS.index(alone.lower()) - today.weekday()) % 7
+        return today + datetime.timedelta(days=ahead) if ahead else None
+    try:
+        if iso := match["iso"]:
+            return datetime.date.fromisoformat(iso)
+        month = _MONTHS.index((match["m1"] or match["m2"])[:3].lower()) + 1
+        day = datetime.date(int(match["year"] or today.year), month, int(match["d1"] or match["d2"]))
+        # In late December "3 January" is next year, but "3 October" is a day that has passed.
+        if not match["year"] and day < today:
+            next_year = day.replace(year=day.year + 1)
+            day = next_year if (next_year - today).days <= BOOKING_WINDOW_DAYS else day
+    except ValueError:
+        return None
+    weekday = match["weekday"]
+    return None if weekday and _WEEKDAYS[day.weekday()] != weekday.lower() else day
+
+
+def _day_talked_about(replies: list[str], today: datetime.date) -> datetime.date | None:
+    """The bookable day the latest reply named as "Sunday 27 December". It only chooses which day to look up."""
+    for reply in reversed(replies):
+        for match in reversed(list(_DAY.finditer(reply))):
+            day = _to_date(match, today) if match["weekday"] else None
+            if day and 0 <= (day - today).days <= BOOKING_WINDOW_DAYS:
+                return day
+    return None
+
+
+def day_to_check(user_message: str, replies: list[str], today: datetime.date) -> datetime.date | None:
+    """The day to look up when the message is only a wish to book or a question whether a time or a day is free.
+    None when it asks for more, or names a day or a time that is not clear: the model answers those."""
+    text = _short_text(user_message)
+    if text is None or not _ASKS.search(text):
+        return None
+    named = list(_DAY.finditer(text))
+    day = _to_date(named[0], today) if len(named) == 1 else None
+    if named and day is None:
+        return None
+    rest = " ".join(_DAY.sub(" ", text).split())
+    patterns = (_PLAIN_WISH, _TIME_QUESTION, *([_DAY_QUESTION] if day else []))
+    if not any(p.fullmatch(rest) for p in patterns):
+        return None
+    return day or _day_talked_about(replies, today) or today
+
+
+def claims_a_free_time(reply: str) -> bool:
+    return bool(_FREE_CLAIM.search(reply))
 
 
 def pick_a_time(asked_day: str, free_day: str) -> str:
@@ -153,13 +231,26 @@ def time_fact(user_message: str, day: str, slots: list[str]) -> str | None:
     )
 
 
-def short_reply(user_message: str, asked_day: str, free_day: str, slots: list[str]) -> str | None:
-    """The reply above the form when the slots alone answer the message, else None and the model answers."""
-    if is_plain_wish(user_message):
-        return pick_a_time(asked_day, free_day)
+def availability_reply(user_message: str, asked_day: str, result: ToolResult) -> ChatResponse:
+    """The answer to a message that day_to_check took, written from the calendar's result."""
+    asked = spoken_day(asked_day)
+    if not result.success or not result.data["slots"]:
+        if result.success:
+            text = f"{asked} has no free times. Pick another day below."
+        elif result.error == "date_out_of_window":
+            text = f"I cannot book {asked}. Pick a day below, from today up to {BOOKING_WINDOW_DAYS} days ahead."
+        else:
+            text = "I could not check the calendar just now, so I cannot say which times are free. Try a day below in a minute."
+        return ChatResponse(response=text, ui={"type": "calendar"})
+    free_day, slots = result.data["date"], result.data["slots"]
+    text = _slots_reply(user_message, asked_day, free_day, slots)
+    return ChatResponse(response=text, ui=BookingUI(type="booking", date=free_day, slots=slots))
+
+
+def _slots_reply(user_message: str, asked_day: str, free_day: str, slots: list[str]) -> str:
     fact = time_fact(user_message, free_day, slots)
-    if fact is None or not _is_only(_TIME_QUESTION, user_message):
-        return None
+    if fact is None:
+        return pick_a_time(asked_day, free_day)
     free = fact.endswith("is free.")
     if free_day == asked_day:
         start = "Yes, " if free else "No, "

@@ -1,6 +1,7 @@
 """The public and model-facing contracts."""
 
 import time
+from datetime import date
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
@@ -9,7 +10,7 @@ from src.llm.output_parser import parse_tool_call
 from src.llm.schemas import ToolCallSchema
 from src.schemas import ChatRequest, ChatResponse
 from src.services.booking import needs_calendar_ui as _needs_calendar_ui
-from src.services.booking import short_reply
+from src.services.booking import day_to_check
 from tests.conftest import done_event, stream_events, tool_reply
 from tests.dates import DAY
 
@@ -119,10 +120,9 @@ def test_bad_tool_calls_are_rejected_before_any_tool_runs(client, model, cal_boo
 def test_a_padded_message_cannot_keep_the_booking_patterns_busy(message):
     message = message.format(pad=" " * 900)
     began = time.perf_counter()
-    assert short_reply(message, "2026-12-27", "2026-12-27", ["16:00"]) is None
+    assert day_to_check(message, [], date(2026, 12, 27)) is None
     assert time.perf_counter() - began < 0.2
 
 
 def test_extra_spaces_do_not_change_the_booking_reply():
-    reply = short_reply("  Is  4 pm   free? ", "2026-12-27", "2026-12-27", ["16:00"])
-    assert reply == "Yes, 16:00 (4 pm) IST on Sunday 27 December is free. Pick it below to book."
+    assert day_to_check("  Is  4 pm   free? ", [], date(2026, 12, 27)) == date(2026, 12, 27)

@@ -318,7 +318,7 @@ def test_a_full_day_shows_the_next_free_day_in_the_widget_and_to_the_model(clien
     )
     model.says(tool_reply(CHECK_CALL), f"Nothing on {DAY}, but {next_day} is open.")
 
-    _, events = stream_events(client, f"Is he free on {DAY}?")
+    _, events = stream_events(client, f"What is free on {DAY}?")
 
     assert done_event(events)["ui"] == {"type": "booking", "date": next_day, "slots": ["10:00"]}
     told = model.requests[1]["messages"][-1]["content"]
@@ -326,14 +326,11 @@ def test_a_full_day_shows_the_next_free_day_in_the_widget_and_to_the_model(clien
 
 
 @pytest.mark.parametrize("free_day, moved", [(DAY, False), (day_in(9), True)])
-def test_a_plain_wish_to_book_gets_one_short_reply_without_a_second_model_call(
-    client, model, cal_slots, free_day, moved
-):
+def test_a_plain_wish_to_book_gets_one_short_reply_without_the_model(client, model, cal_slots, free_day, moved):
     found = httpx.Response(200, json=slots_body(free_day, ("04:30", "05:00")))
     cal_slots.mock(side_effect=[httpx.Response(200, json={"data": {}}), found] if moved else [found])
-    model.says(tool_reply(CHECK_CALL))
 
-    _, events = stream_events(client, "I'd like to book a call with him")
+    _, events = stream_events(client, f"I'd like to book a call with him on {DAY}")
 
     done = done_event(events)
     full = f"{calendar_tools.spoken_day(DAY)} has no free times. The next free day is " if moved else ""
@@ -344,7 +341,7 @@ def test_a_plain_wish_to_book_gets_one_short_reply_without_a_second_model_call(
     )
     assert tokens(events) == done["response"]
     assert done["ui"] == {"type": "booking", "date": free_day, "slots": ["10:00", "10:30"]}
-    assert model.calls == 1
+    assert model.calls == 0
 
 
 @pytest.mark.parametrize(
@@ -391,21 +388,19 @@ def test_a_question_about_one_time_is_answered_from_the_slots_even_after_the_fix
     client, model, cal_slots, message, answer
 ):
     cal_slots.mock(return_value=httpx.Response(200, json=slots_body(DAY, ("04:30", "10:30", "11:00"))))
-    model.says(tool_reply(CHECK_CALL))
 
     _, events = stream_events(client, message, after_the_fixed_reply())
 
     done = done_event(events)
     assert done["response"] == tokens(events) == answer.format(day=calendar_tools.spoken_day(DAY))
     assert done["ui"] == {"type": "booking", "date": DAY, "slots": ["10:00", "16:00", "16:30"]}
-    assert model.calls == 1
+    assert model.calls == 0
 
 
 def test_a_time_on_a_full_day_is_answered_for_the_next_free_day(client, model, cal_slots):
     next_day = day_in(9)
     found = httpx.Response(200, json=slots_body(next_day, ("10:30",)))
     cal_slots.mock(side_effect=[httpx.Response(200, json={"data": {}}), found])
-    model.says(tool_reply(CHECK_CALL))
 
     _, events = stream_events(client, "Is 4 pm free?", after_the_fixed_reply())
 
@@ -413,6 +408,87 @@ def test_a_time_on_a_full_day_is_answered_for_the_next_free_day(client, model, c
     assert done_event(events)["response"] == (
         f"{asked} has no free times, but 16:00 (4 pm) IST on {free} is free. Pick it below to book."
     )
+
+
+def free_claim(day: str) -> list[dict]:
+    claim = f"Yes, 16:00 (4 pm) IST on {calendar_tools.spoken_day(day)} is free. Pick it below to book."
+    return [
+        *after_the_fixed_reply(),
+        {"role": "user", "content": "Is 4 pm free?"},
+        {"role": "assistant", "content": claim},
+    ]
+
+
+def test_a_question_about_another_day_is_looked_up_and_not_copied_from_the_last_claim(client, model, cal_slots):
+    tomorrow = day_in(1)
+    cal_slots.mock(return_value=httpx.Response(200, json=slots_body(tomorrow, ("04:30",))))
+
+    _, events = stream_events(client, "Is 4 pm free tomorrow?", free_claim(DAY))
+
+    done = done_event(events)
+    assert done["response"] == (
+        f"No, 16:00 (4 pm) IST on {calendar_tools.spoken_day(tomorrow)} is not free. The closest free time is 10:00."
+    )
+    assert done["ui"] == {"type": "booking", "date": tomorrow, "slots": ["10:00"]}
+    assert cal_slots.calls.last.request.url.params["start"] == f"{tomorrow}T00:00:00+05:30"
+    assert model.calls == 0
+
+
+@pytest.mark.parametrize("day", [day_in(-3), day_in(61)])
+def test_a_day_that_cannot_be_booked_is_refused_without_a_lookup(client, model, cal_slots, day):
+    _, events = stream_events(client, f"Is 4 pm free on {day}?", free_claim(DAY))
+
+    done = done_event(events)
+    assert done["response"] == (
+        f"I cannot book {calendar_tools.spoken_day(day)}. Pick a day below, from today up to 60 days ahead."
+    )
+    assert done["ui"] == {"type": "calendar"}
+    assert cal_slots.call_count == model.calls == 0
+
+
+def test_a_calendar_that_does_not_answer_gives_no_claim(client, model, cal_slots):
+    cal_slots.mock(return_value=httpx.Response(500))
+
+    _, events = stream_events(client, "Is 4 pm free tomorrow?", free_claim(DAY))
+
+    done = done_event(events)
+    assert done["response"].startswith("I could not check the calendar just now")
+    assert done["ui"] == {"type": "calendar"} and model.calls == 0
+
+
+@pytest.mark.parametrize(
+    "copied",
+    [
+        "Sunday 27 December at 16:00 (4 pm) IST is free. Pick it below to book.",
+        "Yes, he is free at 4 pm next Monday.",
+        "Sunday 27 December has free times.",
+    ],
+)
+def test_a_free_time_claimed_without_a_lookup_does_not_reach_the_visitor(client, model, copied):
+    model.says(copied)
+
+    _, events = stream_events(client, "Is 4 pm free next Monday?", free_claim(DAY))
+
+    done = done_event(events)
+    assert (
+        done["response"] == "I have not checked the calendar for that. Pick a day below to see the times that are free."
+    )
+    assert done["ui"] == {"type": "calendar"}
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "The gateway is free to run, and a cron job starts at 09:30 every day.",
+        "He is available for internships from June. You can book a call with him.",
+        "The job runs at 09:30 and is available on GitHub.",
+        "He joined the contest at 8 pm. The code is free to use.",
+    ],
+)
+def test_a_normal_answer_is_not_taken_for_a_claim_about_his_calendar(client, model, answer):
+    model.says(answer)
+    _, events = stream_events(client, "Tell me about his work")
+    assert done_event(events)["response"] == answer and done_event(events)["ui"] is None
 
 
 def test_a_time_inside_a_longer_question_reaches_the_model_as_a_fact_before_the_slots(client, model, cal_slots):
