@@ -1,3 +1,5 @@
+import time
+
 import pytest
 import yaml
 
@@ -180,3 +182,10 @@ def test_persona_prompts_are_marked_third_party_instead_of_left_out(config):
         "persona ai backend/prompts.py",
         "persona ai frontend/src/data/personas.ts",
     }
+
+
+def test_a_long_run_of_letters_is_checked_quickly():
+    started = time.perf_counter()
+    assert not looks_like_secret("a" * 200_000)
+    assert time.perf_counter() - started < 1
+    assert looks_like_secret("a" * 1000 + "://u:hunter2@db.example.com/app")

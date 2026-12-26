@@ -74,7 +74,8 @@ _SECRET_TEXT = re.compile(
     r"|\bgsk_[A-Za-z0-9]{20,}"
     r"|\bsk_live_[A-Za-z0-9]{20,}"
     r"|\bxoxb-[A-Za-z0-9-]{10,}"
-    r"|[a-z+]+://[^/\s:@]+:(?!(?i:<?(?:password|pass|pwd|your_password|secret|xxx+|\*+)>?)@)[^/\s@]+"
+    # The lookbehind lets a match start only where the letters start: without it a long run of letters is slow.
+    r"|(?<![a-z+])[a-z+]+://[^/\s:@]+:(?!(?i:<?(?:password|pass|pwd|your_password|secret|xxx+|\*+)>?)@)[^/\s@]+"
     r"@(?!(?:localhost|127\.0\.0\.1|0\.0\.0\.0)(?![\w.-]))"
 )
 

@@ -13,7 +13,7 @@ def client_ip(request: Request) -> str:
     socket_ip = request.client.host if request.client else "unknown"
     if not settings.trust_proxy:
         return socket_ip
-    # Behind the Space proxy the rightmost public entry is the one the proxy added; earlier ones are client-controlled.
+    # Behind Caddy the rightmost public entry is the one Caddy added; earlier ones are client-controlled.
     forwarded = request.headers.get("x-forwarded-for", "")
     for candidate in reversed([part.strip() for part in forwarded.split(",") if part.strip()]):
         try:

@@ -653,6 +653,54 @@ def test_a_repo_that_cannot_be_added_does_not_stop_the_others(monkeypatch):
     assert run(worker.discover_repos(FakePool())) == 1 and added == [f"{OWNER}/B"]
 
 
+# repos that are no longer public
+
+
+def _reconcile_with(monkeypatch, status):
+    rows = [
+        {"id": 1, "full_name": f"{OWNER}/Listed", "indexed_sha": "a"},
+        {"id": 2, "full_name": f"{OWNER}/Missing", "indexed_sha": "a"},
+    ]
+    rules = {"include_paths": None, "third_party_paths": None, "own_work": False, "indexed_at": None}
+    rows = [{**r, **rules} for r in rows]
+    asked, removed = [], []
+
+    async def list_enabled(conn):
+        return rows
+
+    async def owner_repos(owner):
+        return listed(f"{OWNER}/Listed")
+
+    async def repo_facts(name):
+        asked.append(name)
+        if status == "network":
+            raise httpx.ConnectError("down")
+        if status != 200:
+            request = httpx.Request("GET", "https://api.github.com/repos/x/y")
+            raise httpx.HTTPStatusError("no", request=request, response=httpx.Response(status, request=request))
+        return {}
+
+    async def upsert_repo(pool, full_name, enabled, *rules):
+        removed.append((full_name, enabled))
+
+    monkeypatch.setattr(worker.repos, "list_enabled", list_enabled)
+    monkeypatch.setattr(github, "owner_repos", owner_repos)
+    monkeypatch.setattr(github, "repo_facts", repo_facts)
+    monkeypatch.setattr(worker, "upsert_repo", upsert_repo)
+    assert run(worker.reconcile(FakePool())) == 0
+    assert asked == [f"{OWNER}/Missing"]
+    return removed
+
+
+def test_a_repo_that_was_deleted_or_made_private_leaves_the_index(monkeypatch):
+    assert _reconcile_with(monkeypatch, 404) == [(f"{OWNER}/Missing", False)]
+
+
+@pytest.mark.parametrize("status", [200, 301, 401, 403, 500, "network"])
+def test_other_answers_from_github_remove_nothing(monkeypatch, status):
+    assert _reconcile_with(monkeypatch, status) == []
+
+
 # routed before the model
 
 NOTE = RetrievedChunk(

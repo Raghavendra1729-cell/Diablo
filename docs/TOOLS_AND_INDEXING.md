@@ -14,7 +14,7 @@ CodeChef has no API, so I read two numbers out of the profile page with a regex.
 
 ## When the bot calls them
 
-First a small router on the server (`src/tools/live_router.py`) looks at the question and the one before it. If it is about ratings, contests, submissions or problems solved, or what I am building now, or the recent activity of a repo it can name, the server runs the tool itself and puts the result first in the context as LIVE DATA. For a coding-profile question it also drops my old profile notes from the context. The model can still call a tool itself when the router missed the question. The prompt says live numbers come only from LIVE DATA, and if a source could not be read the bot says "I couldn't fetch <site> right now" and gives no number.
+First a small router on the server (`src/tools/live_router.py`) looks at the question and the one before it. If it is about ratings, contests, submissions or problems solved, or what I am building now, or the recent activity of a repo it can name, the server runs the tool itself and puts the result first in the context as LIVE DATA. The model can still call a tool itself when the router missed the question. The prompt says live numbers come only from LIVE DATA, and if a source could not be read the bot says "I couldn't fetch <site> right now" and gives no number.
 
 ## Caching, and why
 
@@ -57,6 +57,6 @@ By itself. When the app starts and then about once an hour (`REPO_DISCOVERY_EVER
 4. For each changed file, up to 8 at a time: a changed doc is split again, a changed or added source file gets a new card with its text, and a removed file loses its items. Then the repo card is rebuilt.
 5. The repo row gets the new commit and time. The job records how long it took from queued to done, which feeds `push_to_searchable_s` on the status page.
 
-GitHub does not redeliver a failed webhook by itself. So the hourly check also queues a `sweep` job for each indexed repo that was pushed after it was last indexed. Nothing re-indexes everything on a timer.
+GitHub does not redeliver a failed webhook by itself. So the hourly check also queues a `sweep` job for each indexed repo that was pushed after it was last indexed. A repo that is missing from my public list, and that GitHub answers 404 for, was deleted or made private: its items are deleted and it is switched off. To bring it back I enable it by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)). Any other answer from GitHub removes nothing. Nothing re-indexes everything on a timer.
 
 Files that look like a secret by name or by content are never indexed or read ([DECISIONS.md](DECISIONS.md#secrets-are-not-indexed)).

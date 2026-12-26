@@ -3,7 +3,8 @@
 - It takes one index job at a time from the queue. Jobs queued for the same repo are merged into one.
 - Once an hour (REPO_DISCOVERY_EVERY_S) it polls GitHub for new public repos created after DISCOVER_REPOS_SINCE
   and adds them, because a personal account sends no event when a repo is created. In the same pass it queues a
-  catch-up job for any indexed repo that was pushed to after it was last indexed, which covers a missed webhook.
+  catch-up job for any indexed repo that was pushed to after it was last indexed, which covers a missed webhook,
+  and removes a repo that was deleted or made private.
 - Nothing re-indexes everything on a timer. A repo is indexed in full only when it is new, when its rules change,
   or when I ask by hand (POST /admin/reindex). A push only indexes the files that changed.
 - Webhooks are not registered here: the server token has no hook scope, so scripts/register_webhooks.py does it
@@ -156,6 +157,32 @@ def _is_behind(repo: dict, info: dict | None) -> bool:
     return bool(pushed_at) and datetime.fromisoformat(pushed_at) > repo["indexed_at"]
 
 
+async def _is_gone(full_name: str) -> bool:
+    """Whether GitHub says there is no such public repo. Any other trouble counts as no, so an outage removes nothing."""
+    try:
+        await github.repo_facts(full_name)
+    except httpx.HTTPStatusError as e:
+        return e.response.status_code == 404
+    except (github.GitHubRateLimited, httpx.HTTPError):
+        return False
+    return False
+
+
+async def _drop_gone(pool: AsyncConnectionPool, enabled: list[dict], known: dict[str, dict]) -> list[dict]:
+    """Switches off the indexed repos that were deleted or made private, because their files are kept in the index and
+    would still be quoted. Returns the repos that stay."""
+    stay = []
+    for repo in enabled:
+        name = repo["full_name"]
+        listed = name.lower() in known or repo["indexed_sha"] is None
+        if listed or not await _is_gone(name):
+            stay.append(repo)
+            continue
+        logger.warning("%s is not public on GitHub any more, removing it from the index", name)
+        await upsert_repo(pool, name, False, repo["include_paths"], repo["third_party_paths"], repo["own_work"])
+    return stay
+
+
 async def reconcile(pool: AsyncConnectionPool) -> int:
     async with pool.connection() as conn:
         enabled = await repos.list_enabled(conn)
@@ -166,6 +193,7 @@ async def reconcile(pool: AsyncConnectionPool) -> int:
     except (github.GitHubRateLimited, httpx.HTTPError) as e:
         logger.warning("reconcile skipped: %s", e)
         return 0
+    enabled = await _drop_gone(pool, enabled, known)
     behind = 0
     async with pool.connection() as conn:
         for repo in enabled:

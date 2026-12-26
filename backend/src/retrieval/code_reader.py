@@ -17,6 +17,8 @@ FETCH_TIMEOUT_S = 3
 MAX_READ_LINES = 120
 WINDOW_LINES = 80
 WINDOW_STEP = 10
+# A minified or generated file can be one line of 80,000 characters, and a window of lines would hold all of it.
+MAX_LINE_CHARS = 400
 CACHE_FILES = 32
 FILL_CONCURRENCY = 2
 FILL_MAX_FAILURES = 20
@@ -137,6 +139,14 @@ def _lookup(repo_name: str, path: str) -> tuple[str, dict] | str:
     return repo, stored
 
 
+def _window(lines: list[str], start: int, end: int) -> str:
+    """Lines start to end, counted from 1, with very long lines cut."""
+    return "\n".join(
+        line if len(line) <= MAX_LINE_CHARS else f"{line[:MAX_LINE_CHARS]} (line cut)"
+        for line in lines[start - 1 : end]
+    )
+
+
 async def read_file(repo_name: str, path: str, start_line: int = 1) -> ReadResult:
     found = await asyncio.to_thread(_lookup, repo_name, path)
     if isinstance(found, str):
@@ -150,7 +160,7 @@ async def read_file(repo_name: str, path: str, start_line: int = 1) -> ReadResul
         return ReadResult(error=f"the file has only {len(lines)} lines")
     end = min(len(lines), start + MAX_READ_LINES - 1)
     chunk = RetrievedChunk(
-        repo, path, stored["sha"], start, end, "code", "\n".join(lines[start - 1 : end]), 0.0, 1, stored["origin"]
+        repo, path, stored["sha"], start, end, "code", _window(lines, start, end), 0.0, 1, stored["origin"]
     )
     return ReadResult(chunk, total_lines=len(lines))
 
@@ -192,7 +202,7 @@ async def read_for_question(card: RetrievedChunk, question: str) -> RetrievedChu
         )
         start = min(start, len(lines) - WINDOW_LINES + 1)
     end = min(len(lines), start + WINDOW_LINES - 1)
-    text = "\n".join(lines[start - 1 : end])
+    text = _window(lines, start, end)
     return RetrievedChunk(card.repo, card.path, card.sha, start, end, "code", text, card.score, card.rank, card.origin)
 
 

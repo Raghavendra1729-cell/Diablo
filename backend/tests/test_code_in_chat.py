@@ -227,3 +227,13 @@ def test_a_read_file_result_is_context_and_cannot_close_it(client, model, one_ca
     last = model.requests[1]["messages"][-1]["content"]
     assert last.startswith("<context>\n") and last.endswith("</context>\n\nNow answer the visitor.")
     assert last.count("</context>") == 1 and "</CONTEXT" not in last
+
+
+def test_a_file_that_is_one_huge_line_does_not_fill_the_prompt(monkeypatch):
+    async def fetch_lines(repo, sha, path, size):
+        return ["[" + "1," * 40_000 + "]", "short"]
+
+    monkeypatch.setattr(code_reader, "_fetch_lines", fetch_lines)
+    read = asyncio.run(code_reader.read_for_question(chunk("file_card", "data.json"), "what is in data?"))
+    assert len(read.text) < 2 * code_reader.MAX_LINE_CHARS
+    assert read.text.splitlines()[1] == "short"

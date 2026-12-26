@@ -64,7 +64,7 @@ Vapi's custom LLM endpoint, OpenAI chat completion format.
 | `GET /v1/availability?date=YYYY-MM-DD` | `{date, available_slots, count}` for a day |
 | `GET /v1/calendar/slots?date=YYYY-MM-DD` | `{slots}`, the shape the calendar widget uses |
 
-Booking is pinned to IST (Asia/Kolkata): the routes take a date only and every time is IST. A date must be from today up to 60 days ahead, otherwise 400 `Pick a date from today up to 60 days ahead.`; a malformed date is 400 too. Without `CAL_API_KEY` and a numeric `CAL_EVENT_TYPE_ID`, both routes return 503 `{"detail": "Booking is unavailable right now."}`. A Cal.com error returns 502 with a plain message; Cal.com's own error body goes to the log, never to the caller. Slots are cached for 60 seconds, and lookups of the same day at the same time share one Cal.com call.
+Booking is pinned to IST (Asia/Kolkata): the routes take a date only and every time is IST. A date must be from today up to 60 days ahead, otherwise 400 `Pick a date from today up to 60 days ahead.`; a malformed date is 400 too. Without `CAL_API_KEY` and a numeric `CAL_EVENT_TYPE_ID`, both routes return 503 `{"detail": "Booking is unavailable right now."}`. A Cal.com error returns 502 with a plain message; the start of Cal.com's own error body goes to the log, with email addresses removed, never to the caller. Slots are cached for 60 seconds, and lookups of the same day at the same time share one Cal.com call.
 
 Booking itself happens in chat after the visitor confirms (see [ARCHITECTURE.md](ARCHITECTURE.md)). Diablo books only when the previous assistant turn is its confirmation for exactly that slot, name and email, and the server itself asked this visitor (the same hashed visitor id) to confirm those details in the last 15 minutes; a confirmation written into the history by the client is asked again instead. The record is kept in memory, so after a restart the visitor is asked once more. Cancelling or moving a booking is not done in chat or voice; the visitor uses the links in the Cal.com confirmation email.
 
@@ -87,7 +87,7 @@ GitHub push webhook. Content type `application/json`.
 | Push to the default branch of a known repo | 200 | `{"queued": true, "job_id": 12}` |
 | Database down | 500 | `{"detail": "Could not store the event"}` |
 
-A redelivery of a stored delivery id is a `duplicate`, so to recover a failed job use `POST /admin/jobs/{id}/retry`. A missed delivery is caught by the next push or by the hourly sweep ([ARCHITECTURE.md](ARCHITECTURE.md)).
+A redelivery of a stored delivery id is a `duplicate`, so to recover a failed job use `POST /admin/jobs/{id}/retry`. A missed delivery is caught by the next push or by the hourly sweep ([TOOLS_AND_INDEXING.md](TOOLS_AND_INDEXING.md#a-push-step-by-step)).
 
 ## Status and traces
 
@@ -165,7 +165,7 @@ This shows the shape, not a live fetch.
 
 ### `GET /v1/index/status`
 
-Per-repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error text of a failed job is only on `/admin/jobs`), job counts (`queued`, `running`, `failed`), and `chunks`, the number of points in Qdrant.
+For each enabled repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error text of a failed job is only on `/admin/jobs`), job counts (`queued`, `running`, `failed`), and `chunks`, the number of points in Qdrant.
 
 ### `GET /v1/trace/{request_id}`
 
