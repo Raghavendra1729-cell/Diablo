@@ -12,7 +12,7 @@ No test or eval run needs a paid model (requirement N10: no test or CI job calls
 
 CI runs all of this on every push, with the linters, the retrieval eval, the config checks and two Trivy scans. The image and the deploy happen only when it passes ([DEPLOYMENT.md](DEPLOYMENT.md#from-push-to-live)).
 
-**Never point the integration tests at a database that matters.** They drop and recreate the `public` schema of `DATABASE_URL`, and the default is the compose Postgres on 5434. I give them a throwaway Postgres container, because I once ran them against the Postgres of the running stack and lost its rows ([incidents.md](incidents.md)). `load_dotenv` also reads `backend/.env`, so a `DATABASE_URL` there is used unless the command line sets one. Qdrant tests use their own `diablo_test_*` collections.
+**The integration tests use a database of their own.** They drop and recreate the `public` schema, so `tests/pg.py` adds `_test` to the database name in `DATABASE_URL` and creates that database when it is missing. I once ran them against the Postgres of the running stack and lost its rows ([incidents.md](incidents.md)), so I also give them a throwaway Postgres container. `load_dotenv` also reads `backend/.env`, so a `DATABASE_URL` there is used unless the command line sets one. Qdrant tests use their own `diablo_test_*` collections.
 
 ```
 docker run -d --rm --name diablo-test-pg -p 5445:5432 -e POSTGRES_USER=diablo -e POSTGRES_PASSWORD=diablo -e POSTGRES_DB=diablo postgres:16-alpine

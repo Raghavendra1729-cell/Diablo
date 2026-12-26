@@ -12,7 +12,7 @@ Things that went wrong, what caused them and what I changed, newest first.
 
 - **What happened:** I ran the integration tests while the connected stack was running. The tests reset the schema of the Postgres they were given, and that was the Postgres the running backend used, so its traces, repos and jobs rows were gone.
 - **Cause:** The tests use `DATABASE_URL`, and its default is the compose Postgres on 5434, the same one the backend uses.
-- **What I changed:** Integration tests get their own throwaway Postgres container, passed with `DATABASE_URL` on the command line ([TESTING.md](TESTING.md), "Test suites").
+- **What I changed:** Integration tests get their own throwaway Postgres container, passed with `DATABASE_URL` on the command line, and they always use a database whose name ends in `_test` ([TESTING.md](TESTING.md#test-suites)).
 
 ## Knowledge files said things the repos did not support
 

@@ -101,7 +101,7 @@ if os.path.isdir(frontend_dist):
     async def favicon():
         return FileResponse(os.path.join(frontend_dist, "favicon.svg"), media_type="image/svg+xml")
 
-    @app.get("/{full_path:path}", include_in_schema=False)
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def serve_ui(full_path: str):
         if full_path.startswith(API_PREFIXES) or full_path in API_PATHS:
             raise HTTPException(404, "Not Found")

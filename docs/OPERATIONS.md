@@ -18,7 +18,7 @@ On the server every command below runs in `/srv/diablo`, and `.env` there has `C
 
 | Symptom | Check | Fix |
 |---|---|---|
-| Site does not load | `curl -I https://diablo-raghav.duckdns.org/health`; `docker compose ps`; `docker compose logs --tail 100 diablo` | If the app is restarting, read the log. If Caddy lacks the site, `scripts/caddy-site.sh` |
+| Site does not load | `curl -i https://diablo-raghav.duckdns.org/health`; `docker compose ps`; `docker compose logs --tail 100 diablo` | If the app is restarting, read the log. If Caddy lacks the site, `scripts/caddy-site.sh` |
 | A deploy run is red | The run's log; `ssh ... status`; `/srv/deploy/deploys.log` | Exit 1 means it already rolled back. Fix the cause and push again. Exit 3 means refused with nothing touched: read the message (pull failed, wrong image, older commit). Exit 4 means the new version is running and was not rolled back, but the Caddy site or the proxy check failed: fix that, run `scripts/caddy-site.sh`, and check the public URL. Exit 2: see [When a rollback fails](DEPLOYMENT.md#when-a-rollback-fails) |
 | App container fails after a deploy and the log shows a migration error | `docker compose logs diablo` | In production a failed migration stops the app. `deploy.sh` rolls back; the pre-deploy dump is in `/srv/backups/diablo` if the data needs restoring |
 | `/ready` is 503 | The `checks` in its body | Qdrant empty: run `scripts/first-index.sh` (or `rebuild --now`). Postgres down: `docker compose up -d postgres` |
