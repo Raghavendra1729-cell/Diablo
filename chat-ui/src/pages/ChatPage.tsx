@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { Composer, COMPOSER_ID } from '@/components/chat/Composer'
 import { EmptyState } from '@/components/chat/EmptyState'
@@ -8,6 +8,7 @@ import { UserMessage } from '@/components/chat/UserMessage'
 import { Sheet } from '@/components/Sheet'
 import { usePanel } from '@/components/panel/PanelContext'
 import { SidePanel } from '@/components/panel/SidePanel'
+import { LazyTraceDrawer } from '@/components/trace/LazyTraceDrawer'
 import { useChatStream } from '@/hooks/useChatStream'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -16,8 +17,6 @@ import { useStatusReport } from '@/hooks/useStatusReport'
 import { announcementFor } from '@/lib/chatMessage'
 import { suggestionsFor } from '@/lib/suggestions'
 import { chatTitle } from '@/lib/titles'
-
-const TraceDrawer = lazy(() => import('@/components/trace/TraceDrawer').then((m) => ({ default: m.TraceDrawer })))
 
 const footerButton = 'min-h-8 cursor-pointer rounded-control px-2 text-xs text-muted hover:text-ink first:-ml-2'
 
@@ -194,11 +193,7 @@ export default function ChatPage() {
           {panel(false)}
         </Sheet>
       )}
-      {traceId && (
-        <Suspense>
-          <TraceDrawer key={traceId} requestId={traceId} onClose={closeTrace} />
-        </Suspense>
-      )}
+      {traceId && <LazyTraceDrawer key={traceId} requestId={traceId} onClose={closeTrace} />}
     </>
   )
 }

@@ -1,18 +1,16 @@
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
+import { lazyPart } from '@/lib/lazyPart'
 
 const PlainText = ({ text }: { text: string }) => <p className="whitespace-pre-wrap">{text}</p>
 
 // The markdown parser is about a third of the app and the first screen does not need it.
-// If its file cannot be fetched, the answer is still readable as plain text.
-const loadMarkdown = () =>
-  import('./Markdown').then(
-    (m) => ({ default: m.Markdown }),
-    () => ({ default: PlainText }),
-  )
+const loadMarkdown = () => import('./Markdown').then((m) => m.Markdown)
 
-const Parsed = lazy(loadMarkdown)
+// Without the parser an answer is still readable as plain text.
+const Parsed = lazyPart(loadMarkdown, PlainText)
 
-export const preloadMarkdown = () => void loadMarkdown()
+// A failure is ignored here, because Parsed tries again and has its own way out.
+export const preloadMarkdown = () => void loadMarkdown().catch(() => {})
 
 export function LazyMarkdown({ text }: { text: string }) {
   return (
