@@ -2,7 +2,10 @@ import json
 import logging
 import re
 
-from src.logging_setup import JsonFormatter, request_id_var
+import pytest
+
+from src.api.middleware import worth_logging
+from src.logging_setup import JsonFormatter, request_id_var, setup_logging
 
 
 def test_request_id_is_req_and_16_hex_chars(client):
@@ -40,6 +43,34 @@ def test_access_log_has_request_id_and_no_message_text(client, model, caplog):
     assert isinstance(line["ms"], int)
     assert "secret question text" not in json.dumps(line)
     assert "testclient" not in json.dumps(line)
+
+
+def test_a_good_probe_writes_no_line_but_other_requests_do(client, caplog):
+    with caplog.at_level(logging.INFO, logger="src.api.middleware"):
+        assert client.get("/health").status_code == 200
+        client.get("/v1/trace/req_unknown")
+    assert [r.path for r in caplog.records if r.name == "src.api.middleware"] == ["/v1/trace/req_unknown"]
+
+
+@pytest.mark.parametrize("path", ["/health", "/ready", "/metrics"])
+def test_a_failing_or_slow_probe_is_logged(path):
+    assert not worth_logging(path, 200, 0.01)
+    assert worth_logging(path, 503, 0.01)
+    assert worth_logging(path, 200, 1.5)
+
+
+def test_http_client_libraries_only_log_warnings():
+    root = logging.getLogger()
+    handlers, level, access = root.handlers, root.level, logging.getLogger("uvicorn.access").disabled
+    try:
+        setup_logging("INFO")
+        assert root.level == logging.INFO
+        for name in ("httpx", "httpcore"):
+            assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING
+    finally:
+        root.handlers = handlers
+        root.setLevel(level)
+        logging.getLogger("uvicorn.access").disabled = access
 
 
 def test_json_formatter_fields_and_extras():

@@ -106,7 +106,7 @@ docker run -d --name diablo-prometheus -p 127.0.0.1:9091:9090 --network monitor 
 
 ## Logs
 
-The app writes one JSON object per line to stdout: `ts`, `level`, `logger`, `msg`, `request_id`, plus any extra fields. Read them with `docker compose logs diablo`. Every request gets a server-made id, returned as `X-Request-Id`. The same id goes to the gateway, so one request can be followed through both services:
+The app writes one JSON object per line to stdout: `ts`, `level`, `logger`, `msg`, `request_id`, plus any extra fields. Requests to `/health`, `/ready` and `/metrics` are logged only when they fail or take a second or more, because they were most of the lines. Read them with `docker compose logs diablo`. Every request gets a server-made id, returned as `X-Request-Id`. The same id goes to the gateway, so one request can be followed through both services:
 
 ```
 docker compose logs diablo | grep <request id>

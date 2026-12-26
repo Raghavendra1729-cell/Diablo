@@ -13,6 +13,9 @@ logger = logging.getLogger(__name__)
 _VALID_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 
 CLIENT_CLOSED = 499
+# Asked every few seconds by the health check, the proxy and Prometheus. A good, quick answer is not worth a log line.
+PROBES = frozenset({"/health", "/ready", "/metrics"})
+SLOW_PROBE_S = 1.0
 KNOWN_METHODS = frozenset({"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"})
 HTTP_REQUESTS = Counter("diablo_http_requests", "HTTP requests", ["method", "route", "status"])
 HTTP_DURATION = Histogram(
@@ -32,9 +35,13 @@ def route_label(scope) -> str:
     return scope.get("root_path") or "unmatched"
 
 
+def worth_logging(path: str, status: int, seconds: float) -> bool:
+    return path not in PROBES or status >= 400 or seconds >= SLOW_PROBE_S
+
+
 class RequestContextMiddleware:
     """Gives every request a server-made id, returns it in X-Request-Id, writes one access log line
-    and counts and times the request by route.
+    (not for good, quick probes) and counts and times the request by route.
     A valid id sent by the caller is only logged as client_request_id."""
 
     def __init__(self, app):
@@ -75,13 +82,18 @@ class RequestContextMiddleware:
             route = route_label(scope)
             HTTP_REQUESTS.labels(method, route, str(status)).inc()
             HTTP_DURATION.labels(method, route).observe(seconds)
-            extra = {
-                "method": scope["method"],
-                "path": scope["path"],
-                "status": status,
-                "ms": round(seconds * 1000),
-            }
-            if client_id:
-                extra["client_request_id"] = client_id
-            logger.info("request", extra=extra)
+            if worth_logging(scope["path"], status, seconds):
+                self._log(scope, status, seconds, client_id)
             request_id_var.reset(token)
+
+    @staticmethod
+    def _log(scope, status: int, seconds: float, client_id: str | None) -> None:
+        extra = {
+            "method": scope["method"],
+            "path": scope["path"],
+            "status": status,
+            "ms": round(seconds * 1000),
+        }
+        if client_id:
+            extra["client_request_id"] = client_id
+        logger.info("request", extra=extra)
