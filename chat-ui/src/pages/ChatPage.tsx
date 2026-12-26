@@ -10,6 +10,7 @@ import { SidePanel } from '@/components/panel/SidePanel'
 import { TraceDrawer } from '@/components/trace/TraceDrawer'
 import { useChatStream } from '@/hooks/useChatStream'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { useReadiness } from '@/hooks/useReadiness'
 import { useStatusReport } from '@/hooks/useStatusReport'
 import { announcementFor } from '@/lib/chatMessage'
@@ -31,10 +32,12 @@ export default function ChatPage() {
   const lastTop = useRef(0)
   const closeTrace = useCallback(() => setTraceId(null), [])
   const empty = messages.length === 0
+  // The side panel with the example questions shows from 1024px up; below that they go in the empty state.
+  const wide = useMediaQuery('(min-width: 1024px)', true)
 
   useEffect(() => {
     const el = scroller.current
-    if (el && pinned.current) el.scrollTop = el.scrollHeight
+    if (el && pinned.current && messages.length > 0) el.scrollTop = el.scrollHeight
   }, [messages, stage])
 
   // Content also grows without a new message (sources fading in, fonts loading).
@@ -122,9 +125,9 @@ export default function ChatPage() {
               {announcement}
             </div>
             {empty ? (
-              <EmptyState onOpenPanel={() => setPanelOpen(true)} />
+              <EmptyState onOpenPanel={() => setPanelOpen(true)} suggestions={wide ? undefined : suggestions} onAsk={onSend} repos={status.data?.index.repos} />
             ) : (
-              <div ref={content} className="mx-auto w-full max-w-[720px] space-y-8 pb-4">
+              <div ref={content} className="mx-auto w-full max-w-[720px] space-y-7 pb-4">
                 {messages.map((msg, i) =>
                   msg.role === 'user' ? (
                     <UserMessage key={msg.id} text={msg.content} />
@@ -149,7 +152,7 @@ export default function ChatPage() {
             <button
               type="button"
               onClick={jumpToLatest}
-              className="absolute bottom-28 left-1/2 z-10 flex min-h-9 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-line bg-surface px-3 text-xs text-ink shadow-sheet"
+              className="absolute bottom-28 left-1/2 z-10 flex min-h-9 -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full bg-ink px-3.5 text-xs font-medium text-paper shadow-sheet"
             >
               <ArrowDown className="size-3.5" aria-hidden="true" />
               Jump to latest

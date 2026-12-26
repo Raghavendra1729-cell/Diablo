@@ -55,9 +55,9 @@ export function Composer({ streaming, waking = false, unreachable = false, onSen
     >
       <div className="mx-auto max-w-[720px]">
         <div role="status">
-          {notice && <p className="mb-2 rounded-box bg-warn-bg px-3 py-2 text-sm text-warn">{notice}</p>}
+          {notice && <p className="mb-2 rounded-r-control border-l-[3px] border-warn bg-warn-bg px-3 py-2 text-sm font-medium text-warn">{notice}</p>}
         </div>
-        <div className="flex items-end gap-2 rounded-box border border-edge bg-surface py-2 pr-2 pl-3 focus-within:border-accent focus-within:shadow-[0_0_0_1px_var(--color-accent)]">
+        <div className="flex items-end gap-2 rounded-[18px] border border-edge bg-surface py-2 pr-2 pl-4 shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-shadow focus-within:border-accent focus-within:shadow-[0_0_0_3px_var(--color-accent-wash)]">
           <textarea
             id={COMPOSER_ID}
             ref={ref}
@@ -70,7 +70,7 @@ export function Composer({ streaming, waking = false, unreachable = false, onSen
             placeholder="Ask about his projects, skills or studies"
             aria-label="Message"
             aria-describedby="composer-hint"
-            className="min-w-0 flex-1 resize-none bg-transparent py-1.5 text-base text-ink placeholder:text-muted focus:outline-none!"
+            className="min-w-0 flex-1 resize-none bg-transparent py-2 text-base text-ink placeholder:text-muted focus:outline-none!"
           />
           {streaming ? (
             <button
@@ -78,7 +78,7 @@ export function Composer({ streaming, waking = false, unreachable = false, onSen
               onClick={onStop}
               aria-label="Stop the answer"
               title="Stop (Esc)"
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-control border border-line bg-paper text-ink hover:border-ink"
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-ink text-paper hover:opacity-85"
             >
               <Square className="size-3 fill-current" aria-hidden="true" />
             </button>
@@ -87,9 +87,9 @@ export function Composer({ streaming, waking = false, unreachable = false, onSen
               type="submit"
               disabled={!value.trim()}
               aria-label="Send"
-              className="flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-control bg-accent text-accent-ink disabled:cursor-not-allowed disabled:opacity-40"
+              className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-accent-ink transition-transform active:scale-95 disabled:cursor-not-allowed disabled:bg-sunken disabled:text-edge"
             >
-              <ArrowUp className="size-4" aria-hidden="true" />
+              <ArrowUp className="size-[18px]" strokeWidth={2.25} aria-hidden="true" />
             </button>
           )}
         </div>

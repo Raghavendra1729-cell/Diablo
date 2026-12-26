@@ -30,9 +30,9 @@ const NON_ANSWER: Record<Exclude<ReplyKind, 'answer'>, { label: string; icon: Lu
 function NonAnswer({ kind, children }: { kind: Exclude<ReplyKind, 'answer'>; children: ReactNode }) {
   const { label, icon: Icon, note } = NON_ANSWER[kind]
   return (
-    <div data-kind={kind} className="flex flex-col gap-3 rounded-box border border-dashed border-line px-4 py-3">
-      <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted">
-        <Icon aria-hidden="true" className="size-3.5" />
+    <div data-kind={kind} className="flex flex-col gap-3 rounded-box bg-sunken px-4 py-3.5">
+      <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
+        <Icon aria-hidden="true" className="size-4 text-muted" />
         {label}
       </p>
       <div className="answer font-serif text-prose text-ink">{children}</div>
@@ -70,10 +70,10 @@ function RetryButton({ onRetry, disabled, label = 'Retry' }: { onRetry: () => vo
 
 function Waiting({ stage }: { stage: Stage | null }) {
   return (
-    <p className="flex h-7 items-center gap-2.5 text-sm text-muted">
-      <span className="waiting-dot size-1.5 rounded-full bg-accent" aria-hidden="true" />
-      {stageText(stage)}
-    </p>
+    <div className="flex h-9 flex-col justify-center gap-2">
+      <p className="text-sm font-medium text-ink">{stageText(stage)}</p>
+      <span className="working-bar" aria-hidden="true" />
+    </div>
   )
 }
 
@@ -98,7 +98,7 @@ function NextQuestions({ items, onSend, disabled }: { items: Suggestion[]; onSen
               type="button"
               disabled={disabled}
               onClick={() => onSend(s.text)}
-              className="min-h-9 cursor-pointer rounded-control border border-line bg-surface px-3 py-1.5 text-left text-sm text-ink hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-9 cursor-pointer rounded-control border border-line bg-surface px-3 py-1.5 text-left text-sm font-medium text-ink transition-colors hover:border-accent disabled:cursor-not-allowed disabled:opacity-50"
             >
               {s.text}
             </button>
@@ -114,10 +114,10 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
   const canRetry = latest && Boolean(msg.retryText)
 
   if (state === 'notice' || state === 'error') {
-    const colours = state === 'notice' ? 'bg-warn-bg text-warn' : 'bg-danger-bg text-danger'
+    const colours = state === 'notice' ? 'border-warn bg-warn-bg text-warn' : 'border-danger bg-danger-bg text-danger'
     return (
-      <div className={`flex flex-col items-start gap-3 rounded-box px-4 py-3 text-sm ${colours}`}>
-        <p>{msg.content}</p>
+      <div role="alert" className={`flex animate-receipt-in flex-col items-start gap-3 rounded-r-box border-l-[3px] px-4 py-3 text-sm ${colours}`}>
+        <p className="font-medium">{msg.content}</p>
         {canRetry && <RetryButton onRetry={onRetry} disabled={disabled} />}
       </div>
     )
@@ -128,7 +128,7 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
   const nonAnswer = isNonAnswer(msg)
 
   return (
-    <article aria-label="Answer" className="flex flex-col gap-4">
+    <article aria-label="Answer" className="flex animate-receipt-in flex-col gap-4">
       {state === 'streaming' && !msg.content ? (
         <Waiting stage={stage} />
       ) : nonAnswer ? (

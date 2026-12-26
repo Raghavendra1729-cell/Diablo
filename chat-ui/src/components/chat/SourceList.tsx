@@ -28,9 +28,12 @@ function Row({ source, index }: { source: Source; index: number }) {
   const commit = commitLabel(source.sha)
   const lines = group === 'repo' || source.end_line <= 0 ? null : source.start_line === source.end_line ? `line ${source.start_line}` : `lines ${source.start_line}-${source.end_line}`
   const cls =
-    'group flex items-start gap-3 border-l-2 border-accent py-1.5 pl-3 pr-2 rounded-r-control animate-receipt-in'
+    'group flex items-start gap-3 px-3 py-2.5 animate-receipt-in'
   const content = (
     <>
+      <span className="mt-px w-4 shrink-0 text-right font-mono text-xs leading-5 tabular-nums text-edge group-hover:text-accent" aria-hidden="true">
+        {index + 1}
+      </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex min-w-0 flex-col text-sm sm:flex-row sm:items-baseline sm:gap-2">
           <What source={source} />
@@ -57,7 +60,7 @@ function Row({ source, index }: { source: Source; index: number }) {
   return (
     <li>
       {href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer" style={style} className={`${cls} hover:bg-accent-wash focus-visible:bg-accent-wash`}>
+        <a href={href} target="_blank" rel="noopener noreferrer" style={style} className={`${cls} transition-colors hover:bg-accent-wash focus-visible:bg-accent-wash focus-visible:-outline-offset-2`}>
           {content}
         </a>
       ) : (
@@ -80,15 +83,15 @@ export function SourceList({ sources }: { sources?: Source[] }) {
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h2 id={headingId} className="flex items-baseline gap-2 text-sm">
         <span className="font-semibold text-ink">Sources</span>
-        <span className="text-xs text-muted">open on GitHub</span>
+        <span className="text-xs tabular-nums text-muted">{sorted.length} cited, open on GitHub</span>
       </h2>
-      <ol className="flex flex-col gap-1">
+      <ol className="divide-y divide-line overflow-hidden rounded-box border border-line bg-surface">
         {shown.map((s, i) => (
           <Row key={`${s.url}-${i}`} source={s} index={i} />
         ))}
       </ol>
       {hidden > 0 && (
-        <button type="button" onClick={() => setExpanded(true)} className="w-fit cursor-pointer rounded-control py-1 text-sm text-accent hover:underline">
+        <button type="button" onClick={() => setExpanded(true)} className="w-fit cursor-pointer rounded-control py-1 text-sm font-medium text-accent underline-offset-4 hover:underline">
           Show {hidden} more
         </button>
       )}

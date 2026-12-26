@@ -41,3 +41,18 @@ describe('suggestionsFor', () => {
     expect(left).not.toContainEqual(first)
   })
 })
+
+describe('EmptyState starters', () => {
+  it('asks a starter question when it is clicked and shows the repository count', () => {
+    const onAsk = vi.fn()
+    render(<EmptyState suggestions={SUGGESTIONS} onAsk={onAsk} repos={29} />)
+    fireEvent.click(screen.getByRole('button', { name: 'What is he building right now?' }))
+    expect(onAsk).toHaveBeenCalledWith('What is he building right now?')
+    expect(screen.getByText('29')).toBeTruthy()
+  })
+
+  it('shows no count before the status has loaded', () => {
+    const { container } = render(<EmptyState />)
+    expect(container.textContent).not.toContain('repositories indexed')
+  })
+})
