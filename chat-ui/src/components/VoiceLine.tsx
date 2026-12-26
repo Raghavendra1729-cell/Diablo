@@ -3,11 +3,10 @@ export function VoiceLine({ number }: { number?: string | null }) {
   if (!/\d/.test(dial)) return null
   return (
     <p className="text-sm text-muted">
-      Prefer to talk? Call{' '}
+      There is also a phone line, still experimental:{' '}
       <a href={`tel:${dial}`} className="text-accent hover:underline">
         {number}
-      </a>{' '}
-      and ask the same questions.
+      </a>
     </p>
   )
 }

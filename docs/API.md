@@ -18,6 +18,8 @@ Request:
 
 The history comes from the client, so nothing in it is trusted. A user turn that the guardrails would refuse is left out of what the model sees, together with the replies after it, whatever they say. An assistant turn that tries to change the rules is left out. Only the message itself can get a request refused, never the history. The API serves no CORS headers unless `ALLOWED_ORIGINS` lists the site; for a listed origin it allows GET and POST with a `Content-Type` header, no credentials, and exposes `X-Request-Id` and `Retry-After`.
 
+While an answer is being worked on, a comment line (`: still working`) is sent every 10 seconds without an event. The chat page gives up after 35 seconds without a byte and offers a retry.
+
 Events, in order:
 
 | event | data |

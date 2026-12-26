@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { getSlots } from '@/api/calendar'
 import { ApiError, isAbort } from '@/api/client'
 
-export function useCalendar() {
-  const [slots, setSlots] = useState<string[]>([])
+export function useCalendar(initialSlots: string[] = []) {
+  const [slots, setSlots] = useState<string[]>(initialSlots)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const controllerRef = useRef<AbortController | null>(null)

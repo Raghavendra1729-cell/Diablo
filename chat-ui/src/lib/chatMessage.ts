@@ -1,6 +1,7 @@
-import { ApiError, isAbort } from '@/api/client'
+import { ApiError, isAbort, StreamStalled } from '@/api/client'
 import type { BookingDetails, ChatResult, ChatUi, ReplyKind, Source, Stage, StreamEvent } from '@/api/types'
-import { ANSWER_CUT_OFF,
+import {
+  ANSWER_CUT_OFF,
   GENERIC_FAILURE,
   MODEL_UNAVAILABLE,
   OFFLINE,
@@ -73,7 +74,7 @@ export function isTooLongAnswer(result: ChatResult): boolean {
 
 function messageForFailure(err: unknown): string {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return OFFLINE
-  if (err instanceof TypeError) return UNREACHABLE
+  if (err instanceof TypeError || err instanceof StreamStalled) return UNREACHABLE
   if (err instanceof ApiError) {
     if (err.status === 429) return rateLimitMessage(err.retryAfter, err.reason)
     if (err.status === 503) return MODEL_UNAVAILABLE

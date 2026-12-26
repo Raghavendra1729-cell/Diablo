@@ -3,11 +3,12 @@ export interface Suggestion {
   booking?: boolean
 }
 
+// In the order a recruiter tends to ask. Phones show the first three.
 export const SUGGESTIONS: Suggestion[] = [
-  { text: 'What are his current competitive programming ratings?' },
-  { text: 'What problems has he solved recently?' },
-  { text: 'What is he building right now?' },
+  { text: 'Who is he and what has he built?' },
   { text: 'Explain how his llm-gateway project works' },
+  { text: 'What is he building right now?' },
+  { text: 'What are his current competitive programming ratings?' },
   { text: "I'd like to book a call with him", booking: true },
 ]
 

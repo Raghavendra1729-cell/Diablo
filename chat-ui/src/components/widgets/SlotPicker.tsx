@@ -15,7 +15,7 @@ export function SlotPicker({ slots, selected, disabled, onSelect }: Props) {
           disabled={disabled}
           aria-pressed={selected === slot}
           onClick={() => onSelect(slot)}
-          className={`px-3 h-9 text-sm tabular-nums border rounded-control disabled:opacity-40 ${
+          className={`cursor-pointer px-3 h-10 text-sm tabular-nums border rounded-control disabled:cursor-not-allowed disabled:opacity-40 ${
             selected === slot
               ? 'bg-accent text-accent-ink border-accent'
               : 'border-line hover:border-accent'

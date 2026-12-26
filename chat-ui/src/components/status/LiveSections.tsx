@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import type { IndexRepo, LiveProfile, LiveReport, ServiceStatus } from '@/api/types'
-import { DASH, fmtClock, fmtDuration, fmtPercent, NOT_MEASURED, relativeTime } from '@/lib/format'
+import { DASH, fmtClock, fmtSeconds, NOT_MEASURED, relativeTime } from '@/lib/format'
 import { repoName } from '@/lib/sources'
 import { Metric } from './Metric'
 import { Section } from './Section'
@@ -13,16 +14,15 @@ function Glance({ label, value }: { label: string; value: string }) {
   )
 }
 
-// Four numbers a reader can take in at once. The full list is further down.
+// Four numbers a reader can take in at once, none of which goes blank on a day without visitors. The full list is further down.
 export function GlanceStrip({ status }: { status: ServiceStatus }) {
-  const p50 = status.latency_ms.first_token.p50
+  const p50 = status.index.push_to_searchable_s.p50
   const hit = status.eval?.holdout_hit_rate
-  const dash = (v: string) => (v === NOT_MEASURED ? DASH : v)
   return (
     <dl className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-box border border-line bg-line sm:grid-cols-4">
-      <Glance label="Answers, 7 days" value={status.usage?.answers_7d?.toString() ?? DASH} />
-      <Glance label="First word, median" value={p50 == null ? DASH : fmtDuration(p50)} />
-      <Glance label="Tool success, 7 days" value={dash(fmtPercent(status.tools?.success_rate_7d))} />
+      <Glance label="Repositories indexed" value={status.index.repos?.toString() ?? DASH} />
+      <Glance label="Answers, all time" value={status.usage?.answers_total?.toString() ?? DASH} />
+      <Glance label="Push to searchable, median" value={p50 == null ? DASH : fmtSeconds(p50)} />
       <Glance label="Retrieval hit rate" value={hit == null ? DASH : hit.toFixed(2)} />
     </dl>
   )
@@ -88,20 +88,32 @@ function repoState(r: IndexRepo): string {
 const newestFirst = (a: IndexRepo, b: IndexRepo) =>
   (b.indexed_at ? new Date(b.indexed_at).getTime() : -Infinity) - (a.indexed_at ? new Date(a.indexed_at).getTime() : -Infinity)
 
+const REPOS_SHOWN = 5
+
 export function ReposSection({ repos }: { repos: IndexRepo[] }) {
+  const [expanded, setExpanded] = useState(false)
   if (repos.length === 0) return null
+  const sorted = [...repos].sort(newestFirst)
+  const shown = expanded ? sorted : sorted.filter((r, i) => i < REPOS_SHOWN || r.status === 'failed')
   return (
-    <Section title="Indexed repositories" note="When the search index last caught up with each repository, and the commit it holds.">
-      {[...repos].sort(newestFirst).map((r) => (
-        <Metric
-          key={r.full_name}
-          label={repoName(r.full_name)}
-          value={repoState(r)}
-          empty={!r.indexed_at}
-          tone={r.status === 'failed' ? 'danger' : undefined}
-          mono
-        />
-      ))}
-    </Section>
+    <>
+      <Section title="Indexed repositories" note="When the search index last caught up with each repository, and the commit it holds.">
+        {shown.map((r) => (
+          <Metric
+            key={r.full_name}
+            label={repoName(r.full_name)}
+            value={repoState(r)}
+            empty={!r.indexed_at}
+            tone={r.status === 'failed' ? 'danger' : undefined}
+            mono
+          />
+        ))}
+      </Section>
+      {shown.length < sorted.length && (
+        <button type="button" onClick={() => setExpanded(true)} className="mt-2 cursor-pointer rounded-control py-1 text-sm font-medium text-accent underline-offset-4 hover:underline">
+          Show all {sorted.length}
+        </button>
+      )}
+    </>
   )
 }

@@ -5,6 +5,8 @@ import { isNonAnswer, stageText, type ChatMessage } from '@/lib/chatMessage'
 import type { Suggestion } from '@/lib/suggestions'
 import { BookingForm } from '../widgets/BookingForm'
 import { BookingReceipt } from '../widgets/BookingReceipt'
+import { ConfirmBooking } from '../widgets/ConfirmBooking'
+import { DirectLinks } from './DirectLinks'
 import { Markdown } from './Markdown'
 import { MessageActions } from './MessageActions'
 import { SourceList } from './SourceList'
@@ -86,11 +88,11 @@ function EndNote({ children, action }: { children: string; action?: ReactNode })
   )
 }
 
-function NextQuestions({ items, onSend, disabled }: { items: Suggestion[]; onSend: (text: string) => void; disabled: boolean }) {
+function NextQuestions({ title, items, onSend, disabled }: { title: string; items: Suggestion[]; onSend: (text: string) => void; disabled: boolean }) {
   if (items.length === 0) return null
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm text-muted">Try one of these instead:</p>
+      <p className="text-sm text-muted">{title}</p>
       <ul className="flex flex-col items-start gap-1.5">
         {items.map((s) => (
           <li key={s.text}>
@@ -116,9 +118,10 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
   if (state === 'notice' || state === 'error') {
     const colours = state === 'notice' ? 'border-warn bg-warn-bg text-warn' : 'border-danger bg-danger-bg text-danger'
     return (
-      <div role="alert" className={`flex animate-receipt-in flex-col items-start gap-3 rounded-r-box border-l-[3px] px-4 py-3 text-sm ${colours}`}>
+      <div className={`flex animate-receipt-in flex-col items-start gap-3 rounded-r-box border-l-[3px] px-4 py-3 text-sm ${colours}`}>
         <p className="font-medium">{msg.content}</p>
         {canRetry && <RetryButton onRetry={onRetry} disabled={disabled} />}
+        <DirectLinks />
       </div>
     )
   }
@@ -126,6 +129,7 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
   const finished = state === 'done' || state === 'cutoff' || state === 'stopped'
   const booking = msg.ui?.type === 'booking' ? msg.ui : null
   const nonAnswer = isNonAnswer(msg)
+  const plainAnswer = state === 'done' && !nonAnswer && !msg.ui && !msg.bookingConfirmed
 
   return (
     <article aria-label="Answer" className="flex animate-receipt-in flex-col gap-4">
@@ -152,10 +156,17 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
       )}
       {booking && <BookingForm date={booking.date} slots={booking.slots} onConfirm={onSend} disabled={disabled} />}
       {msg.ui?.type === 'calendar' && <BookingForm onConfirm={onSend} disabled={disabled} />}
+      {msg.ui?.type === 'confirm' && latest && <ConfirmBooking onConfirm={onSend} disabled={disabled} />}
       {msg.bookingConfirmed && msg.bookingDetails && <BookingReceipt details={msg.bookingDetails} />}
-      {nonAnswer && nextQuestions && <NextQuestions items={nextQuestions} onSend={onSend} disabled={disabled} />}
+      {nonAnswer && nextQuestions && <NextQuestions title="Try one of these instead:" items={nextQuestions} onSend={onSend} disabled={disabled} />}
       {finished && <SourceList sources={msg.sources} />}
       {finished && <MessageActions content={msg.content} requestId={msg.requestId} onTrace={onTrace} />}
+      {plainAnswer && nextQuestions && (
+        // From lg up the side panel already shows the example questions.
+        <div className="lg:hidden">
+          <NextQuestions title="Ask next:" items={nextQuestions.slice(0, 2)} onSend={onSend} disabled={disabled} />
+        </div>
+      )}
     </article>
   )
 })

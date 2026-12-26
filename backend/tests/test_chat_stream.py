@@ -1,9 +1,11 @@
 """POST /v1/chat/stream."""
 
+import asyncio
 import json
 
 import httpx
 
+from src.api import chat
 from src.config import settings
 from tests.conftest import CONTEXT_CHUNK, stream_events as stream, tool_reply
 from tests.dates import DAY
@@ -238,3 +240,15 @@ def test_browser_going_away_cancels_the_answer(monkeypatch):
 
     assert asyncio.run(run()) == [True]
     assert errors == ["cancelled"]
+
+
+def test_a_slow_answer_keeps_the_connection_alive_with_comment_lines(client, monkeypatch):
+    async def slow(*args):
+        await asyncio.sleep(0.2)
+        raise RuntimeError("done waiting")
+
+    monkeypatch.setattr(chat, "PING_S", 0.05)
+    monkeypatch.setattr(chat, "answer", slow)
+    text = client.post("/v1/chat/stream", json={"message": "hi"}).text
+    assert text.count(": still working\n\n") >= 2
+    assert text.rstrip().split("\n\n")[-1].startswith("event: error")

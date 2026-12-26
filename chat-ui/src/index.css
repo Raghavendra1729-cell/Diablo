@@ -99,10 +99,6 @@ body {
   outline-offset: 2px;
 }
 
-@keyframes waiting {
-  0%, 100% { opacity: 0.25; }
-  50% { opacity: 1; }
-}
 @keyframes caret-blink {
   50% { opacity: 0; }
 }
@@ -134,12 +130,10 @@ body {
     transition-duration: 0.01ms !important;
   }
   .answer[data-streaming] > :last-child::after { animation: none; }
-  .waiting-dot { animation: none; opacity: 1; }
   .working-bar::after { animation: none; width: 100%; opacity: 0.5; }
 }
 
 @layer components {
-  .waiting-dot { animation: waiting 1.2s ease-in-out infinite; }
   .working-bar {
     position: relative;
     overflow: hidden;

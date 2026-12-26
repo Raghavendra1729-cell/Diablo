@@ -132,7 +132,7 @@ The integration tests reset the Postgres they are given, so I run them only agai
 
 - One VM: every deploy restarts the app container, so requests fail for a few seconds. No blue/green, no canary, no staging environment.
 - Pull requests and branch protection are not enforced. I push to `main` on a solo repo; CI still gates the image and the deploy.
-- No Alertmanager: alerts show on the Prometheus page only. Database backups are on the same VM unless I copy them off by hand. Qdrant is not backed up; it is rebuilt from GitHub.
+- Alertmanager runs but has no receiver, so alerts show on its page and nothing is sent to me. Database backups are on the same VM unless I copy them off by hand. Qdrant is not backed up; it is rebuilt from GitHub.
 - The container images on ghcr.io are public.
 - I have a recorded GitHub run of the deploy workflow for the gateway repo, not for this one. Whether Oracle reclaims an almost idle instance on a Pay As You Go account is not verified.
 - Diablo has no rate limiter of its own. Its gateway key allows 10 requests a minute per visitor and has a daily token budget.

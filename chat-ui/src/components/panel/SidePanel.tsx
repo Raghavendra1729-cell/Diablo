@@ -42,13 +42,13 @@ export function SidePanel({ suggestions, onAsk, askDisabled = false, voiceNumber
                 className="group flex min-h-10 w-full cursor-pointer items-start justify-between gap-2 rounded-control border border-line bg-paper px-3 py-2 text-left text-sm font-medium text-ink transition-colors hover:border-accent hover:bg-accent-wash disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {s.text}
-                <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 text-edge group-hover:text-accent" aria-hidden="true" />
+                <ArrowUpRight className="mt-0.5 size-3.5 shrink-0 text-muted group-hover:text-accent" aria-hidden="true" />
               </button>
             </li>
           ))}
         </ul>
       </div>
-      <p className="text-xs text-muted">Numbers on how Diablo is doing are on the Status page.</p>
+      <p className="text-xs text-muted">How Diablo itself is doing is on the Status page.</p>
       <VoiceLine number={voiceNumber} />
     </section>
   )

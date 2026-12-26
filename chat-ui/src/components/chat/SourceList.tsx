@@ -31,7 +31,7 @@ function Row({ source, index }: { source: Source; index: number }) {
     'group flex items-start gap-3 px-3 py-2.5 animate-receipt-in'
   const content = (
     <>
-      <span className="mt-px w-4 shrink-0 text-right font-mono text-xs leading-5 tabular-nums text-edge group-hover:text-accent" aria-hidden="true">
+      <span className="mt-px w-4 shrink-0 text-right font-mono text-xs leading-5 tabular-nums text-muted group-hover:text-accent" aria-hidden="true">
         {index + 1}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">

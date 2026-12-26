@@ -16,6 +16,8 @@ from src.services.chat_service import ChatOutcome, answer
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
+PING_S = 10
+
 
 def _sse(event: str, data) -> str:
     return f"event: {event}\ndata: {json.dumps(data)}\n\n"
@@ -100,7 +102,14 @@ async def chat_stream(body: ChatRequest, request: Request):
         yield _sse("status", {"stage": "retrieving"})
         task = asyncio.create_task(run())
         try:
-            while (item := await queue.get()) is not None:
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), PING_S)
+                except TimeoutError:
+                    yield ": still working\n\n"
+                    continue
+                if item is None:
+                    break
                 yield _sse(*item)
         finally:
             task.cancel()

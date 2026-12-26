@@ -110,14 +110,15 @@ describe('AssistantMessage', () => {
     expect(onSend).toHaveBeenCalledWith('What is his LeetCode rating?')
   })
 
-  it('treats a reply with sources as an answer, and keeps next questions to non-answers', () => {
+  it('treats a reply with sources as an answer, and offers what to ask next', () => {
     const src = { repo: 'o/r', path: 'a.md', sha: 'HEAD', start_line: 1, end_line: 2, url: 'https://github.com/o/r', score: 1, kind: 'profile' as const }
     const full: ChatMessage = { id: 2, role: 'assistant', content: '1844', createdAt: 0, state: 'done', kind: 'answer', sources: [src] }
     render(
       <AssistantMessage msg={full} stage={null} disabled={false} onSend={() => {}} onRetry={() => {}} onTrace={() => {}} nextQuestions={[{ text: 'Q?' }]} />,
     )
     expect(screen.queryByText(/no sources are listed/)).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Q?' })).toBeNull()
+    expect(screen.getByText('Ask next:')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Q?' })).toBeTruthy()
   })
 
   it('decides the non-answer box from kind, not from the source list', () => {
@@ -139,5 +140,22 @@ describe('AssistantMessage', () => {
     render(<AssistantMessage msg={{ ...base, content: "I don't have that detail.", kind: 'not_covered' }} {...props} />)
     expect(screen.getByText('Not covered')).toBeTruthy()
     expect(screen.getByText(/Try naming a project/)).toBeTruthy()
+  })
+
+  it('gives a failed answer direct links to his work', () => {
+    show({ state: 'error', content: 'The model is unavailable right now.' })
+    expect(screen.getByRole('link', { name: /GitHub/ }).getAttribute('href')).toContain('github.com/')
+    expect(screen.getByRole('link', { name: /LinkedIn/ })).toBeTruthy()
+  })
+
+  it('books with one button after the details are repeated, only on the latest reply', () => {
+    const onSend = vi.fn()
+    const msg: ChatMessage = { id: 2, role: 'assistant', content: 'Is that correct?', createdAt: 0, state: 'done', ui: { type: 'confirm' } }
+    const props = { msg, stage: null, disabled: false, onSend, onRetry: () => {}, onTrace: () => {} }
+    const { rerender } = render(<AssistantMessage {...props} latest />)
+    fireEvent.click(screen.getByRole('button', { name: 'Yes, book it' }))
+    expect(onSend).toHaveBeenCalledWith('Yes, book it')
+    rerender(<AssistantMessage {...props} latest={false} />)
+    expect(screen.queryByRole('button', { name: 'Yes, book it' })).toBeNull()
   })
 })

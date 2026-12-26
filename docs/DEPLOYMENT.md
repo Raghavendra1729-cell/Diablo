@@ -198,7 +198,7 @@ I have a recorded green run of the `deploy.yml` workflow from GitHub for the gat
 - **Not a pull request flow.** I push straight to `main` on a solo repo. Pull requests and branch protection are not enforced. CI still gates the image and the deploy.
 - **Rollback is for code.** The Postgres and Qdrant volumes are not rolled back.
 - **The images are public.** There is no secret in them, but anyone can pull them.
-- **No Alertmanager.** A failing deploy shows as a red run (GitHub emails me), not as a page.
+- **No alert is sent to me.** Alertmanager has no receiver. A failing deploy shows as a red run (GitHub emails me), not as a page.
 - **Not tested here:** the Oracle idle-reclaim question above, a certificate renewal, and Diablo's `deploy.yml` from GitHub.
 
 ## What I would change with more than one machine
@@ -207,4 +207,4 @@ I have a recorded green run of the `deploy.yml` workflow from GitHub for the gat
 - Put the machines behind a load balancer and bring the new version up next to the old one: blue/green (switch all traffic after the new set passes its checks, keep the old set for a quick switch back) or canary (send a small share, compare the error rate and latency from `/metrics`, then widen).
 - Write every migration so that the old code works on the new schema, and remove columns only one release later, because during a rollout both versions run against one database.
 - Add a staging environment that gets every commit first, with the same compose file and the same smoke test.
-- Pages from Alertmanager instead of looking at the Prometheus page.
+- A receiver for Alertmanager, so alerts reach me instead of waiting on its page.

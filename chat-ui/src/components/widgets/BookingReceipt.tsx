@@ -1,4 +1,5 @@
 import type { BookingDetails } from '@/api/types'
+import { fmtDay } from '@/lib/dates'
 import { safeUrl } from '@/lib/urls'
 
 interface Props {
@@ -9,13 +10,13 @@ export function BookingReceipt({ details }: Props) {
   const { date, time, email } = details
   const meetUrl = details.meet_url ? safeUrl(details.meet_url) : null
   return (
-    <div className="mt-3 pl-4 border-l-2 border-ok">
+    <div className="pl-4 border-l-2 border-ok">
       <h2 className="text-sm font-semibold">Booked</h2>
       <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted">Date</dt>
-        <dd>{date}</dd>
+        <dd>{fmtDay(date)}</dd>
         <dt className="text-muted">Time</dt>
-        <dd>{time}</dd>
+        <dd>{time} IST</dd>
         <dt className="text-muted">Email</dt>
         <dd className="break-all">{email}</dd>
       </dl>

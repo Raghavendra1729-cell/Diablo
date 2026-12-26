@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { streamChat } from '@/api/chat'
-import { ApiError } from '@/api/client'
+import { STALL_MS, streamChat } from '@/api/chat'
+import { ApiError, StreamStalled } from '@/api/client'
 import type { StreamEvent } from '@/api/types'
 import { enc, frame, mockFetch, sseBody } from './helpers'
 
@@ -151,5 +151,25 @@ describe('streamChat', () => {
     })()
     await expect(run).rejects.toMatchObject({ name: 'AbortError' })
     expect(seen).toEqual([{ type: 'token', text: 'a' }])
+  })
+
+  it.each([
+    ['goes quiet after the first event', () => mockFetch(sseBody([frame('status', { stage: 'retrieving' })], true))],
+    ['never answers', () => vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))],
+  ])('gives up on a connection that %s', async (_, connect) => {
+    vi.useFakeTimers()
+    try {
+      connect()
+      const outcome = expect(collect()).rejects.toBeInstanceOf(StreamStalled)
+      await vi.advanceTimersByTimeAsync(STALL_MS)
+      await outcome
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('ignores the keep-alive comment lines', async () => {
+    mockFetch(sseBody([': still working\n\n', frame('token', { text: 'a' })]))
+    expect(await collect()).toEqual([{ type: 'token', text: 'a' }])
   })
 })

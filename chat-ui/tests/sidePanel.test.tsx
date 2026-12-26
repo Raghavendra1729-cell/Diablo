@@ -31,7 +31,7 @@ describe('SidePanel', () => {
 
   it('shows the call line only when a voice number is set', () => {
     const { rerender } = render(<SidePanel suggestions={suggestions} onAsk={() => {}} />)
-    expect(screen.queryByText(/Prefer to talk/)).toBeNull()
+    expect(screen.queryByText(/phone line/)).toBeNull()
     rerender(<SidePanel suggestions={suggestions} onAsk={() => {}} voiceNumber="+1 555 0100" />)
     expect(screen.getByRole('link', { name: '+1 555 0100' }).getAttribute('href')).toBe('tel:+15550100')
   })

@@ -181,10 +181,19 @@ describe('live sources and repositories', () => {
     expect(empty.container.textContent).toBe('')
   })
 
+  it('shows five repos until asked for all, but never hides a failed one', () => {
+    const repos = Array.from({ length: 8 }, (_, i): IndexRepo => ({ full_name: `o/r${i}`, indexed_sha: null, indexed_at: `2026-01-0${8 - i}T00:00:00Z`, status: i === 7 ? 'failed' : 'ok' }))
+    const { container } = render(<ReposSection repos={repos} />)
+    const names = () => [...container.querySelectorAll('dt')].map((d) => d.textContent)
+    expect(names()).toEqual(['r0', 'r1', 'r2', 'r3', 'r4', 'r7'])
+    fireEvent.click(screen.getByRole('button', { name: 'Show all 8' }))
+    expect(names()).toHaveLength(8)
+  })
+
   it('the glance strip shows dashes for nulls and numbers otherwise', () => {
     const { container, rerender } = render(<GlanceStrip status={status} />)
     expect([...container.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['—', '—', '—', '0.69'])
     rerender(<GlanceStrip status={full} />)
-    expect([...container.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['80', '900 ms', '96%', '0.69'])
+    expect([...container.querySelectorAll('dd')].map((d) => d.textContent)).toEqual(['29', '300', '12.3 s', '0.69'])
   })
 })

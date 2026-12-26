@@ -6,17 +6,6 @@ import { SUGGESTIONS, suggestionsFor } from '@/lib/suggestions'
 
 afterEach(cleanup)
 
-describe('EmptyState', () => {
-  it('offers the panel button only when a handler is given', () => {
-    const { rerender } = render(<EmptyState />)
-    expect(screen.queryByRole('button')).toBeNull()
-    const onOpenPanel = vi.fn()
-    rerender(<EmptyState onOpenPanel={onOpenPanel} />)
-    fireEvent.click(screen.getByRole('button', { name: /example questions/ }))
-    expect(onOpenPanel).toHaveBeenCalledTimes(1)
-  })
-})
-
 describe('suggestionsFor', () => {
   const booking = SUGGESTIONS.find((s) => s.booking)!
 
@@ -27,10 +16,10 @@ describe('suggestionsFor', () => {
 
   it('has the five example questions', () => {
     expect(SUGGESTIONS.map((s) => s.text)).toEqual([
-      'What are his current competitive programming ratings?',
-      'What problems has he solved recently?',
-      'What is he building right now?',
+      'Who is he and what has he built?',
       'Explain how his llm-gateway project works',
+      'What is he building right now?',
+      'What are his current competitive programming ratings?',
       "I'd like to book a call with him",
     ])
   })

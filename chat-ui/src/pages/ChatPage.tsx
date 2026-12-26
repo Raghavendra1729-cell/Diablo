@@ -125,7 +125,7 @@ export default function ChatPage() {
               {announcement}
             </div>
             {empty ? (
-              <EmptyState onOpenPanel={() => setPanelOpen(true)} suggestions={wide ? undefined : suggestions} onAsk={onSend} repos={status.data?.index.repos} />
+              <EmptyState suggestions={wide ? undefined : suggestions} onAsk={onSend} repos={status.data?.index.repos} />
             ) : (
               <div ref={content} className="mx-auto w-full max-w-[720px] space-y-7 pb-4">
                 {messages.map((msg, i) =>

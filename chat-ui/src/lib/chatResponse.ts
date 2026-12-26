@@ -11,10 +11,10 @@ function isObject(value: unknown): value is Obj {
 
 function parseUi(ui: unknown): ChatUi | null {
   if (ui === null || ui === undefined) return null
-  if (!isObject(ui) || (ui.type !== 'calendar' && ui.type !== 'booking')) {
+  if (!isObject(ui) || (ui.type !== 'calendar' && ui.type !== 'confirm' && ui.type !== 'booking')) {
     throw new Error('The server returned an invalid interface action.')
   }
-  if (ui.type === 'calendar') return { type: 'calendar' }
+  if (ui.type !== 'booking') return { type: ui.type }
   const { date, slots } = ui
   if (
     typeof date !== 'string' ||

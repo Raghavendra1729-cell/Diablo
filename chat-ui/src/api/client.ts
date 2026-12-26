@@ -12,6 +12,14 @@ export class ApiError extends Error {
   }
 }
 
+// The connection is open but nothing arrives any more.
+export class StreamStalled extends Error {
+  constructor() {
+    super('The stream went quiet.')
+    this.name = 'StreamStalled'
+  }
+}
+
 export async function toApiError(res: Response): Promise<ApiError> {
   const header = Number(res.headers.get('Retry-After'))
   const retryAfter = Number.isFinite(header) && header > 0 ? header : null

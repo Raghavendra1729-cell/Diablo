@@ -1,6 +1,6 @@
 import { createSseParser, type SseFrame } from '@/lib/sse'
 import { parseChatResponse, parseSources } from '@/lib/chatResponse'
-import { toApiError } from './client'
+import { StreamStalled, toApiError } from './client'
 import type { HistoryItem, Stage, StreamError, StreamEvent } from './types'
 
 type Obj = Record<string, unknown>
@@ -51,16 +51,29 @@ function toStreamEvent(frame: SseFrame): StreamEvent | null {
   }
 }
 
+// The server sends a comment line every 10 seconds while it works, so 35 quiet seconds mean a dead connection.
+export const STALL_MS = 35_000
+
+function inTime<T>(work: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>
+  const stalled = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new StreamStalled()), STALL_MS)
+  })
+  return Promise.race([work, stalled]).finally(() => clearTimeout(timer))
+}
+
 export async function* streamChat(
   req: { message: string; history: HistoryItem[] },
   signal?: AbortSignal,
 ): AsyncGenerator<StreamEvent> {
-  const res = await fetch('/v1/chat/stream', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-    body: JSON.stringify(req),
-    signal,
-  })
+  const res = await inTime(
+    fetch('/v1/chat/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+      body: JSON.stringify(req),
+      signal,
+    }),
+  )
   if (!res.ok) throw await toApiError(res)
   if (!res.body) throw new Error('The server sent no response body.')
 
@@ -71,7 +84,7 @@ export async function* streamChat(
   signal?.addEventListener('abort', stop)
   try {
     for (;;) {
-      const { done, value } = await reader.read()
+      const { done, value } = await inTime(reader.read())
       if (signal?.aborted) throw new DOMException('The request was aborted.', 'AbortError')
       const frames = done
         ? [...parser.push(decoder.decode()), ...parser.flush()]

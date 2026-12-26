@@ -14,7 +14,7 @@ export interface Source {
   origin?: SourceOrigin
 }
 
-export type ChatUi = { type: 'calendar' } | { type: 'booking'; date: string; slots: string[] }
+export type ChatUi = { type: 'calendar' } | { type: 'confirm' } | { type: 'booking'; date: string; slots: string[] }
 
 export interface BookingDetails {
   booking_id: string
