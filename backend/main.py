@@ -47,7 +47,7 @@ async def apply_migrations(pool) -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    from src.embeddings.embedder import get_embedder, get_sparse_embedder
+    from src.embeddings.embedder import embed_query, embed_query_sparse
     from src.indexing.github import close_client as close_github_client
     from src.llm.llm_client import close_clients
     from src.tools.calendar_tools import close_http_client
@@ -59,8 +59,9 @@ async def lifespan(app: FastAPI):
     await db.open_pool()
     await apply_migrations(db.get_pool())
     try:
-        await run_in_threadpool(get_embedder)
-        await run_in_threadpool(get_sparse_embedder)
+        # A real query, not only loading: the first run of a model is slower than the ones after it.
+        await run_in_threadpool(embed_query, "warm up")
+        await run_in_threadpool(embed_query_sparse, "warm up")
     except Exception as e:
         logger.warning("could not warm the embedding models: %s", e)
     worker = asyncio.create_task(run_forever(db.get_pool())) if settings.worker_enabled else None

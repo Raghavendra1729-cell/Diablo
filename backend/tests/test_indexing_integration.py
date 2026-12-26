@@ -243,7 +243,7 @@ def test_prose_is_embedded_with_repo_and_path_in_front_but_stored_plain(embed, f
     assert vector_store.stored_file(REPO, "docs/guide.md")["text"] == "# Guide\nSetup steps"
 
 
-def test_code_and_text_files_get_one_file_card_and_none_of_the_body_is_stored(embed, files):
+def test_code_and_text_files_get_one_file_card_and_the_body_is_kept_apart_from_what_is_searched(embed, files):
     files["server/socket.js"] = (
         "const secret_body = 1;\nexport function initSocket(io) {}\nfunction handleMessage() {}\n"
     )
@@ -252,6 +252,7 @@ def test_code_and_text_files_get_one_file_card_and_none_of_the_body_is_stored(em
     apply([change("server/socket.js"), change("notes.txt"), change("package.json")])
     assert paths() == [("notes.txt", 0), ("package.json", 0), ("server/socket.js", 0)]
     card = vector_store.stored_file(REPO, "server/socket.js")
+    assert card.pop("source") == files["server/socket.js"]
     assert card == {
         "repo": REPO,
         "path": "server/socket.js",
@@ -268,7 +269,7 @@ def test_code_and_text_files_get_one_file_card_and_none_of_the_body_is_stored(em
         "size": len(files["server/socket.js"].encode()),
         "symbols": [{"name": "initSocket", "line": 2}, {"name": "handleMessage", "line": 3}],
     }
-    assert "secret_body" not in str(stored())
+    assert "secret_body" not in str(vector_store.search_sparse(embed.embed_query_sparse("socket"), 10))
     assert vector_store.stored_file(REPO, "notes.txt")["kind"] == "file_card"
     assert vector_store.stored_file(REPO, "package.json")["dependencies"] == ["express"]
 
@@ -502,3 +503,17 @@ def test_a_repo_missing_from_the_owner_list_gets_its_fork_flag_from_one_call(emb
     assert calls == [REPO]
     assert vector_store.stored_file(REPO, "a.py")["origin"] == "third_party"
     assert any("not in its owner's repo list" in r.message for r in caplog.records)
+
+
+def test_a_push_replaces_the_kept_text_and_a_delete_or_a_new_secret_removes_it(embed, files):
+    files["a.py"], files["b.py"] = "x = 1\n", "y = 1\n"
+    apply([change("a.py"), change("b.py")])
+    files["a.py"] = "x = 2\n"
+    apply([change("a.py", blob="b2")], sha="sha2")
+    assert vector_store.stored_source(REPO, "a.py", "sha2") == "x = 2\n"
+    assert vector_store.stored_source(REPO, "a.py", "sha1") is None
+    vector_store.keep_source(REPO, "a.py", "sha1", "a late write for the old commit")
+    assert vector_store.stored_source(REPO, "a.py", "sha2") == "x = 2\n"
+    files["b.py"] = "KEY = 'AKIAABCDEFGHIJKLMNOP'\n"
+    apply([FileChange("removed", "a.py", None, ""), change("b.py", blob="b3")], sha="sha3")
+    assert vector_store.stored_file(REPO, "a.py") is None and vector_store.stored_file(REPO, "b.py") is None

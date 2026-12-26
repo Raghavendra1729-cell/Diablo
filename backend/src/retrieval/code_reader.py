@@ -18,12 +18,19 @@ MAX_READ_LINES = 120
 WINDOW_LINES = 80
 WINDOW_STEP = 10
 CACHE_FILES = 32
+FILL_CONCURRENCY = 2
+FILL_MAX_FAILURES = 20
 READ_COUNT = 2
 MIN_SYMBOL_CHARS = 4
 READABLE_KINDS = {"file_card", "doc", "profile"}
 STOP_WORDS = {"the", "and", "for", "how", "what", "does", "where", "which", "that", "this", "with", "his", "file"}
 
 _cache: OrderedDict[tuple[str, str, str], list[str]] = OrderedDict()
+
+
+@dataclass
+class Refused:
+    reason: str
 
 
 @dataclass
@@ -38,6 +45,23 @@ class ReadResult:
         return f"{self.chunk.as_context()}\n(file has {self.total_lines} lines)"
 
 
+async def _stored_text(repo: str, sha: str, path: str) -> str | None:
+    if sha == LOCAL_SHA:
+        return None
+    try:
+        return await asyncio.to_thread(vector_store.stored_source, repo, path, sha)
+    except Exception:
+        logger.exception("could not look for the stored text of %s/%s", repo, path)
+        return None
+
+
+async def _keep(repo: str, sha: str, path: str, text: str) -> None:
+    try:
+        await asyncio.to_thread(vector_store.keep_source, repo, path, sha, text)
+    except Exception:
+        logger.exception("could not keep the text of %s/%s", repo, path)
+
+
 async def _fetch_lines(repo: str, sha: str, path: str, size: int | None) -> list[str] | str:
     key = (repo, sha, path)
     if key in _cache:
@@ -45,25 +69,60 @@ async def _fetch_lines(repo: str, sha: str, path: str, size: int | None) -> list
         return _cache[key]
     if size and size > MAX_FILE_BYTES:
         return "the file is too large"
-    try:
-        text = await asyncio.wait_for(github.fetch_text(repo, sha, path, MAX_FILE_BYTES), FETCH_TIMEOUT_S)
-    except TimeoutError:
-        return "GitHub did not answer in time"
-    except Exception as e:
-        logger.warning("live read of %s/%s failed: %s", repo, path, e)
-        return "the file could not be fetched from GitHub"
+    text = await _stored_text(repo, sha, path)
     if text is None:
-        return "the file is not text or is too large"
-    if len(text.encode()) > MAX_FILE_BYTES:
-        return "the file is too large"
-    if looks_like_secret(text):
-        return "the file matches the secrets filter"
+        text = await _from_github(repo, sha, path)
+        if isinstance(text, Refused):
+            return text.reason
+        if sha != LOCAL_SHA:
+            await _keep(repo, sha, path, text)
     lines = text.splitlines()
     if sha != LOCAL_SHA:
         _cache[key] = lines
         if len(_cache) > CACHE_FILES:
             _cache.popitem(last=False)
     return lines
+
+
+async def _from_github(repo: str, sha: str, path: str) -> str | Refused:
+    try:
+        text = await asyncio.wait_for(github.fetch_text(repo, sha, path, MAX_FILE_BYTES), FETCH_TIMEOUT_S)
+    except TimeoutError:
+        return Refused("GitHub did not answer in time")
+    except Exception as e:
+        logger.warning("live read of %s/%s failed: %s", repo, path, e)
+        return Refused("the file could not be fetched from GitHub")
+    if text is None:
+        return Refused("the file is not text or is too large")
+    if len(text.encode()) > MAX_FILE_BYTES:
+        return Refused("the file is too large")
+    if looks_like_secret(text):
+        return Refused("the file matches the secrets filter")
+    return text
+
+
+async def fill_sources() -> int:
+    """Fetches the text of the file cards that have none yet, which are the files indexed before the text was kept.
+    Returns how many were filled."""
+    waiting = [c for c in await asyncio.to_thread(vector_store.cards_without_source) if c["sha"] != LOCAL_SHA]
+    if not waiting:
+        return 0
+    filled = failed = 0
+
+    async def work() -> None:
+        nonlocal filled, failed
+        while waiting and failed < FILL_MAX_FAILURES:
+            c = waiting.pop()
+            text = await _from_github(c["repo"], c["sha"], c["path"])
+            if isinstance(text, Refused):
+                failed += 1
+            else:
+                await _keep(c["repo"], c["sha"], c["path"], text)
+                filled += 1
+
+    await asyncio.gather(*(work() for _ in range(FILL_CONCURRENCY)))
+    logger.info("kept the text of %d source files, %d could not be read", filled, failed)
+    return filled
 
 
 def _lookup(repo_name: str, path: str) -> tuple[str, dict] | str:

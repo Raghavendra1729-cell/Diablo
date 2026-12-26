@@ -54,6 +54,8 @@ class CallContext:
     provider: str | None = None
     fallback: bool = False
     finish_reason: str | None = None
+    # time.perf_counter() when the model's stream sent its first piece, with or without text.
+    first_piece_at: float | None = None
 
 
 def _client(name: str) -> AsyncOpenAI:
@@ -99,7 +101,9 @@ def _fallback_allowed() -> bool:
     return True
 
 
-async def _start(name: str, model: str, messages: list[dict], max_tokens: int, temperature: float, **extra):
+async def _start(
+    ctx: CallContext, name: str, model: str, messages: list[dict], max_tokens: int, temperature: float, **extra
+):
     """Opens the stream and reads until the first chunk that has text.
     Returns (stream, iterator, first text); the text is None if the stream ended without any."""
     stream = await _client(name).chat.completions.create(
@@ -114,6 +118,7 @@ async def _start(name: str, model: str, messages: list[dict], max_tokens: int, t
     iterator = stream.__aiter__()
     try:
         async for chunk in iterator:
+            ctx.first_piece_at = ctx.first_piece_at or time.perf_counter()
             if _text(chunk):
                 return stream, iterator, _text(chunk)
     except BaseException:
@@ -145,7 +150,7 @@ async def _gateway(alias, messages, ctx, max_tokens, temperature) -> AsyncIterat
     extra = {"user": ctx.visitor_id, "extra_headers": {"X-Request-Id": ctx.request_id}}
     try:
         stream, iterator, first = await asyncio.wait_for(
-            _start("gateway", alias, messages, max_tokens, temperature, **extra),
+            _start(ctx, "gateway", alias, messages, max_tokens, temperature, **extra),
             settings.gateway_first_token_timeout_s,
         )
     except RateLimitError as e:
@@ -194,6 +199,7 @@ async def _direct(alias, messages, ctx, max_tokens, temperature) -> AsyncIterato
     ctx.fallback = True
     try:
         stream, iterator, first = await _start(
+            ctx,
             "direct",
             settings.direct_models[alias],
             messages,
@@ -218,6 +224,7 @@ async def stream_chat(
     ctx.provider = None
     ctx.fallback = False
     ctx.finish_reason = None
+    ctx.first_piece_at = None
     if not settings.gateway_url:
         if not settings.hf_token:
             raise ModelUnavailable("GATEWAY_URL and HF_TOKEN are both empty")

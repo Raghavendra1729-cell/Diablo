@@ -24,6 +24,7 @@ from src.db import events, jobs, repos, traces
 from src.db.migrate import run_migrations
 from src.indexing import github
 from src.indexing.indexer import IndexResult, apply_changes, index_repo_full
+from src.retrieval import code_reader
 from src.vectordb import vector_store
 
 logger = logging.getLogger(__name__)
@@ -237,7 +238,23 @@ async def discover_repos(pool: AsyncConnectionPool) -> int:
     return added
 
 
+async def _fill_sources() -> None:
+    try:
+        await code_reader.fill_sources()
+    except Exception:
+        logger.exception("could not fill the stored source files")
+
+
 async def run_forever(pool: AsyncConnectionPool) -> None:
+    # Its own task, so that index jobs do not wait for it. It ends with the worker.
+    filling = asyncio.create_task(_fill_sources())
+    try:
+        await _work(pool)
+    finally:
+        filling.cancel()
+
+
+async def _work(pool: AsyncConnectionPool) -> None:
     migrated = False
     next_stuck_check = next_cleanup = next_reconcile = 0.0
     while True:

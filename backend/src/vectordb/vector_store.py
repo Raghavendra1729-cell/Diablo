@@ -13,6 +13,10 @@ _client_lock = threading.Lock()
 
 UPSERT_BATCH_SIZE = 100
 SCROLL_PAGE = 256
+# The whole text of a source file sits on its file card so that an answer can show code without asking GitHub.
+# It is not searched, and search results leave it out because they would carry whole files.
+SOURCE = "source"
+_WITHOUT_SOURCE = models.PayloadSelectorExclude(exclude=[SOURCE])
 
 
 def get_client() -> QdrantClient:
@@ -150,7 +154,10 @@ def stored_file(repo: str, path: str) -> dict | None:
 def repo_payloads(repo: str) -> list[dict]:
     """Payloads of all the points of a repo, without their text."""
     flt = models.Filter(must=[models.FieldCondition(key="repo", match=models.MatchValue(value=repo))])
-    fields = ["path", "kind", "origin", "language", "size", "dependencies"]
+    return _payloads(flt, ["path", "kind", "origin", "language", "size", "dependencies"])
+
+
+def _payloads(flt: models.Filter, fields: list[str]) -> list[dict]:
     payloads: list[dict] = []
     offset = None
     while True:
@@ -165,6 +172,30 @@ def repo_payloads(repo: str) -> list[dict]:
         payloads += [p.payload for p in points]
         if offset is None:
             return payloads
+
+
+def stored_source(repo: str, path: str, sha: str) -> str | None:
+    """The text kept with a file card, if the card is of this commit."""
+    found = stored_file(repo, path)
+    return found.get(SOURCE) if found and found["sha"] == sha else None
+
+
+def keep_source(repo: str, path: str, sha: str, text: str) -> None:
+    """Adds the text to a file card. The filter makes it do nothing if a push has replaced the card since."""
+    flt = _file_filter(repo, path)
+    flt.must.append(models.FieldCondition(key="sha", match=models.MatchValue(value=sha)))
+    flt.must.append(models.FieldCondition(key="kind", match=models.MatchValue(value="file_card")))
+    get_client().set_payload(settings.collection, payload={SOURCE: text}, points=flt)
+
+
+def cards_without_source() -> list[dict]:
+    flt = models.Filter(
+        must=[
+            models.FieldCondition(key="kind", match=models.MatchValue(value="file_card")),
+            models.IsEmptyCondition(is_empty=models.PayloadField(key=SOURCE)),
+        ]
+    )
+    return _payloads(flt, ["repo", "path", "sha", "size"])
 
 
 def count() -> int:
@@ -201,7 +232,7 @@ def search_dense(vector: list[float], limit: int, flt: models.Filter | None = No
             using="dense",
             query_filter=flt,
             limit=limit,
-            with_payload=True,
+            with_payload=_WITHOUT_SOURCE,
             search_params=models.SearchParams(exact=True),
         )
         .points
@@ -217,7 +248,7 @@ def search_sparse(vector: dict, limit: int, flt: models.Filter | None = None) ->
             using="sparse",
             query_filter=flt,
             limit=limit,
-            with_payload=True,
+            with_payload=_WITHOUT_SOURCE,
         )
         .points
     )

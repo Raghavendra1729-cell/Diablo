@@ -11,6 +11,8 @@ from src.services.chat_service import ChatOutcome
 logger = logging.getLogger(__name__)
 
 STAGES = ("guardrails", "retrieve", "model", "tools")
+# What a stage spent its time on, by the stage it belongs to.
+PARTS = {"search": "retrieve", "read_code": "retrieve", "model_wait": "model", "thinking": "model"}
 CHAT_REQUESTS = Counter("diablo_chat_requests", "Chat requests by outcome and reply kind", ["outcome", "kind"])
 FIRST_TOKEN = Histogram(
     "diablo_first_token_seconds", "Seconds from the request to the first token", buckets=(0.25, 0.5, 1, 2, 4, 8, 15, 30)
@@ -32,6 +34,7 @@ def _chunks(sources: list[dict]) -> list[dict]:
 async def _save(ctx: CallContext, outcome: ChatOutcome | None, error: str | None) -> None:
     t = outcome.timings if outcome else {}
     stages = [{"name": name, "ms": t[name]} for name in STAGES if name in t]
+    stages += [{"name": name, "ms": t[name], "part_of": stage} for name, stage in PARTS.items() if name in t]
     try:
         async with get_pool().connection() as conn:
             await traces.save(
@@ -80,7 +83,8 @@ async def get_trace(request_id: str) -> dict | None:
         "request_id": row["request_id"],
         "channel": row["channel"],
         "created_at": row["created_at"].isoformat(),
-        "stages": row["stages"],
+        "stages": [s for s in row["stages"] if "part_of" not in s],
+        "parts": [s for s in row["stages"] if "part_of" in s],
         "chunks": row["chunks"],
         "provider": row["provider"],
         "fallback": row["fallback"],

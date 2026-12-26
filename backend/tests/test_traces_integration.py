@@ -46,6 +46,12 @@ def test_trace_is_saved_for_a_chat_answer_and_readable(pg, app, model):
     assert trace["request_id"] == request_id and trace["channel"] == "web"
     assert [s["name"] for s in trace["stages"]] == ["guardrails", "retrieve", "model"]
     assert all(isinstance(s["ms"], int) for s in trace["stages"])
+    assert [(p["name"], p["part_of"]) for p in trace["parts"]] == [
+        ("search", "retrieve"),
+        ("read_code", "retrieve"),
+        ("model_wait", "model"),
+        ("thinking", "model"),
+    ]
     assert trace["chunks"] == [
         {
             "repo": CONTEXT_CHUNK.repo,

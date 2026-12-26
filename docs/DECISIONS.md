@@ -2,14 +2,16 @@
 
 ## Code is read through a tool, not embedded
 
-- **Choice:** The index holds only prose: my knowledge files, READMEs and docs, one card per file and one card per repo. Code is fetched from GitHub when a question needs it, at the commit that is indexed.
+- **Choice:** The index holds only prose: my knowledge files, READMEs and docs, one card per file and one card per repo. Code is read when a question needs it, at the commit that is indexed.
 - **Rejected:**
   - Embedded code chunks. A character splitter cut code in the middle of functions, the embedded text had no repo, path or symbol in it, and the chunks went stale between pushes.
   - An AST or tree-sitter chunker. It adds a parser dependency per language, and its snippets still go stale.
   - A separate always-on profile lane and a reserved file-card lane in search. I measured both and neither beat one lane of 6 (`backend/eval/experiments.md`).
 - **Why not embed code:** an embedded chunk is only as good as its split, it goes stale on the next push, and it can only be matched by meaning, while a question about code usually names a file or a function. Reading the file at the indexed commit when a question needs it answers from the real code, and the index stays small enough to rebuild in one run.
 - **Why:** A file card is small and says what a file is and what it defines, which is what a search for "where does he rate-limit requests" needs to match. The code that is read is exact and always at the indexed commit. Prose is still searched because questions about me and about a project's purpose are answered by the resume and the READMEs, not by code.
-- **Cost:** A fetch from raw.githubusercontent.com adds latency to code questions: up to 3 s before it gives up and the answer uses the card. The two reads run in parallel, and a small cache keeps the last 32 files.
+- **Where the code comes from:** The indexer already downloads each file to write its card, so it keeps the text in the card's payload. A file at a commit never changes, so the text cannot go stale. It passes the same size cap (200 KB) and secrets filter as before, a push replaces it together with the card, deleting the file or the repo deletes it, and it survives a restart because it is in the Qdrant volume. Only files of the index can have it. Until 2026-12-27 each first read of a file went to raw.githubusercontent.com. In five stored answers of 2026-12-26, retrieval took 26 to 29 ms when no file was fetched and 772 to 966 ms when one was. The memory cache of 32 files rarely helped, because with few visitors most questions are the first about their files.
+- **Fallback:** A card without text (indexed before this change) or a request for another commit still reads GitHub: up to 3 s before it gives up and the answer uses the card. The two reads run in parallel. At start the worker fills the missing texts in the background, two at a time, and stops after 20 failures.
+- **Rejected for this:** A table in Postgres (a migration, and a second place to clean up on every push) and a bigger memory cache (about 760 downloads after every deploy).
 
 ## Code reads work without the model calling a tool
 

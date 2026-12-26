@@ -53,7 +53,9 @@ def test_event_order_and_payloads_for_a_normal_answer(client, model):
     assert done["booking_confirmed"] is False
     assert done["booking_details"] is None
     assert done["truncated"] is False
-    assert set(done["latency_ms"]) == {"retrieve", "first_token", "total"}
+    parts = {"search", "read_code", "model_wait", "thinking"}
+    assert set(done["latency_ms"]) == {"retrieve", "first_token", "total"} | parts
+    assert done["latency_ms"]["search"] + done["latency_ms"]["read_code"] <= done["latency_ms"]["retrieve"] + 1
     assert done["latency_ms"]["total"] >= done["latency_ms"]["first_token"] >= 0
 
 
@@ -65,6 +67,7 @@ def test_guardrail_answer_is_streamed_like_a_model_answer(client, model):
     assert events[3][1]["text"] == events[-1][1]["response"]
     assert "I only answer questions about" in events[-1][1]["response"]
     assert dict(events)["sources"] == []
+    assert set(events[-1][1]["latency_ms"]) == {"retrieve", "first_token", "total"}
     assert events[-1][1]["latency_ms"]["first_token"] is None
     assert model.calls == 0
 
@@ -252,3 +255,29 @@ def test_a_slow_answer_keeps_the_connection_alive_with_comment_lines(client, mon
     text = client.post("/v1/chat/stream", json={"message": "hi"}).text
     assert text.count(": still working\n\n") >= 2
     assert text.rstrip().split("\n\n")[-1].startswith("event: error")
+
+
+class ThinksFirst(httpx.AsyncByteStream):
+    """An empty frame at once, a <think> block, and the answer after a pause."""
+
+    async def __aiter__(self):
+        for wait, delta in (
+            (0, {"role": "assistant"}),
+            (0, {"content": "<think>hmm"}),
+            (0.15, {"content": "</think>He built it."}),
+        ):
+            await asyncio.sleep(wait)
+            choice = {"index": 0, "delta": delta, "finish_reason": None}
+            frame = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "m", "choices": [choice]}
+            yield f"data: {json.dumps(frame)}\n\n".encode()
+        yield b"data: [DONE]\n\n"
+
+
+def test_the_wait_for_the_model_and_its_thinking_are_timed_apart(client, model):
+    model.route.mock(
+        return_value=httpx.Response(200, stream=ThinksFirst(), headers={"content-type": "text/event-stream"})
+    )
+    _, events = stream(client, "What did he build?")
+    done = dict(events)["done"]
+    assert done["response"] == "He built it."
+    assert done["latency_ms"]["thinking"] >= 140 and done["latency_ms"]["model_wait"] < 140

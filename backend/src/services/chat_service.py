@@ -234,7 +234,10 @@ async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepar
     try:
         t = time.perf_counter()
         chunks = await _retrieve(req, question)
+        clock.add("search", t)
+        reading = time.perf_counter()
         chunks = sorted(await with_code(chunks, req.message.strip()), key=lambda c: c.kind != "profile")
+        clock.add("read_code", reading)
         clock.add("retrieve", t)
         live_block = []
         if live_task:
@@ -255,6 +258,14 @@ async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepar
     return _Prepared(question, chunks, messages, previous, tools)
 
 
+def _time_the_wait(clock: _Clock, ctx: CallContext, asked_at: float) -> None:
+    """Splits the time before the first model call wrote anything: waiting for the stream, then its thinking."""
+    if ctx.first_piece_at is None or "model_wait" in clock.ms:
+        return
+    clock.ms["model_wait"] = round((ctx.first_piece_at - asked_at) * 1000)
+    clock.add("thinking", ctx.first_piece_at)
+
+
 async def _model_turn(messages: list[dict], ctx: CallContext, speaker: _Speaker, clock: _Clock) -> _Turn:
     voice = ctx.channel == "voice"
     gate = ReplyStream()
@@ -269,7 +280,10 @@ async def _model_turn(messages: list[dict], ctx: CallContext, speaker: _Speaker,
     async with contextlib.aclosing(stream):
         async for delta in stream:
             clock.ms.setdefault("first_token", clock.elapsed())
-            await speaker.say(gate.feed(delta))
+            shown = gate.feed(delta)
+            if shown or gate.tool_text:
+                _time_the_wait(clock, ctx, t)
+            await speaker.say(shown)
     await speaker.say(gate.finish())
     clock.add("model", t)
 

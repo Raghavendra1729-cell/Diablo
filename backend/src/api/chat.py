@@ -37,6 +37,7 @@ def _done_payload(outcome: ChatOutcome) -> dict:
             "retrieve": t.get("retrieve", 0),
             "first_token": t.get("first_token"),
             "total": t["total"],
+            **{part: t[part] for part in trace_service.PARTS if part in t},
         },
     }
 

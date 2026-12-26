@@ -89,6 +89,8 @@ No real-model answer run exists, so the answer thresholds in `thresholds.yaml` s
 
 I measured the time to first word through the gateway with the local 3B model, asking 6 questions once ("new") and then again ("repeat"), with top 6 and top 4 chunks. Median time to first word with top 6: 4.72 s new, 4.16 s repeat ([latency-top6.json](../backend/eval/results/latency-top6.json)). With top 4: 2.92 s new, 2.87 s repeat ([latency-top4.json](../backend/eval/results/latency-top4.json)). I kept top 6 because on the tune questions top 4 found the right file less often ([DECISIONS.md](DECISIONS.md)). A repeated question is not a full cache hit because the model server caches the prompt only up to the end of the system message, and the retrieved context is in the user message, so it is read again each time.
 
+To see where the time goes on a running server, `python scripts/speed_check.py --url <url> --label <name>` (from `backend/`) asks four questions three times each and prints the median and range of each part, with the first run of each question apart from the later ones. It takes about 80 seconds and uses the real model.
+
 ## Live checks
 
 [live-checks.md](../backend/eval/results/live-checks.md) has the runs on the connected stack. It covers five visitors asking at the same moment, the per-visitor rate limit, three voice turns in Vapi's request shape, and what happens when the model server is stopped.

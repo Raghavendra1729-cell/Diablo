@@ -124,6 +124,7 @@ async def _card_points(run: _Run, path: str, blob_sha: str, text: str) -> list[m
         "lines": lines,
         "size": len(text.encode()),
         "symbols": found,
+        vector_store.SOURCE: text,
     }
     if needs:
         payload["dependencies"] = needs

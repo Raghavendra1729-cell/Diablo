@@ -3,6 +3,7 @@ import asyncio
 import httpx
 import pytest
 import respx
+from qdrant_client import models
 
 from src.config import settings
 from src.indexing import github
@@ -10,6 +11,7 @@ from src.indexing.filters import MAX_FILE_BYTES
 from src.indexing.github import FileChange
 from src.retrieval import code_reader, retriever
 from src.retrieval.retriever import RetrievedChunk
+from src.vectordb import vector_store
 from tests import fakes
 
 pytestmark = pytest.mark.integration
@@ -55,6 +57,22 @@ def repo(embed, monkeypatch):
     return index
 
 
+@pytest.fixture
+def old_repo(repo):
+    """Files indexed before the source was kept with the card, so their text has to come from GitHub."""
+
+    def index(files: dict[str, str]):
+        repo(files)
+        vector_store.get_client().delete_payload(settings.collection, ["source"], points=models.Filter(), wait=True)
+
+    return index
+
+
+def stored_sources():
+    points, _ = vector_store.get_client().scroll(settings.collection, limit=100, with_payload=True)
+    return {p.payload["path"]: p.payload["source"] for p in points if "source" in p.payload}
+
+
 def serve(http_mock, path, text, status=200):
     return http_mock.get(f"{RAW}/{REPO}/{SHA}/{path}").respond(status, content=text.encode())
 
@@ -67,8 +85,8 @@ def numbered(n):
     return "\n".join(f"line {i}" for i in range(1, n + 1))
 
 
-def test_read_file_returns_the_lines_with_range_sha_and_origin(repo, http_mock):
-    repo({"src/app.py": numbered(300)})
+def test_read_file_returns_the_lines_with_range_sha_and_origin(old_repo, http_mock):
+    old_repo({"src/app.py": numbered(300)})
     serve(http_mock, "src/app.py", numbered(300))
     result = read("demo", "src/app.py")
     chunk = result.chunk
@@ -78,8 +96,8 @@ def test_read_file_returns_the_lines_with_range_sha_and_origin(repo, http_mock):
     assert result.as_text().startswith("[Code: demo/src/app.py lines 1-120]\nline 1")
 
 
-def test_read_file_can_start_further_down_and_stops_at_the_end(repo, http_mock):
-    repo({"src/app.py": numbered(300)})
+def test_read_file_can_start_further_down_and_stops_at_the_end(old_repo, http_mock):
+    old_repo({"src/app.py": numbered(300)})
     serve(http_mock, "src/app.py", numbered(300))
     chunk = read("me/demo", "src/app.py", start_line=250).chunk
     assert (chunk.start_line, chunk.end_line) == (250, 300)
@@ -109,11 +127,9 @@ def test_paths_that_are_not_an_exact_stored_path_are_refused_without_a_request(r
     assert not route.called
 
 
-def test_a_file_over_the_size_cap_is_refused_without_a_request(repo, http_mock, monkeypatch):
-    repo({"a.py": "x = 1\n"})
+def test_a_file_over_the_size_cap_is_refused_without_a_request(old_repo, http_mock, monkeypatch):
+    old_repo({"a.py": "x = 1\n"})
     route = http_mock.get(url__startswith=RAW)
-    from src.vectordb import vector_store
-
     real = vector_store.stored_file
     monkeypatch.setattr(vector_store, "stored_file", lambda r, p: {**real(r, p), "size": MAX_FILE_BYTES + 1})
     assert read("demo", "a.py").error == "the file is too large"
@@ -126,22 +142,22 @@ def test_a_file_that_grew_past_the_cap_is_refused(repo, http_mock):
     assert read("demo", "README.md").error == "the file is not text or is too large"
 
 
-def test_a_file_with_a_secret_is_refused(repo, http_mock):
-    repo({"a.py": "x = 1\n"})
+def test_a_file_with_a_secret_is_refused(old_repo, http_mock):
+    old_repo({"a.py": "x = 1\n"})
     serve(http_mock, "a.py", "KEY = 'AKIAABCDEFGHIJKLMNOP'\n")
     assert read("demo", "a.py").error == "the file matches the secrets filter"
 
 
-def test_failures_return_a_reason_and_never_raise(repo, http_mock):
-    repo({"a.py": "x = 1\n"})
+def test_failures_return_a_reason_and_never_raise(old_repo, http_mock):
+    old_repo({"a.py": "x = 1\n"})
     serve(http_mock, "a.py", "", status=404)
     assert read("demo", "a.py").error == "the file could not be fetched from GitHub"
     http_mock.get(f"{RAW}/{REPO}/{SHA}/a.py").mock(side_effect=httpx.ConnectError("down"))
     assert read("demo", "a.py").chunk is None
 
 
-def test_a_slow_github_times_out(repo, http_mock, monkeypatch):
-    repo({"a.py": "x = 1\n"})
+def test_a_slow_github_times_out(old_repo, http_mock, monkeypatch):
+    old_repo({"a.py": "x = 1\n"})
     monkeypatch.setattr(code_reader, "FETCH_TIMEOUT_S", 0.05)
 
     async def slow(repo, sha, path, max_bytes=None):
@@ -151,24 +167,78 @@ def test_a_slow_github_times_out(repo, http_mock, monkeypatch):
     assert read("demo", "a.py").error == "GitHub did not answer in time"
 
 
-def test_a_second_read_of_the_same_file_makes_no_request(repo, http_mock):
-    repo({"a.py": numbered(10)})
+def test_a_second_read_of_the_same_file_makes_no_request(old_repo, http_mock):
+    old_repo({"a.py": numbered(10)})
     route = serve(http_mock, "a.py", numbered(10))
     read("demo", "a.py")
     assert read("demo", "a.py", start_line=3).chunk.start_line == 3
     assert route.call_count == 1
 
 
-def test_the_least_recently_used_file_leaves_a_full_cache(repo, http_mock, monkeypatch):
+def test_the_least_recently_used_file_leaves_a_full_cache(old_repo, http_mock, monkeypatch):
     monkeypatch.setattr(code_reader, "CACHE_FILES", 3)
     texts = {f"f{i}.py": "x = 1\n" for i in range(4)}
-    repo(texts)
+    old_repo(texts)
     routes = {p: serve(http_mock, p, t) for p, t in texts.items()}
     for path in texts:
         read("demo", path)
-    assert len(code_reader._cache) == 3
-    read("demo", "f0.py")
-    assert routes["f0.py"].call_count == 2
+    assert [path for _, _, path in code_reader._cache] == ["f1.py", "f2.py", "f3.py"]
+    assert [r.call_count for r in routes.values()] == [1, 1, 1, 1]
+
+
+def test_an_indexed_file_is_read_without_asking_github(repo, http_mock):
+    repo({"a.py": numbered(10)})
+    route = http_mock.get(url__startswith=RAW)
+    assert read("demo", "a.py").chunk.text == numbered(10)
+    assert question_read(card("a.py"), "what does it do").text == numbered(10)
+    assert not route.called
+
+
+def test_the_stored_text_is_not_used_for_another_commit(repo, http_mock):
+    repo({"a.py": "old = 1"})
+    http_mock.get(f"{RAW}/{REPO}/{'b' * 40}/a.py").respond(content=b"new = 2")
+    assert question_read(card("a.py", sha="b" * 40), "what does it do").text == "new = 2"
+    assert stored_sources() == {"a.py": "old = 1"}
+
+
+def test_search_results_do_not_carry_the_stored_text(repo):
+    repo({"a.py": "def pour_coffee(): pass"})
+    found = vector_store.search_sparse(retriever.embedder.embed_query_sparse("pour coffee"), 5)
+    assert found and all("source" not in p.payload for p in found)
+
+
+def test_a_file_read_from_github_is_kept_for_the_next_restart(old_repo, http_mock, monkeypatch):
+    old_repo({"a.py": numbered(10)})
+    route = serve(http_mock, "a.py", numbered(10))
+    read("demo", "a.py")
+    monkeypatch.setattr(code_reader, "_cache", code_reader.OrderedDict())
+    assert read("demo", "a.py").chunk.text == numbered(10)
+    assert route.call_count == 1
+
+
+def test_a_file_with_a_secret_is_not_kept(old_repo, http_mock):
+    old_repo({"a.py": "x = 1\n"})
+    serve(http_mock, "a.py", "KEY = 'AKIAABCDEFGHIJKLMNOP'\n")
+    read("demo", "a.py")
+    assert stored_sources() == {}
+
+
+def test_missing_sources_are_filled_once(old_repo, http_mock):
+    texts = {"a.py": numbered(10), "b.py": numbered(5), "README.md": "# Demo\n"}
+    old_repo(texts)
+    routes = {p: serve(http_mock, p, t) for p, t in texts.items()}
+    assert asyncio.run(code_reader.fill_sources()) == 2
+    assert stored_sources() == {"a.py": numbered(10), "b.py": numbered(5)}
+    assert asyncio.run(code_reader.fill_sources()) == 0
+    assert [routes[p].call_count for p in texts] == [1, 1, 0]
+
+
+def test_filling_stops_when_github_keeps_failing(old_repo, http_mock, monkeypatch):
+    monkeypatch.setattr(code_reader, "FILL_MAX_FAILURES", 2)
+    old_repo({f"f{i}.py": "x = 1\n" for i in range(12)})
+    route = http_mock.get(url__startswith=RAW).respond(404)
+    assert asyncio.run(code_reader.fill_sources()) == 0
+    assert route.call_count <= 2 + code_reader.FILL_CONCURRENCY
 
 
 def test_third_party_origin_is_carried_through(repo, http_mock):
@@ -239,8 +309,8 @@ def test_read_for_question_carries_origin_and_gives_up_quietly(repo, http_mock):
     assert question_read(card("secret.py"), "q") is None
 
 
-def test_it_uses_the_same_cache_as_read_file(repo, http_mock):
-    repo({"a.py": numbered(10)})
+def test_it_uses_the_same_cache_as_read_file(old_repo, http_mock):
+    old_repo({"a.py": numbered(10)})
     route = serve(http_mock, "a.py", numbered(10))
     read("demo", "a.py")
     question_read(card("a.py"), "q")
