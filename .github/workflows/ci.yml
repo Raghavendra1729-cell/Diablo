@@ -136,7 +136,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - name: shellcheck
-        run: shellcheck scripts/*.sh
+        run: shellcheck scripts/*.sh tests/deploy/run.sh tests/deploy/fake-bin/*
+      # The real deploy.sh and caddy-site.sh against a throwaway git repo and a fake docker: refusals,
+      # rollback, exit codes, the state file, the host lock and the Caddy site file.
+      - name: Deploy script tests
+        run: tests/deploy/run.sh
       - name: Production compose file
         env:
           ADMIN_KEY: dummy-admin-key

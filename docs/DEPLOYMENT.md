@@ -51,7 +51,7 @@ flowchart TD
 ```
 
 1. **Push.** `git push` to `main`. The same CI also runs on pull requests, but only a push to `main` pushes an image or starts a deploy.
-2. **Checks.** `.github/workflows/ci.yml` runs, in parallel: backend (ruff, pytest), integration tests with Postgres and Qdrant services, the retrieval eval gate, the frontend (lint, typecheck, tests, build), a `checks` job (shellcheck on `scripts/*.sh`, `docker compose -f docker-compose.prod.yml config -q` with dummy values, `promtool check rules` on `monitoring/alerts.yml`, `caddy validate` on the site block, actionlint on the workflow files) and a Trivy scan of the repository (dependencies, secrets, Dockerfile). If any of them fails, nothing is pushed.
+2. **Checks.** `.github/workflows/ci.yml` runs, in parallel: backend (ruff, pytest), integration tests with Postgres and Qdrant services, the retrieval eval gate, the frontend (lint, typecheck, tests, build), a `checks` job (shellcheck on `scripts/*.sh` and the test scripts, the deploy script tests in `tests/deploy/`, `docker compose -f docker-compose.prod.yml config -q` with dummy values, `promtool check rules` on `monitoring/alerts.yml`, `caddy validate` on the site block, actionlint on the workflow files) and a Trivy scan of the repository (dependencies, secrets, Dockerfile). If any of them fails, nothing is pushed.
 3. **Build once.** The `image` job waits for all of those. It builds the image on a native arm64 GitHub runner (`ubuntu-24.04-arm`), because the VM is arm64, with `GIT_SHA` baked in. Then Trivy scans that exact image for fixed HIGH and CRITICAL findings.
 4. **Push.** On a push to `main` it logs in to ghcr.io with the workflow token, pushes `sha-<commit>` and `main`, and outputs the image digest.
 5. **Deploy job.** `ci.yml` calls `.github/workflows/deploy.yml` with the commit and the digest, but only on a push to `main` and only when the repository variable `DEPLOY_ENABLED` is `true`. `deploy.yml` can also be started by hand (see "Deploy and roll back by hand").
@@ -69,7 +69,9 @@ flowchart TD
 9. **Public check.** Back in the workflow, a loop of about 2 minutes asks the public URL for `/health` (200), `/ready` (200), `/metrics` (404), and `/v1/status` (version equals the first 7 characters of the commit). This goes through Caddy and TLS, which the smoke test does not.
 10. **If the public check fails**, a `Roll back` step runs `rollback` over ssh and checks the URL again. The run is red either way. **If the rollback itself fails**, the run is red and I fix it by hand (see below).
 
-Exit codes of `deploy.sh`: 0 deployed, 1 failed and rolled back, 2 failed and the rollback failed too, 3 refused with nothing touched. One case is not a clean failure: if `scripts/caddy-site.sh` fails after a good deploy, `deploy.sh` exits 1 although the new version is running; it prints what to fix and then I run `scripts/caddy-site.sh` again.
+Exit codes of `deploy.sh`: 0 deployed, 1 failed and rolled back, 2 failed and the rollback failed too, 3 refused with nothing touched, 4 deployed and healthy but a step after it failed. I get 4 when `scripts/caddy-site.sh` fails after a good deploy, or when `--check-proxy` does not get the answers it wants. There is no rollback then. The new version keeps running and the state file names it. I fix what the output says, and for the Caddy site I run `scripts/caddy-site.sh` again. A problem with the Prometheus token or the Prometheus restart is only a `WARN` line and does not change the exit code.
+
+In the workflow, exit 4 makes the `Deploy over ssh` step fail, so the run is red. The `Verify the public URL` step is then skipped. `Roll back` only runs when the verify step failed, so it does not run and the healthy release stays. It also means the workflow did not check the public URL, so I check it myself. I got this from reading `deploy.yml`, not from a run.
 
 ## Credentials
 

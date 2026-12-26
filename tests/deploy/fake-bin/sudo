@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# deploy.sh gives the Prometheus token file to another user with sudo. The tests only record the call,
+# so they never need root and the file stays ours.
+printf 'sudo %s\n' "$*" >>"$FAKE/calls"

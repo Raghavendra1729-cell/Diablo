@@ -103,11 +103,32 @@ The push flow is tested with GitHub faked. Real webhooks were registered on 2026
 
 ## Deployment tests
 
-The deploy scripts (`scripts/deploy.sh`, `backup.sh`, `restore-test.sh`, `caddy-site.sh`) and the ssh dispatcher (`ops/vm-deploy` in the gateway repo) are not covered by pytest. CI only runs shellcheck on `scripts/*.sh`, `docker compose config` on the production file, `promtool` on the alert rules, `caddy validate` on the site block and actionlint on the workflows. What else I did, and what it showed:
+`scripts/deploy.sh` and `scripts/caddy-site.sh` have their own tests in `tests/deploy/`. They are not part of pytest:
 
-- **Fake `docker`.** I ran `deploy.sh` against a stand-in `docker` command to check its decisions without a real daemon. Those runs passed. The harness is a set of throwaway scripts of mine and is not committed in this repo.
+```
+tests/deploy/run.sh
+```
+
+CI runs it in the `checks` job, next to shellcheck on the scripts, `docker compose config` on the production file, `promtool` on the alert rules, `caddy validate` on the site block and actionlint on the workflows.
+
+The test makes a throwaway git repo with three commits and a state folder in a temporary directory and removes them at the end. git, the two scripts, the state file, `deploys.log` and the Caddy site file are real. `docker`, `sudo`, `curl` and `sleep` are stand-ins from `tests/deploy/fake-bin/`. macOS has no `flock`, so there a small one from the same folder is used.
+
+What it covers:
+
+- a good deploy: state file, log line, Caddy site block, Prometheus token file
+- refusals with exit 3: older commit, image built from another commit, failed pull, lock held by someone else
+- a new container that never gets healthy: rollback and exit 1, and exit 2 when the rollback fails too
+- exit 4 when the Caddy site or `--check-proxy` fails after a good deploy, with no rollback
+- a rollback with `--allow-older`
+- a failing Prometheus restart, which only warns
+- `caddy-site.sh`: writes the block, changes nothing on a second run, puts the old file back when validate or reload fails
+
+What it does not cover: real Docker, Compose, Caddy or Prometheus, so it checks what the scripts decide and not that the containers do it. It also does not cover `backup.sh`, `restore-test.sh`, `vm-setup.sh`, `first-index.sh`, the pre-deploy dump for a changed migration, the first switch from an old `diablo-app` image, `--allow-empty-index`, the ssh dispatcher (`ops/vm-deploy` in the gateway repo) or `deploy.yml`.
+
+What else I did on the real machine, and what it showed:
+
 - **Real runs on the VM, 2026-12-16.** The first pull-by-digest deploy of Diablo took 41 s (the old build-on-the-VM way took about 5 minutes). Later forward deploys took 6 to 20 s. A commit older than the running one was refused with exit 3. A Diablo deploy printed "waiting for the deploy lock" and continued.
-- **A bug only the real run found.** The fake-`docker` tests had passed, but on the VM the dispatcher checked out the old commit before a rollback, so that commit's older `deploy.sh` ran and did not know `--image`. Rollback and refused older commits now run the `deploy.sh` that is on the host.
+- **A bug only the real run found.** My earlier tests with a fake `docker` had passed, but on the VM the dispatcher checked out the old commit before a rollback, so that commit's older `deploy.sh` ran and did not know `--image`. Rollback and refused older commits now run the `deploy.sh` that is on the host.
 - **Review findings, fixed:** `RepoDigests[0]` on a runner can be the local name instead of the ghcr one; a rollback to an old image failed the version check (it is now only checked for new images); an ssh disconnect could kill a deploy halfway (HUP is ignored and output goes through `tee`); the local `sha-` tag was applied before the `GIT_SHA` check.
 - **Rollback drill.** On the VM I rolled both apps back to the images I had built on the VM before (`diablo-app:<sha>`, `gateway-local:<sha>`). The site stayed healthy, and going forward again worked. `/srv/deploy/deploys.log` has the lines.
 - **The deploy key.** From my Mac with the Diablo key: `status` worked; `id` and `ls /; id` were refused; an ssh port forward was refused ("administratively prohibited"); asking the Diablo key to deploy the gateway image was refused; wrong input exited 2.

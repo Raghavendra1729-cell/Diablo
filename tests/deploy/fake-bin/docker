@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# A stand-in for docker, only for tests/deploy/run.sh. It keeps what "runs" in files under $FAKE:
+#   registry        one line per image that can be pulled: <ref> <short sha baked into it>
+#   bad             refs whose container never becomes healthy
+#   running         the ref the diablo container runs now (missing: no container)
+#   fail_validate   exists: "caddy validate" fails
+#   fail_reload     exists: "caddy reload" fails
+#   fail_restart    exists: "docker restart" fails
+#   calls           every call that changes something, for the tests to read
+set -euo pipefail
+
+say_call() { printf '%s\n' "$*" >>"$FAKE/calls"; }
+running() { cat "$FAKE/running" 2>/dev/null || true; }
+baked_sha() { awk -v ref="$1" '$1 == ref {print $2}' "$FAKE/registry"; }
+pulled_mark() { printf '%s/pulled.%s' "$FAKE" "$(printf '%s' "$1" | tr -c 'A-Za-z0-9' _)"; }
+healthy() {
+  local ref
+  ref=$(running)
+  [ -n "$ref" ] && ! grep -qxF "$ref" "$FAKE/bad"
+}
+
+compose() {
+  while [ "${1:-}" = -f ]; do shift 2; done
+  local sub=$1
+  shift
+  case "$sub" in
+    ps) if [ -n "$(running)" ]; then echo diablo-container; fi ;;
+    up)
+      say_call "up $DIABLO_IMAGE"
+      printf '%s\n' "$DIABLO_IMAGE" >"$FAKE/running"
+      ;;
+    exec)
+      # exec -T diablo python -c <probe> <mode> [path]
+      healthy || exit 1
+      if [ "$6" = version ]; then baked_sha "$(running)"; fi
+      ;;
+    *) echo "fake docker: compose $sub is not known" >&2; exit 64 ;;
+  esac
+}
+
+inspect() { # -f <format> <container>
+  case "$2" in
+    *Health.Status*) if healthy; then echo healthy; else echo unhealthy; fi ;;
+    *State.Status*) if healthy; then echo running; else echo restarting; fi ;;
+    *Config.Image*) running ;;
+    *) echo "fake docker: inspect $2 is not known" >&2; exit 64 ;;
+  esac
+}
+
+image() {
+  local sub=$1
+  shift
+  case "$sub" in
+    inspect) # -f <format> <ref>
+      [ -e "$(pulled_mark "$3")" ] || exit 1
+      case "$2" in
+        *Config.Env*) echo "GIT_SHA=$(baked_sha "$3")" ;;
+        *.Id*) echo "sha256:id-of-$3" ;;
+      esac
+      ;;
+    prune) ;;
+    *) echo "fake docker: image $sub is not known" >&2; exit 64 ;;
+  esac
+}
+
+case "$1" in
+  compose) shift; compose "$@" ;;
+  inspect) shift; inspect "$@" ;;
+  image) shift; image "$@" ;;
+  pull)
+    ref=${*: -1}
+    say_call "pull $ref"
+    [ -n "$(baked_sha "$ref")" ] || exit 1
+    touch "$(pulled_mark "$ref")"
+    ;;
+  ps)
+    case "$*" in
+      *service=caddy*) echo caddy-container ;;
+      *service=prometheus*) echo prometheus-container ;;
+    esac
+    ;;
+  exec) # <container> caddy <validate|reload> ...
+    say_call "caddy $4"
+    [ ! -e "$FAKE/fail_$4" ] || exit 1
+    ;;
+  restart)
+    say_call "restart $2"
+    [ ! -e "$FAKE/fail_restart" ] || exit 1
+    ;;
+  tag) say_call "tag $2 $3" ;;
+  rmi | images | network) ;;
+  *) echo "fake docker: $1 is not known" >&2; exit 64 ;;
+esac

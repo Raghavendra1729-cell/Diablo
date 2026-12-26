@@ -13,7 +13,8 @@
 # --check-proxy: also asks Caddy on this machine for /health (200) and /metrics (404). It needs
 #   DIABLO_ADDRESS to be a plain host name that resolves to a certificate, so leave it off for tests.
 # Exit codes: 0 deployed; 1 failed and rolled back to the version that ran before; 2 failed and the
-#   rollback failed too (or there was nothing to roll back to); 3 refused, nothing was touched.
+#   rollback failed too (or there was nothing to roll back to); 3 refused, nothing was touched;
+#   4 deployed and healthy, but the step after it (Caddy site, proxy check) failed; no rollback.
 # State is kept in $STATE_DIR (default /srv/deploy): diablo.state (current= and previous= lines, each
 #   "<sha> <image ref>"), deploy.lock (shared with the gateway's deploy, so the two never overlap) and
 #   deploys.log. $BACKUP_DIR (default /srv/backups) is where scripts/backup.sh writes.
@@ -189,9 +190,11 @@ write_prometheus_token() {
   dir=${dir:-/srv/gateway}/monitoring
   file=$dir/diablo_token
   if [ -d "$dir" ]; then
-    rm -f "$file"
-    (umask 077; env_get METRICS_TOKEN | tr -d '\n' >"$file")
-    chmod 600 "$file"
+    # The new version is already running here, so nothing in this function may end the script: WARN and go on.
+    if ! { rm -f "$file" && (umask 077; env_get METRICS_TOKEN | tr -d '\n' >"$file") && chmod 600 "$file"; }; then
+      say "WARN could not write $file, Prometheus may not be able to scrape Diablo"
+      return 0
+    fi
     # The Prometheus image runs as the user nobody (65534) and could not read a mode 600 file that
     # belongs to us. The owner changes, the mode stays 600. Needs sudo without a password (the
     # Oracle Ubuntu image has it). Prometheus mounts the file by itself, so it is restarted to read the new copy.
@@ -199,7 +202,13 @@ write_prometheus_token() {
       say "WARN could not change the owner of $file (needs sudo without a password), Prometheus may not read it"
     say "wrote the metrics token for Prometheus to the gateway's monitoring folder (mode 600)"
     prom=$(docker ps -q --filter "label=com.docker.compose.service=prometheus" | head -n1 || true)
-    if [ -n "$prom" ]; then docker restart "$prom" >/dev/null && say "restarted prometheus so it reads the token"; fi
+    if [ -n "$prom" ]; then
+      if docker restart "$prom" >/dev/null; then
+        say "restarted prometheus so it reads the token"
+      else
+        say "WARN could not restart prometheus, restart it by hand so it reads the token"
+      fi
+    fi
   else
     say "no $dir, so no Prometheus token written"
   fi
@@ -460,16 +469,16 @@ main() {
   prune_images "$TARGET_REF" "$prev_ref" "$cur_ref"
   log_result ok
 
-  # A failure from here on is about Caddy or Prometheus, not about this version, so it does not roll back
-  # (the exit code is 1 all the same; the app is running the new version).
+  # A failure from here on is about Caddy or Prometheus, not about this version, so it does not roll back.
+  # Prometheus only warns. Caddy and the proxy check exit 4: the app is running the new version.
   write_prometheus_token
   if ! scripts/caddy-site.sh; then
     say "diablo ${COMMIT:0:7} is running but its Caddy site is not in place; fix the message above, then run scripts/caddy-site.sh"
-    exit 1
+    exit 4
   fi
   if [ "$CHECK_PROXY" = 1 ]; then
-    proxy_expect /health 200 || exit 1
-    proxy_expect /metrics 404 || exit 1
+    proxy_expect /health 200 || exit 4
+    proxy_expect /metrics 404 || exit 4
   fi
   say "deployed diablo ${COMMIT:0:7} ($TARGET_REF)"
 }

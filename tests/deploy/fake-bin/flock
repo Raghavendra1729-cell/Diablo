@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# For machines without flock (macOS). run.sh only puts it on the PATH when there is no real one.
+# Handles "flock [-w seconds] <fd>", which takes a real lock on the already open file descriptor.
+wait_seconds=0
+if [ "$1" = -w ]; then wait_seconds=$2; shift 2; fi
+exec perl -e '
+  use Fcntl qw(:flock);
+  my ($fd, $wait) = @ARGV;
+  open(my $handle, ">&=", $fd) or die "flock: bad file descriptor $fd\n";
+  my $deadline = time + $wait;
+  until (flock($handle, LOCK_EX | LOCK_NB)) {
+    exit 1 if time >= $deadline;
+    select(undef, undef, undef, 0.1);
+  }
+' "$1" "$wait_seconds"

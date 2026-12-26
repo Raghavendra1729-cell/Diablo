@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Only --check-proxy uses curl. /health answers $FAKE/proxy_health (default 200), /metrics answers 404.
+case "${*: -1}" in
+  */health) cat "$FAKE/proxy_health" 2>/dev/null || printf 200 ;;
+  */metrics) printf 404 ;;
+  *) printf 000 ;;
+esac
