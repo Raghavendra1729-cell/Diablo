@@ -28,6 +28,19 @@ _PLAIN_WISH = re.compile(
     r"(?:\s+with\s+(?:him|you|linga|raghavendra|linga\s+raghavendra))?(?:\s+please)?[\s.?!]*",
     re.IGNORECASE,
 )
+# "4 pm", "4:30pm", "16:00", "09:30". A bare "4" or "4:30" could be morning or afternoon, so it does not count.
+_CLOCK = r"(?:\b(?:1[0-2]|0?[1-9])(?::[0-5]\d)?\s*[ap]\.?m\b\.?" r"|\b(?:0\d|1[3-9]|2[0-3]):[0-5]\d\b(?!\s*[ap]\.?m\b))"
+_CLOCK_TIME = re.compile(_CLOCK, re.IGNORECASE)
+# The slots are in IST, so a time in another zone is not looked up as if it were.
+_OTHER_ZONE = re.compile(r"\b(?:utc|gmt|bst|cet|cest|[ecmp][sd]?t|sgt|my\s+time)\b", re.IGNORECASE)
+# The whole message again: "Is 4 pm free?", "what about 16:00?", "is he available at 4:30pm".
+_TIME_QUESTION = re.compile(
+    r"\s*(?:(?:and|ok|okay|so)\b[\s,]*)?"
+    r"(?:(?:is|are|would)\s+(?:he|you|linga)\s+(?:be\s+)?(?:free|available)|(?:can|could)\s+(?:he|you|we|i)\s+do"
+    r"|(?:what|how)\s+about|is|does|would)?\s*(?:at\s+)?"
+    rf"{_CLOCK}(?:\s*ist\b)?\s*(?:(?:free|available|open|ok|okay|possible|work)\b)?[\s.?!]*",
+    re.IGNORECASE,
+)
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 ASKED_TTL_S = 900
 MAX_ASKED = 1000
@@ -100,6 +113,51 @@ def pick_a_time(asked_day: str, free_day: str) -> str:
     if free_day == asked_day:
         return f"{spoken_day(free_day)} has free times. Pick one below."
     return f"{spoken_day(asked_day)} has no free times. The next free day is {spoken_day(free_day)}. Pick a time below."
+
+
+def _minutes(slot: str) -> int:
+    return int(slot[:2]) * 60 + int(slot[3:])
+
+
+def _clock_time(user_message: str) -> str | None:
+    """The one clear clock time in the message as HH:MM, or None."""
+    found = _CLOCK_TIME.findall(user_message)
+    if len(found) != 1 or _OTHER_ZONE.search(user_message):
+        return None
+    text = re.sub(r"[\s.]", "", found[0]).upper()
+    if text[-1] != "M":
+        return text
+    return datetime.datetime.strptime(text, "%I:%M%p" if ":" in text else "%I%p").strftime("%H:%M")
+
+
+def time_fact(user_message: str, day: str, slots: list[str]) -> str | None:
+    """Whether the time the visitor named is free, worked out here so that the model does not have to."""
+    wanted = _clock_time(user_message)
+    if wanted is None or not slots:
+        return None
+    spoken = datetime.datetime.strptime(wanted, "%H:%M").strftime("%-I:%M %p").replace(":00", "").lower()
+    named = f"{wanted} ({spoken}) IST on {spoken_day(day)}"
+    if wanted in slots:
+        return f"{named} is free."
+    closest = sorted(sorted(slots, key=lambda s: abs(_minutes(s) - _minutes(wanted)))[:2])
+    return (
+        f"{named} is not free. The closest free time{'s are' if len(closest) > 1 else ' is'} {' and '.join(closest)}."
+    )
+
+
+def short_reply(user_message: str, asked_day: str, free_day: str, slots: list[str]) -> str | None:
+    """The reply above the form when the slots alone answer the message, else None and the model answers."""
+    if is_plain_wish(user_message):
+        return pick_a_time(asked_day, free_day)
+    fact = time_fact(user_message, free_day, slots)
+    if fact is None or not _TIME_QUESTION.fullmatch(user_message):
+        return None
+    free = fact.endswith("is free.")
+    if free_day == asked_day:
+        start = "Yes, " if free else "No, "
+    else:
+        start = f"{spoken_day(asked_day)} has no free times, {'but' if free else 'and'} "
+    return f"{start}{fact}{' Pick it below to book.' if free else ''}"
 
 
 def confirmation_message(call: BookMeetingCall) -> str:

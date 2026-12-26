@@ -367,6 +367,78 @@ def test_a_question_about_a_time_still_goes_to_the_model_with_every_slot(client,
     assert "10:00, 11:00" in told and "do not list the times" in told and calendar_tools.spoken_day(DAY) in told
 
 
+def after_the_fixed_reply() -> list[dict]:
+    return [
+        {"role": "user", "content": "I'd like to book a call"},
+        {"role": "assistant", "content": f"{calendar_tools.spoken_day(DAY)} has free times. Pick one below."},
+    ]
+
+
+@pytest.mark.parametrize(
+    "message, answer",
+    [
+        ("Is 4 pm free?", "Yes, 16:00 (4 pm) IST on {day} is free. Pick it below to book."),
+        ("is he free at 4:30pm", "Yes, 16:30 (4:30 pm) IST on {day} is free. Pick it below to book."),
+        ("What about 16:00?", "Yes, 16:00 (4 pm) IST on {day} is free. Pick it below to book."),
+        (
+            "Is 5 p.m. IST available?",
+            "No, 17:00 (5 pm) IST on {day} is not free. The closest free times are 16:00 and 16:30.",
+        ),
+        ("does 9am work?", "No, 09:00 (9 am) IST on {day} is not free. The closest free times are 10:00 and 16:00."),
+    ],
+)
+def test_a_question_about_one_time_is_answered_from_the_slots_even_after_the_fixed_reply(
+    client, model, cal_slots, message, answer
+):
+    cal_slots.mock(return_value=httpx.Response(200, json=slots_body(DAY, ("04:30", "10:30", "11:00"))))
+    model.says(tool_reply(CHECK_CALL))
+
+    _, events = stream_events(client, message, after_the_fixed_reply())
+
+    done = done_event(events)
+    assert done["response"] == tokens(events) == answer.format(day=calendar_tools.spoken_day(DAY))
+    assert done["ui"] == {"type": "booking", "date": DAY, "slots": ["10:00", "16:00", "16:30"]}
+    assert model.calls == 1
+
+
+def test_a_time_on_a_full_day_is_answered_for_the_next_free_day(client, model, cal_slots):
+    next_day = day_in(9)
+    found = httpx.Response(200, json=slots_body(next_day, ("10:30",)))
+    cal_slots.mock(side_effect=[httpx.Response(200, json={"data": {}}), found])
+    model.says(tool_reply(CHECK_CALL))
+
+    _, events = stream_events(client, "Is 4 pm free?", after_the_fixed_reply())
+
+    asked, free = calendar_tools.spoken_day(DAY), calendar_tools.spoken_day(next_day)
+    assert done_event(events)["response"] == (
+        f"{asked} has no free times, but 16:00 (4 pm) IST on {free} is free. Pick it below to book."
+    )
+
+
+def test_a_time_inside_a_longer_question_reaches_the_model_as_a_fact_before_the_slots(client, model, cal_slots):
+    cal_slots.mock(return_value=httpx.Response(200, json=slots_body(DAY, ("04:30", "10:30"))))
+    model.says(tool_reply(CHECK_CALL), "Yes, and he does know Rust.")
+
+    _, events = stream_events(client, "Is 4 pm free, and does he know Rust?", after_the_fixed_reply())
+
+    assert done_event(events)["response"] == "Yes, and he does know Rust."
+    told = model.requests[1]["messages"][-1]["content"]
+    fact = f"16:00 (4 pm) IST on {calendar_tools.spoken_day(DAY)} is free."
+    assert told.index(fact) < told.index("[AVAILABILITY RESULTS") and "10:00, 16:00" in told
+    assert "Answer the question they just asked" in told
+
+
+@pytest.mark.parametrize("message", ["Is 4 free?", "Is 4:30 free?", "Is 3 pm or 4 pm free?", "Is 4 pm EST free?"])
+def test_an_unclear_time_is_left_to_the_model_without_a_fact(client, model, cal_slots, message):
+    cal_slots.mock(return_value=httpx.Response(200, json=SLOTS_BODY))
+    model.says(tool_reply(CHECK_CALL), "Do you mean the afternoon?")
+
+    _, events = stream_events(client, message, after_the_fixed_reply())
+
+    assert done_event(events)["response"] == "Do you mean the afternoon?"
+    assert " IST on " not in model.requests[1]["messages"][-1]["content"]
+
+
 def test_check_availability_calls_cal_with_event_type_and_day_window(client, model, cal_slots):
     cal_slots.mock(return_value=httpx.Response(200, json=SLOTS_BODY))
     model.says(tool_reply(CHECK_CALL), "Done.")

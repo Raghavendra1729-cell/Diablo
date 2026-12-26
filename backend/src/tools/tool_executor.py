@@ -41,8 +41,8 @@ class Tool:
 
 # A list of twenty times in the reply only repeats the buttons, and it took the model seconds to write.
 _SHOWN_AS_BUTTONS = (
-    "The page shows these times as buttons under your reply. Answer in one or two short sentences, call the day "
-    "{day}, and do not list the times."
+    "The page shows these times as buttons under your reply. Answer the question they just asked and do not repeat an "
+    "earlier reply. Use one or two short sentences, call the day {day}, and do not list the times."
 )
 
 
