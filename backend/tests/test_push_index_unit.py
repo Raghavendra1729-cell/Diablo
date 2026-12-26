@@ -78,6 +78,7 @@ def test_status_without_a_database_has_nulls_and_still_answers(client, http_mock
         "fallbacks_24h": None,
         "errors_24h": None,
     }
+    assert body["history"] == {"kept_days": 30, "answers_by_day": None, "answers_by_second": None}
     assert body["version"] == settings.git_sha
     assert body["features"] == {"booking": True, "voice": False}
 
@@ -95,6 +96,16 @@ def test_the_voice_number_is_listed_only_when_it_is_set(client, http_mock, monke
     monkeypatch.setattr(settings, "voice_number", "+1 555 0100")
     monkeypatch.setattr(status_service, "_status_cache", None)
     assert client.get("/v1/status").json()["features"]["voice_number"] == "+1 555 0100"
+
+
+def test_the_live_metrics_link_is_listed_only_when_it_is_set(client, http_mock, monkeypatch):
+    http_mock.get("http://localhost:8100/v1/status").mock(return_value=httpx.Response(200, json=OK_BODY))
+    no_index(monkeypatch)
+    monkeypatch.setattr(settings, "live_metrics_url", "")
+    assert "live_metrics_url" not in client.get("/v1/status").json()["features"]
+    monkeypatch.setattr(settings, "live_metrics_url", "https://metrics.example.com/d/1")
+    monkeypatch.setattr(status_service, "_status_cache", None)
+    assert client.get("/v1/status").json()["features"]["live_metrics_url"] == "https://metrics.example.com/d/1"
 
 
 def test_index_status_without_a_database(client, monkeypatch):

@@ -28,7 +28,7 @@ Events, in order:
 | `status` | `{"stage": "retrieving"}`, then `{"stage": "writing"}` |
 | `token` | `{"text": "..."}`, many times |
 | `sources` | list of `{repo, path, sha, start_line, end_line, url, score, kind, origin}` |
-| `done` | `{response, kind, ui, booking_confirmed, booking_details, truncated, latency_ms}` |
+| `done` | `{response, kind, ui, booking_confirmed, booking_details, truncated, tools, searched_repos, latency_ms}` |
 | `error` | `{code, message, retryable, retry_after}`, plus `reason` on `rate_limited` |
 
 - `sources`: `kind` is `profile`, `doc`, `file_card`, `repo_card` or `code` (a window read from GitHub). `origin` is `own` or `third_party`. `url` points at the file and lines on GitHub at that commit; for a repo card it is the repo page. The list holds the chunks of every repo that the answer or the question names (in any case, or by a shorter form such as "HTTP server") or whose file the answer names (`server.py`); for a follow-up the questions just before it count too, so "does it ..." keeps the repo it is about. A chunk of his notes is listed only when no repo row is, or when the answer uses words found only in that chunk. Everything is listed when that would leave nothing, unless a live tool answered. It is empty unless `done.kind` is `answer`.
@@ -38,7 +38,8 @@ Events, in order:
   - `not_covered`: the reply is the not-covered sentence ("I don't have that detail."), alone or followed only by the next step ("You could ask him directly."). One sentence from the model that only says it has nothing on the question counts too. A reply that gives facts and then names what is missing is an `answer`.
   - `off_topic`: the guardrail reply to an off-topic request or an attempt to change the rules, sent without calling the model.
 
-  `ui` is `{"type": "calendar"}`, `{"type": "confirm"}` when the reply asks for a yes before it books, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_confirmed` is true after a booking was made, and `booking_details` is then `{booking_id, date, time, email, meet_url}`. `truncated` is true when the model hit its token cap. `latency_ms` is `{retrieve, first_token, total}`, plus the parts listed under `/v1/trace` for the steps that ran.
+  `ui` is `{"type": "calendar"}`, `{"type": "confirm"}` when the reply asks for a yes before it books, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_confirmed` is true after a booking was made, and `booking_details` is then `{booking_id, date, time, email, meet_url}`. `truncated` is true when the model hit its token cap.
+  `searched_repos` is how many repos the search looked in, or `null` when there was no search or it found nothing. `tools` is the names of the tools that ran for this answer, in order, or an empty list. `latency_ms` is `{retrieve, first_token, total}`, plus the parts listed under `/v1/trace` for the steps that ran, measured on the server from the request; `first_token` is `null` when the model was not called.
 - `error` codes:
   - `rate_limited`: the gateway answered 429. `retry_after` in seconds, `reason` is `rate_limit_exceeded`, `user_rate_limit_exceeded` or `budget_exceeded`. A spent budget is `retryable: false`.
   - `model_busy`: the first token did not arrive in time while the gateway is up and there is no direct fallback. The message says when to retry (`MODEL_BUSY_RETRY_AFTER_S`, default 20).
@@ -107,6 +108,7 @@ Public. Fields that have no data yet are `null`. The whole response is cached fo
   },
   "features": {"booking": false, "voice": true, "voice_number": "<number>"},
   "usage": {"answers_24h": <n>, "answers_7d": <n>, "answers_total": <n>},
+  "history": {"kept_days": 30, "answers_by_day": [{"day": "2026-12-26", "answers": <n>}], "answers_by_second": [<n>, ...]},
   "tools": {"calls_7d": <n>, "ok_7d": <n>, "success_rate_7d": <0..1>, "by_tool": [{"name": "get_cp_profiles", "calls": <n>, "ok": <n>}]},
   "tool_eval": {"run_at": "...", "git_sha": "...", "n": <n>, "tool_selection_accuracy": <0..1>, "live_fact_rate": <0..1>, "latency_p50_ms": <ms>, "latency_p95_ms": <ms>},
   "webhooks": {"enabled": false, "last_received_at": null, "received_7d": <n>}
@@ -121,6 +123,9 @@ This shows the shape, not a measured run.
 - `providers.gateway.state` is `up`, `down`, `unknown`, or `off` when `GATEWAY_URL` is set empty, read from the gateway's `/v1/status` at most every 15 seconds. `providers` is that endpoint's list of `name`, `healthy` and `last_seen`, or `null`. `fallbacks_24h` counts answers that used the direct provider. `errors_24h` counts failed chats in the last 24 hours by code.
 - `features.voice` is true when `VAPI_SECRET` is set, `features.voice_number` appears only when `VOICE_NUMBER` is set, and `features.booking` is true when `CAL_API_KEY` is set and `CAL_EVENT_TYPE_ID` is a number.
 - `usage` counts answered chats without an error in Postgres for the last 24 hours, the last 7 days, and all stored traces.
+- `history` is what the two charts on the metrics page draw. `answers_by_day` has the last 14 UTC days, oldest first, with 0 for a day without answers. `answers_by_second` has 11 numbers: answers that took 0 to 1 s, 1 to 2 s, up to 9 to 10 s, and 10 s or more. `kept_days` is how long traces are stored, so `usage.answers_total` covers at most that long.
+- `features.live_metrics_url` appears only when `LIVE_METRICS_URL` is set.
+- There is no field for the visitor rate limit. The gateway enforces it and does not say its size in any reply: `X-RateLimit-Remaining-Requests` is what is left for the whole key.
 - `tools` counts tool calls from traces in the last 7 days, total and per tool (`by_tool`, ordered by calls descending). `success_rate_7d` is `null` when `calls_7d` is 0.
 - `tool_eval` is read from `backend/eval/results/tool_use.json`, or `null` if that file is missing or has another shape.
 - `webhooks.enabled` is true when `GITHUB_WEBHOOK_SECRET` is set. `last_received_at` and `received_7d` come from stored webhook deliveries in Postgres.
@@ -166,7 +171,7 @@ Per-repo `full_name, indexed_sha, indexed_at, status` from Postgres (the error t
 
 ### `GET /v1/trace/{request_id}`
 
-`request_id`, `channel`, `created_at`, `stages` with milliseconds (`guardrails`, `retrieve`, `model`, `tools`), `parts` of those stages as `{name, ms, part_of}` (`search` and `read_code` of `retrieve`; `model_wait`, from the first model call to the first piece of its stream, and `thinking`, from there to its first text, of `model`), `chunks` (the sources with rank and score), `provider`, `fallback`, and `tools` (each tool call as `{name, ok, ms}`, plus `routed: true` when the server ran it before the model call). 404 if unknown, 503 if the database is down. No message text is stored.
+`request_id`, `channel`, `created_at`, `stages` with milliseconds (`guardrails`, `retrieve`, `model`, `tools`), `parts` of those stages as `{name, ms, part_of}` (`search` and `read_code` of `retrieve`; `model_wait`, from the first model call to the first piece of its stream, and `thinking`, from there to its first text, of `model`), `first_token_ms`, `total_ms`, `chunks` (every chunk the model was given, in that order, with `rank`, `score`, `kind` and `used`, which is true when it is listed as a source under the answer; a trace from before 2026-12-27 holds only the listed ones and has no `kind` or `used`), `provider`, `fallback`, and `tools` (each tool call as `{name, ok, ms}`, plus `routed: true` when the server ran it before the model call). 404 if unknown, 503 if the database is down. No message text is stored.
 
 ## Health
 

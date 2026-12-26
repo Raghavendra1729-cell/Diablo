@@ -9,6 +9,7 @@ from fastapi.responses import StreamingResponse
 from src.api.deps import make_context
 from src.api.errors import INTERNAL_ERROR, MODEL_UNAVAILABLE, error_code, model_busy_message, rate_limit_message
 from src.llm.llm_client import ModelBusy, ModelUnavailable, RateLimited
+from src.retrieval.retriever import known_repo_count
 from src.schemas import ChatRequest
 from src.services import trace_service
 from src.services.chat_service import ChatOutcome, answer
@@ -33,6 +34,8 @@ def _done_payload(outcome: ChatOutcome) -> dict:
         "booking_confirmed": r.booking_confirmed,
         "booking_details": r.booking_details.model_dump() if r.booking_details else None,
         "truncated": r.truncated,
+        "tools": [tool["name"] for tool in outcome.tools],
+        "searched_repos": known_repo_count() if outcome.context else None,
         "latency_ms": {
             "retrieve": t.get("retrieve", 0),
             "first_token": t.get("first_token"),

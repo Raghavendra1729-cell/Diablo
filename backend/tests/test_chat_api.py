@@ -79,6 +79,8 @@ def test_plain_answer_is_returned(client, model):
         "booking_confirmed": False,
         "booking_details": None,
         "truncated": False,
+        "tools": [],
+        "searched_repos": None,
     }
     assert tokens(events) == "He built an HTTP server."
 

@@ -6,6 +6,7 @@ from prometheus_client import Counter, Histogram
 from src.db import traces
 from src.db.pool import get_pool
 from src.llm.llm_client import CallContext
+from src.retrieval.citations import sources_for
 from src.services.chat_service import ChatOutcome
 
 logger = logging.getLogger(__name__)
@@ -26,9 +27,11 @@ RETRIEVAL = Histogram(
 _pending: set[asyncio.Task] = set()
 
 
-def _chunks(sources: list[dict]) -> list[dict]:
-    keys = ("repo", "path", "sha", "start_line", "end_line", "score")
-    return [{**{k: s[k] for k in keys}, "rank": i + 1} for i, s in enumerate(sources)]
+def _chunks(outcome: ChatOutcome) -> list[dict]:
+    """Every chunk the model was given, in that order. `used` marks the ones listed as sources under the answer."""
+    keys = ("repo", "path", "sha", "start_line", "end_line", "score", "kind")
+    found = sources_for(outcome.context)
+    return [{**{k: c[k] for k in keys}, "rank": i, "used": c in outcome.sources} for i, c in enumerate(found, start=1)]
 
 
 async def _save(ctx: CallContext, outcome: ChatOutcome | None, error: str | None) -> None:
@@ -42,7 +45,7 @@ async def _save(ctx: CallContext, outcome: ChatOutcome | None, error: str | None
                 ctx.request_id,
                 ctx.channel,
                 stages,
-                _chunks(outcome.sources) if outcome else [],
+                _chunks(outcome) if outcome else [],
                 ctx.provider,
                 ctx.fallback,
                 t.get("first_token"),
@@ -85,6 +88,8 @@ async def get_trace(request_id: str) -> dict | None:
         "created_at": row["created_at"].isoformat(),
         "stages": [s for s in row["stages"] if "part_of" not in s],
         "parts": [s for s in row["stages"] if "part_of" in s],
+        "first_token_ms": row["first_token_ms"],
+        "total_ms": row["total_ms"],
         "chunks": row["chunks"],
         "provider": row["provider"],
         "fallback": row["fallback"],

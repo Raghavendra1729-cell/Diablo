@@ -8,10 +8,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from src.api import admin, calendar, chat, health, status, voice, webhooks
+from src.api.assets import BuiltAssets
 from src.api.errors import validation_error_handler
 from src.api.middleware import RequestContextMiddleware
 from src.config import settings, validate_env
@@ -95,7 +95,7 @@ for module in (health, chat, voice, calendar, status, webhooks, admin):
 
 frontend_dist = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "chat-ui", "dist")
 if os.path.isdir(frontend_dist):
-    app.mount("/assets", StaticFiles(directory=os.path.join(frontend_dist, "assets")), name="assets")
+    app.mount("/assets", BuiltAssets(directory=os.path.join(frontend_dist, "assets")), name="assets")
 
     @app.api_route("/favicon.svg", methods=["GET", "HEAD"], include_in_schema=False)
     async def favicon():

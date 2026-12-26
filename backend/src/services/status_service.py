@@ -8,6 +8,7 @@ import httpx
 from src.config import BASE_DIR, settings
 from src.db import stats
 from src.db.pool import get_pool
+from src.indexing.worker import RETENTION_DAYS
 from src.vectordb import vector_store
 
 logger = logging.getLogger(__name__)
@@ -159,6 +160,7 @@ async def _build_status() -> dict:
     errors = None
     usage = {"answers_24h": None, "answers_7d": None, "answers_total": None}
     tools = {"calls_7d": None, "ok_7d": None, "success_rate_7d": None, "by_tool": []}
+    history = {"kept_days": RETENTION_DAYS, "answers_by_day": None, "answers_by_second": None}
     webhooks = {"enabled": bool(settings.github_webhook_secret), "last_received_at": None, "received_7d": None}
     try:
         async with get_pool().connection() as conn:
@@ -169,6 +171,8 @@ async def _build_status() -> dict:
             counts = await stats.answer_counts(conn)
             by_tool = await stats.tool_calls_7d(conn)
             hooks = await stats.webhook_activity(conn)
+            by_day = await stats.answers_by_day(conn)
+            by_second = await stats.answers_by_second(conn)
         index["last_indexed_at"] = last.isoformat() if last else None
         index["push_to_searchable_s"] = {"p50": _rounded(push["p50"]), "p95": _rounded(push["p95"]), "n": push["n"]}
         latency = {
@@ -180,6 +184,8 @@ async def _build_status() -> dict:
         webhooks["last_received_at"] = hooks["last"].isoformat() if hooks["last"] else None
         webhooks["received_7d"] = hooks["d7"]
         usage = {"answers_24h": counts["d1"], "answers_7d": counts["d7"], "answers_total": counts["total"]}
+        history["answers_by_day"] = [{"day": d["day"].isoformat(), "answers": d["answers"]} for d in by_day]
+        history["answers_by_second"] = by_second
         calls, ok = sum(t["calls"] for t in by_tool), sum(t["ok"] for t in by_tool)
         tools = {
             "calls_7d": calls,
@@ -192,6 +198,8 @@ async def _build_status() -> dict:
     features = {"booking": settings.booking_enabled, "voice": bool(settings.vapi_secret)}
     if settings.voice_number:
         features["voice_number"] = settings.voice_number
+    if settings.live_metrics_url:
+        features["live_metrics_url"] = settings.live_metrics_url
     return {
         "version": settings.git_sha,
         "index": index,
@@ -204,6 +212,7 @@ async def _build_status() -> dict:
         },
         "features": features,
         "usage": usage,
+        "history": history,
         "tools": tools,
         "tool_eval": _tool_eval(),
         "webhooks": webhooks,

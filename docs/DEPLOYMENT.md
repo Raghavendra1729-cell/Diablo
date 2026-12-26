@@ -97,7 +97,8 @@ Everything the VM needs is in `/srv/diablo/.env`. Copy `.env.example`, fill it i
 | `GITHUB_WEBHOOK_SECRET` | Optional. Webhook signature. Empty turns webhooks off | `openssl rand -hex 32`; the same value goes in the GitHub webhook |
 | `CAL_API_KEY`, `CAL_EVENT_TYPE_ID` | Optional. Booking is on only when the key is set and the id is a number | Cal.com |
 | `VAPI_SECRET` | Optional. Voice auth. Without it voice answers 401 | `openssl rand -hex 32` |
-| `VOICE_NUMBER` | Optional. The phone number shown in the chat and on the status page | The Vapi number. It is a value in the VM's `.env`, not in this repo |
+| `VOICE_NUMBER` | Optional. The phone number shown in the chat | The Vapi number. It is a value in the VM's `.env`, not in this repo |
+| `LIVE_METRICS_URL` | Optional. A public dashboard; the metrics page links to it, and shows no link while it is empty | The address of the public Grafana view |
 | `GATEWAY_URL`, `LOG_LEVEL` | Optional. Empty means `http://caddy:8081/v1` and INFO | |
 | `EDGE_NETWORK`, `MONITOR_NETWORK`, `GATEWAY_DIR`, `CADDY_SITES_DIR`, `CADDY_HTTPS_PORT`, `GATEWAY_PROJECT` | Only to move things (defaults: `edge`, `monitor`, `/srv/gateway`, `$GATEWAY_DIR/caddy-sites`, 443, `gateway`) | |
 | `DIABLO_IMAGE` | Which image to run. `deploy.sh` sets it for every deploy, so leave it unset. Unset, it is `diablo:current`, the image of the last good deploy | |

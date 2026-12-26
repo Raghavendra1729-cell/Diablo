@@ -1,5 +1,8 @@
 from psycopg import AsyncConnection
 
+HISTORY_DAYS = 14
+# Answer times are counted per whole second: 0 to 1 s, 1 to 2 s and so on, and one last group for the rest.
+LAST_SECOND = 10
 ERROR_CODES = ("model_unavailable", "model_busy", "rate_limited")
 
 
@@ -83,3 +86,27 @@ async def webhook_activity(conn: AsyncConnection) -> dict:
         "select max(received_at) as last, "
         "count(*) filter (where received_at > now() - interval '7 days') as d7 from webhook_events",
     )
+
+
+async def answers_by_day(conn: AsyncConnection) -> list[dict]:
+    """Answered chats per UTC day, oldest first, today last. Days without any are in the list with 0."""
+    cur = await conn.execute(
+        "select d::date as day, count(t.request_id) as answers "
+        "from generate_series((now() at time zone 'UTC')::date - (%s - 1), (now() at time zone 'UTC')::date, "
+        "interval '1 day') as d "
+        "left join traces t on t.error is null and (t.created_at at time zone 'UTC')::date = d::date "
+        "group by 1 order by 1",
+        (HISTORY_DAYS,),
+    )
+    return await cur.fetchall()
+
+
+async def answers_by_second(conn: AsyncConnection) -> list[int]:
+    """How many stored answers took 0 to 1 s, 1 to 2 s and so on. The last number is everything from LAST_SECOND up."""
+    cur = await conn.execute(
+        "select least(total_ms / 1000, %s) as second, count(*) as n from traces "
+        "where error is null and total_ms is not null group by 1",
+        (LAST_SECOND,),
+    )
+    counted = {r["second"]: r["n"] for r in await cur.fetchall()}
+    return [counted.get(second, 0) for second in range(LAST_SECOND + 1)]

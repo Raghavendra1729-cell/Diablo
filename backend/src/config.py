@@ -90,6 +90,8 @@ class Settings:
     trust_proxy: bool = field(default_factory=lambda: _env("TRUST_PROXY", "false").lower() == "true")
     vapi_secret: str = field(default_factory=lambda: _env("VAPI_SECRET"))
     voice_number: str = field(default_factory=lambda: _env("VOICE_NUMBER"))
+    # A public dashboard. The metrics page links to it only when this is set.
+    live_metrics_url: str = field(default_factory=lambda: _env("LIVE_METRICS_URL"))
     port: int = field(default_factory=lambda: int(_env("PORT", "8200")))
     cal_api_key: str = field(default_factory=lambda: _env("CAL_API_KEY"))
     cal_event_type_id: str = field(default_factory=lambda: _env("CAL_EVENT_TYPE_ID"))

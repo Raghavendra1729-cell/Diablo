@@ -87,6 +87,7 @@ services:
       CAL_EVENT_TYPE_ID: ${CAL_EVENT_TYPE_ID:-}
       VAPI_SECRET: ${VAPI_SECRET:-}
       VOICE_NUMBER: ${VOICE_NUMBER:-}
+      LIVE_METRICS_URL: ${LIVE_METRICS_URL:-}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
     depends_on:
       postgres: {condition: service_healthy}

@@ -60,11 +60,14 @@ def test_trace_is_saved_for_a_chat_answer_and_readable(pg, app, model):
             "start_line": 41,
             "end_line": 78,
             "score": 0.8,
+            "kind": "code",
             "rank": 1,
+            "used": True,
         }
     ]
     assert trace["provider"] == "gateway" and trace["fallback"] is False
     assert trace["tools"] == []
+    assert trace["total_ms"] >= trace["first_token_ms"] >= 0
     assert "created_at" in trace
 
 
@@ -172,3 +175,21 @@ def test_status_counts_answers_tool_calls_and_webhooks(pg, app, monkeypatch):
     assert {t["name"] for t in body["tools"]["by_tool"]} == {"get_cp_profiles", "list_my_repos"}
     assert body["webhooks"]["enabled"] is True and body["webhooks"]["received_7d"] == 1
     assert body["webhooks"]["last_received_at"]
+
+
+def test_status_history_has_every_day_and_every_second_group(pg, app):
+    from tests import pg as pgdb
+
+    rows = [("a", 0, 250, None), ("b", 0, 3999, None), ("c", 2, 3000, None), ("d", 20, 60000, None), ("e", 0, 900, "x")]
+    for request_id, days_ago, total_ms, error in rows:
+        pgdb.query(
+            "insert into traces (request_id, channel, stages, chunks, total_ms, error, created_at) "
+            "values (%s, 'web', '[]', '[]', %s, %s, now() - make_interval(days => %s))",
+            (request_id, total_ms, error, days_ago),
+        )
+    history = app.get("/v1/status").json()["history"]
+    by_day = history["answers_by_day"]
+    assert len(by_day) == 14 and by_day == sorted(by_day, key=lambda d: d["day"])
+    assert [d["answers"] for d in by_day[-3:]] == [1, 0, 2]
+    assert sum(d["answers"] for d in by_day) == 3
+    assert history["answers_by_second"] == [1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1]
