@@ -20,9 +20,16 @@ _BOOKING_INTENT = re.compile(
     r"|\b(?:his|your)\s+(?:availability|calendar)\b|\b(?:call|meeting|interview)\s+(?:slots?|availability)\b",
     re.IGNORECASE,
 )
+# The whole message, so that a time, a day or a second question in it still reaches the model.
+_PLAIN_WISH = re.compile(
+    r"\s*(?:(?:hi|hello|hey)\b[\s,.!]*)?"
+    r"(?:(?:i'd|i\s+would)\s+like\s+to|i\s+want\s+to|(?:can|could|may)\s+(?:i|we|you)|how\s+(?:do|can)\s+i|please|let's)?\s*"
+    r"(?:book|schedule|arrange|set\s+up)\s+(?:an?\s+)?(?:(?:quick|short)\s+)?(?:call|meeting|interview|chat)"
+    r"(?:\s+with\s+(?:him|you|linga|raghavendra|linga\s+raghavendra))?(?:\s+please)?[\s.?!]*",
+    re.IGNORECASE,
+)
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 ASKED_TTL_S = 900
-PLAIN_WISH_MAX_WORDS = 12
 MAX_ASKED = 1000
 
 _asked: OrderedDict[tuple, float] = OrderedDict()
@@ -85,13 +92,8 @@ def needs_calendar_ui(user_message: str, channel: str) -> bool:
 
 
 def is_plain_wish(user_message: str) -> bool:
-    """ "I'd like to book a call": nothing to answer but the free day. A message with a number in it (a time, a
-    date) or a longer one may ask for more, so the model answers those."""
-    return (
-        bool(_BOOKING_INTENT.search(user_message))
-        and len(user_message.split()) <= PLAIN_WISH_MAX_WORDS
-        and not re.search(r"\d", user_message)
-    )
+    """ "I'd like to book a call": nothing to answer but the free day."""
+    return bool(_PLAIN_WISH.fullmatch(user_message.replace("\u2019", "'")))
 
 
 def pick_a_time(asked_day: str, free_day: str) -> str:

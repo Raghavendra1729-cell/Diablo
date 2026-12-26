@@ -347,7 +347,15 @@ def test_a_plain_wish_to_book_gets_one_short_reply_without_a_second_model_call(
     assert model.calls == 1
 
 
-@pytest.mark.parametrize("message", ["Can I book a call at 4 pm?", f"What is free on {DAY}?"])
+@pytest.mark.parametrize(
+    "message",
+    [
+        "Can I book a call at 4 pm?",
+        "Can I book a call at four pm?",
+        "Book a call, and does he know Rust?",
+        f"What is free on {DAY}?",
+    ],
+)
 def test_a_question_about_a_time_still_goes_to_the_model_with_every_slot(client, model, cal_slots, message):
     cal_slots.mock(return_value=httpx.Response(200, json=SLOTS_BODY))
     model.says(tool_reply(CHECK_CALL), "Yes, 11:00 is free.")
