@@ -17,7 +17,7 @@ from src.llm.schemas import (
 )
 from src.retrieval import code_reader
 from src.tools.base import ToolResult
-from src.tools.calendar_tools import book_slot, check_availability, format_voice_slots
+from src.tools.calendar_tools import book_slot, check_availability_from, format_voice_slots
 from src.tools.cp_tools import get_cp_profiles
 from src.tools.github_tools import get_repo_activity, list_my_repos
 
@@ -42,12 +42,17 @@ class Tool:
 def _availability_text(result: ToolResult, arguments: dict, channel: str) -> str:
     if not result.success:
         return f"[AVAILABILITY ERROR]: {result.message}"
-    slots = (result.data or {}).get("slots", [])
+    day, slots = result.data["date"], result.data["slots"]
     if channel == "voice":
         listed = format_voice_slots(slots)
     else:
         listed = ", ".join(slots) if slots else "None available"
-    return f"[AVAILABILITY RESULTS for {arguments['date']}]:\n{listed}"
+    full = (
+        ""
+        if day == arguments["date"]
+        else f"No free slots on {arguments['date']}. The next day with free slots is {day}.\n"
+    )
+    return f"{full}[AVAILABILITY RESULTS for {day}]:\n{listed}"
 
 
 async def _read_file(repo: str, path: str, start_line: int) -> ToolResult:
@@ -90,9 +95,9 @@ TOOLS: dict[str, Tool] = {
         ),
         Tool(
             "check_availability",
-            "Lists the free meeting slots on one day. Call it before you offer times.",
+            "Lists the free meeting slots on one day, or on the next day that has any. Call it before you offer times.",
             CheckAvailabilityArguments,
-            check_availability,
+            check_availability_from,
             needs_booking=True,
             result_text=_availability_text,
         ),

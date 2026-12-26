@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 
 IST = ZoneInfo("Asia/Kolkata")
 BOOKING_WINDOW_DAYS = 60
+LOOK_AHEAD_DAYS = 14
 SLOTS_TTL_S = 60
 
 # Each Cal.com v2 endpoint group has its own API version header.
@@ -21,8 +22,10 @@ _SLOTS_VERSION = "2024-09-04"
 _BOOKINGS_VERSION = "2026-02-25"
 
 _http_client: httpx.AsyncClient | None = None
-_slots_cache: dict[str, tuple[float, ToolResult]] = {}
-_slots_fetching: dict[str, asyncio.Task] = {}
+# Days that have free slots: "YYYY-MM-DD" to its "HH:MM" start times, IST.
+OpenDays = dict[str, list[str]]
+_slots_cache: dict[tuple[Date, Date], tuple[float, OpenDays]] = {}
+_slots_fetching: dict[tuple[Date, Date], asyncio.Task] = {}
 
 
 def _get_http_client() -> httpx.AsyncClient:
@@ -102,7 +105,12 @@ def _outside_window(day: Date) -> ToolResult | None:
     )
 
 
+def _slots_result(day: str, slots: list[str], message: str) -> ToolResult:
+    return ToolResult(success=True, data={"date": day, "slots": slots, "count": len(slots)}, message=message)
+
+
 async def check_availability(date: str) -> ToolResult:
+    """The free slots on exactly this day."""
     if not settings.booking_enabled:
         return _unavailable()
     day = _parse_date(date)
@@ -112,27 +120,52 @@ async def check_availability(date: str) -> ToolResult:
         )
     if (problem := _outside_window(day)) is not None:
         return problem
+    days = await _open_days(day, day)
+    if days is None:
+        return ToolResult(success=False, error="api_error", message="The calendar could not check availability.")
+    iso_day = day.isoformat()
+    slots = days.get(iso_day, [])
+    found = f"Found {len(slots)} available slots on {iso_day}." if slots else f"No slots available on {iso_day}."
+    return _slots_result(iso_day, slots, found)
 
-    key = day.isoformat()
+
+async def check_availability_from(date: str) -> ToolResult:
+    """The free slots on this day or, when it has none, on the next day that does. Late in the evening today is
+    always full, and "no slots today" is no answer for somebody who only asked to book a call."""
+    asked = await check_availability(date)
+    if not asked.success or asked.data["slots"]:
+        return asked
+    day = _parse_date(date)
+    last = min(day + timedelta(days=LOOK_AHEAD_DAYS), today_ist() + timedelta(days=BOOKING_WINDOW_DAYS))
+    days = await _open_days(day + timedelta(days=1), last) if day < last else None
+    if not days:
+        return asked
+    next_day = min(days)
+    return _slots_result(next_day, days[next_day], f"{asked.message} The next day with free slots is {next_day}.")
+
+
+async def _open_days(first: Date, last: Date) -> OpenDays | None:
+    """The days from first to last that have free slots. Cached for a minute, and visitors who ask while a
+    lookup is running share it."""
+    key = (first, last)
     hit = _slots_cache.get(key)
     if hit and hit[0] > time.monotonic():
         return hit[1]
     task = _slots_fetching.get(key)
     if task is None or task.done():
-        task = _slots_fetching[key] = asyncio.ensure_future(_fetch_slots(day))
-    result = await asyncio.shield(task)
+        task = _slots_fetching[key] = asyncio.ensure_future(_fetch_open_days(first, last))
+    days = await asyncio.shield(task)
     _slots_fetching.pop(key, None)
-    if result.success:
+    if days is not None:
         if len(_slots_cache) > 256:
             _slots_cache.clear()
-        _slots_cache[key] = (time.monotonic() + SLOTS_TTL_S, result)
-    return result
+        _slots_cache[key] = (time.monotonic() + SLOTS_TTL_S, days)
+    return days
 
 
-async def _fetch_slots(day: Date) -> ToolResult:
-    iso_day = day.isoformat()
-    start = datetime(day.year, day.month, day.day, tzinfo=IST)
-    end = start.replace(hour=23, minute=59, second=59)
+async def _fetch_open_days(first: Date, last: Date) -> OpenDays | None:
+    start = datetime(first.year, first.month, first.day, tzinfo=IST)
+    end = datetime(last.year, last.month, last.day, 23, 59, 59, tzinfo=IST)
     try:
         response = await _get_http_client().get(
             f"{settings.cal_base_url}/slots",
@@ -146,27 +179,20 @@ async def _fetch_slots(day: Date) -> ToolResult:
         response.raise_for_status()
         body = response.json().get("data", {})
     except Exception as e:
-        return _failed("check availability", e)
+        _failed("check availability", e)
+        return None
 
-    entries: list = []
-    if isinstance(body, dict):
-        for value in body.values():
-            if isinstance(value, list):
-                entries.extend(value)
-    elif isinstance(body, list):
-        entries.extend(body)
-
-    slots: list[str] = []
+    groups = body.values() if isinstance(body, dict) else [body]
+    entries = [entry for group in groups if isinstance(group, list) for entry in group]
+    days: OpenDays = {}
     for entry in entries:
         try:
             local = datetime.fromisoformat(entry.get("start", "").replace("Z", "+00:00")).astimezone(IST)
         except (ValueError, AttributeError):
             continue
-        if local.date() == day:
-            slots.append(local.strftime("%H:%M"))
-
-    message = f"Found {len(slots)} available slots on {iso_day}." if slots else f"No slots available on {iso_day}."
-    return ToolResult(success=True, data={"date": iso_day, "slots": slots, "count": len(slots)}, message=message)
+        if first <= local.date() <= last:
+            days.setdefault(local.date().isoformat(), []).append(local.strftime("%H:%M"))
+    return days
 
 
 def _bad(error: str, message: str) -> ToolResult:

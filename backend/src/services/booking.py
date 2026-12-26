@@ -5,7 +5,7 @@ from collections import OrderedDict
 
 from src.config import settings
 from src.llm.schemas import BookMeetingCall
-from src.schemas import ChatResponse
+from src.schemas import BookingUI, ChatResponse
 from src.tools.base import ToolResult
 from src.tools.calendar_tools import check_availability, today_ist
 
@@ -14,7 +14,12 @@ _YES = (
     r"|sounds\s+good|looks\s+good|perfect|correct|right|that(?:['\u2019]s|\s+is)\s+(?:right|correct)"
 )
 _CONFIRMATION = re.compile(rf"\s*(?:{_YES})(?:[\s,.!]+(?:{_YES}))*[\s,.!]*", re.IGNORECASE)
-_BOOKING_INTENT = re.compile(r"\b(?:book|schedule|interview|meeting|availability)\b", re.IGNORECASE)
+# A wish to meet, not any mention of the words: "how does he prepare for interviews" is a normal question.
+_BOOKING_INTENT = re.compile(
+    r"\b(?:book|schedule|arrange|set\s+up)\b.*\b(?:call|meeting|interview|slot|time|chat)\b"
+    r"|\b(?:his|your)\s+(?:availability|calendar)\b|\b(?:call|meeting|interview)\s+(?:slots?|availability)\b",
+    re.IGNORECASE,
+)
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 ASKED_TTL_S = 900
 MAX_ASKED = 1000
@@ -82,16 +87,17 @@ def confirmation_message(call: BookMeetingCall) -> str:
     args = call.arguments
     return (
         "Please confirm these interview details before I book them: "
-        f"{args.date} at {args.time} for {args.name} ({args.email}). Is that correct?"
+        f"{args.date} at {args.time} IST for {args.name} ({args.email}). Is that correct?"
     )
 
 
-async def slot_unavailable(date: str) -> ChatResponse:
+async def slot_unavailable(date: str, channel: str) -> ChatResponse:
     avail = await check_availability(date=date)
     if avail.success and avail.data and avail.data.get("slots"):
         slots_text = ", ".join(avail.data["slots"])
         return ChatResponse(
-            response=f"That slot isn't available. Open slots on {date}: {slots_text}. Which works for you?"
+            response=f"That slot isn't available. Open slots on {date}: {slots_text}. Which works for you?",
+            ui=BookingUI(type="booking", date=date, slots=avail.data["slots"]) if channel == "web" else None,
         )
     return ChatResponse(response="That slot is no longer available. Please try another date or time.")
 
@@ -104,5 +110,5 @@ async def finish_booking(call: BookMeetingCall, result: ToolResult, channel: str
             message = format_voice_booking_msg(args.date, args.time, result.data["email"], args.name)
         return ChatResponse(response=message, booking_confirmed=True, booking_details=result.data)
     if result.error == "slot_unavailable":
-        return await slot_unavailable(args.date)
+        return await slot_unavailable(args.date, channel)
     return ChatResponse(response=result.message)

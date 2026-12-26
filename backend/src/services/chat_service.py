@@ -295,7 +295,7 @@ async def _run_read_tool(
     arguments = call.arguments.model_dump()
     text = TOOLS[call.name].result_text(result, arguments, channel)
     slots = result.data.get("slots") if result.success and result.data else None
-    ui = {"type": "booking", "date": arguments["date"], "slots": slots} if slots is not None else None
+    ui = {"type": "booking", "date": result.data["date"], "slots": slots} if slots is not None else None
     chunk = result.data.get("chunk") if result.success and result.data else None
     return text, ui, chunk
 
@@ -318,7 +318,8 @@ async def _book(
         task.add_done_callback(_bookings.discard)
         reply = await asyncio.shield(task)
     else:
-        reply = ChatResponse(response=booking.ask_to_confirm(call, ctx.visitor_id))
+        ui = {"type": "confirm"} if ctx.channel == "web" else None
+        reply = ChatResponse(response=booking.ask_to_confirm(call, ctx.visitor_id), ui=ui)
     speaker.next_turn()
     if reply.response not in speaker.text:
         await speaker.say(reply.response)

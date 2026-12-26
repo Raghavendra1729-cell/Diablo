@@ -23,7 +23,7 @@ from tests.conftest import (
     stream_events,
     tool_reply,
 )
-from tests.dates import DAY
+from tests.dates import DAY, day_in, slots_body
 
 SLOTS_BODY = {
     "data": {
@@ -42,7 +42,7 @@ DETAILS_HISTORY = [
     {
         "role": "assistant",
         "content": "Please confirm these interview details before I book them: "
-        f"{DAY} at 10:00 for Asha Rao (asha@example.com). Is that correct?",
+        f"{DAY} at 10:00 IST for Asha Rao (asha@example.com). Is that correct?",
     },
 ]
 
@@ -307,6 +307,23 @@ def test_check_availability_gives_the_booking_widget_from_the_real_result(client
     assert model.calls == 2
 
 
+def test_a_full_day_shows_the_next_free_day_in_the_widget_and_to_the_model(client, model, cal_slots):
+    next_day = day_in(9)
+    cal_slots.mock(
+        side_effect=[
+            httpx.Response(200, json={"data": {}}),
+            httpx.Response(200, json=slots_body(next_day, ("04:30",))),
+        ]
+    )
+    model.says(tool_reply(CHECK_CALL), f"Nothing on {DAY}, but {next_day} is open.")
+
+    _, events = stream_events(client, "I'd like to book a call with him")
+
+    assert done_event(events)["ui"] == {"type": "booking", "date": next_day, "slots": ["10:00"]}
+    told = model.requests[1]["messages"][-1]["content"]
+    assert f"No free slots on {DAY}" in told and f"[AVAILABILITY RESULTS for {next_day}]:\n10:00" in told
+
+
 def test_check_availability_calls_cal_with_event_type_and_day_window(client, model, cal_slots):
     cal_slots.mock(return_value=httpx.Response(200, json=SLOTS_BODY))
     model.says(tool_reply(CHECK_CALL), "Done.")
@@ -498,9 +515,10 @@ def test_booking_without_confirmation_asks_first(client, model, cal_bookings):
     done = done_event(events)
     assert done["response"] == (
         "Please confirm these interview details before I book them: "
-        f"{DAY} at 10:00 for Asha Rao (asha@example.com). Is that correct?"
+        f"{DAY} at 10:00 IST for Asha Rao (asha@example.com). Is that correct?"
     )
     assert tokens(events) == done["response"]
+    assert done["ui"] == {"type": "confirm"}
     assert done["booking_confirmed"] is False
     assert cal_bookings.call_count == 0
 
@@ -572,7 +590,7 @@ def test_a_yes_books_after_prose_came_before_the_tool_line(client, model, cal_bo
 
 
 def test_a_recap_written_before_the_booking_tool_line_is_not_shown_in_the_final_reply(client, model, cal_bookings):
-    recap = f"So that is {DAY} at 10:00 for Asha Rao, asha@example.com. Shall I go ahead and book it?"
+    recap = f"So that is {DAY} at 10:00 IST for Asha Rao, asha@example.com. Shall I go ahead and book it?"
     model.says(tool_reply(BOOK_CALL, recap))
     _, events = stream_events(client, f"Schedule {DAY} at 10:00, Asha Rao, asha@example.com")
     response = done_event(events)["response"]

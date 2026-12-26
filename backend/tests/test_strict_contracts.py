@@ -66,6 +66,31 @@ def test_calendar_ui_is_deterministic_for_undated_web_booking_intent():
     assert _needs_calendar_ui("Book an interview", "voice") is False
 
 
+@pytest.mark.parametrize(
+    "message",
+    [
+        "I'd like to book a call with him",
+        "can we set up a meeting?",
+        "schedule an interview",
+        "what is his availability?",
+    ],
+)
+def test_a_wish_to_meet_shows_the_calendar(message):
+    assert _needs_calendar_ui(message, "web") is True
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        "How does he prepare for interviews?",
+        "What did he learn from the interview project?",
+        "Which book does he like?",
+    ],
+)
+def test_a_question_that_only_mentions_the_words_does_not(message):
+    assert _needs_calendar_ui(message, "web") is False
+
+
 BAD_CALLS = [
     {"name": "delete_everything", "arguments": {}},
     {"name": "book_meeting", "arguments": {"date": DAY, "time": "25:99", "email": "a@example.com", "name": "Asha"}},

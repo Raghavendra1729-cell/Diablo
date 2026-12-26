@@ -126,7 +126,7 @@ def test_the_slot_cache_is_keyed_by_date_only(cal_slots):
     cal_slots.mock(return_value=httpx.Response(200, json=SLOTS_BODY))
     asyncio.run(calendar_tools.check_availability(DAY))
     asyncio.run(calendar_tools.check_availability(DAY.replace("-0", "-")))
-    assert list(calendar_tools._slots_cache) == [DAY]
+    assert [first.isoformat() for first, _ in calendar_tools._slots_cache] == [DAY]
     assert cal_slots.call_count == 1
 
 
@@ -195,3 +195,28 @@ def test_lookups_of_one_day_at_the_same_time_make_one_cal_call(cal_slots):
 
     assert all(r.success for r in asyncio.run(five()))
     assert cal_slots.call_count == 1
+
+
+def test_a_day_without_slots_offers_the_next_day_that_has_some(cal_slots):
+    later, latest = day_in(9), day_in(10)
+    both = {"data": {**slots_body(latest, ("04:30",))["data"], **slots_body(later, ("05:00",))["data"]}}
+    cal_slots.mock(side_effect=[httpx.Response(200, json={"data": {}}), httpx.Response(200, json=both)])
+
+    result = asyncio.run(calendar_tools.check_availability_from(DAY))
+
+    assert (result.data["date"], result.data["slots"]) == (later, ["10:30"])
+    params = cal_slots.calls.last.request.url.params
+    assert params["start"].startswith(day_in(8)) and params["end"].startswith(day_in(21))
+
+
+def test_the_look_ahead_stops_at_the_end_of_the_booking_window(cal_slots):
+    cal_slots.mock(return_value=httpx.Response(200, json={"data": {}}))
+    result = asyncio.run(calendar_tools.check_availability_from(day_in(60)))
+    assert result.success and result.data["slots"] == []
+    assert cal_slots.call_count == 1
+
+
+def test_a_failed_look_ahead_still_says_the_day_is_full(cal_slots):
+    cal_slots.mock(side_effect=[httpx.Response(200, json={"data": {}}), httpx.Response(500)])
+    result = asyncio.run(calendar_tools.check_availability_from(DAY))
+    assert result.success and (result.data["date"], result.data["slots"]) == (DAY, [])

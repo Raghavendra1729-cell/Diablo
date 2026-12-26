@@ -36,7 +36,7 @@ Events, in order:
   - `not_covered`: the reply is the not-covered sentence ("I don't have that detail."), alone or followed only by the next step ("You could ask him directly."). One sentence from the model that only says it has nothing on the question counts too. A reply that gives facts and then names what is missing is an `answer`.
   - `off_topic`: the guardrail reply to an off-topic request or an attempt to change the rules, sent without calling the model.
 
-  `ui` is `{"type": "calendar"}`, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_confirmed` is true after a booking was made, and `booking_details` is then `{booking_id, date, time, email, meet_url}`. `truncated` is true when the model hit its token cap. `latency_ms` is `{retrieve, first_token, total}`.
+  `ui` is `{"type": "calendar"}`, `{"type": "confirm"}` when the reply asks for a yes before it books, or `{"type": "booking", "date", "slots"}` where the slots come only from a `check_availability` result, or `null`. `booking_confirmed` is true after a booking was made, and `booking_details` is then `{booking_id, date, time, email, meet_url}`. `truncated` is true when the model hit its token cap. `latency_ms` is `{retrieve, first_token, total}`.
 - `error` codes:
   - `rate_limited`: the gateway answered 429. `retry_after` in seconds, `reason` is `rate_limit_exceeded`, `user_rate_limit_exceeded` or `budget_exceeded`. A spent budget is `retryable: false`.
   - `model_busy`: the first token did not arrive in time while the gateway is up and there is no direct fallback. The message says when to retry (`MODEL_BUSY_RETRY_AFTER_S`, default 20).

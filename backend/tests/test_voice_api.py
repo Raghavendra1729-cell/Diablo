@@ -26,7 +26,7 @@ def vapi_secret(monkeypatch):
 
 ASKED = (
     "Please confirm these interview details before I book them: "
-    f"{DAY} at 10:00 for Asha Rao (asha@example.com). Is that correct?"
+    f"{DAY} at 10:00 IST for Asha Rao (asha@example.com). Is that correct?"
 )
 
 

@@ -30,6 +30,12 @@ class CalendarUI(StrictModel):
     type: Literal["calendar"]
 
 
+class ConfirmUI(StrictModel):
+    """The reply asks for a yes before it books; the page shows a button for it."""
+
+    type: Literal["confirm"]
+
+
 class BookingUI(StrictModel):
     type: Literal["booking"]
     date: str = Field(pattern=DATE_PATTERN)
@@ -53,7 +59,7 @@ class BookingDetails(StrictModel):
 
 class ChatResponse(StrictModel):
     response: str
-    ui: CalendarUI | BookingUI | None = None
+    ui: CalendarUI | ConfirmUI | BookingUI | None = None
     booking_confirmed: bool = False
     booking_details: BookingDetails | None = None
     truncated: bool = False
