@@ -18,7 +18,7 @@ and open http://localhost:3001. The same works for Prometheus on port 9090. Two 
 
 `monitoring/alerts.yml` has eleven rules: `DiabloDown`, `ModelCallsFailing`, `ChatErrorRateHigh`, `SlowFirstToken` (p95 above 8 s), `GatewayFallingBack`, `DirectCapRefusing`, `IndexJobsFailing`, `PushSlowToSearchable`, `WebhooksRejected`, `HttpServerErrorsHigh` (more than 5% of all HTTP requests end in a 5xx for 10 minutes) and `HttpSlowRequests` (the p95 duration of a route that does not stream stays above 2 s for 10 minutes). Prometheus on the VM loads them next to the gateway's own rules. The thresholds are starting points I would tune after seeing real traffic.
 
-There is no Alertmanager, so an alert shows on the Prometheus page (Alerts) and goes nowhere else. That is a limit, and it is why I also have the outside check below.
+Alertmanager runs in the gateway's monitoring stack, but it has no receiver, so an alert shows on its page and is not sent to me. That is a limit, and it is why I also have the outside check below.
 
 ### Outside check
 
@@ -118,6 +118,20 @@ cd /srv/gateway && docker compose logs gateway | grep <request id>
 ## TLS
 
 Caddy gets and renews the Let's Encrypt certificates for both host names and keeps them in a Docker volume. They are valid until 2027-03-16 and Caddy renews about 30 days before that. I have not seen a renewal. The outside check above warns 14 days before expiry. If Diablo's site block is missing from Caddy (for example after a failed `caddy-site.sh`), run `scripts/caddy-site.sh` on the VM: it fills `caddy-sites/diablo.caddy.template`, runs `caddy validate`, reloads Caddy, and puts the old file back if either step fails.
+
+## Memory limits
+
+Each container has a `mem_limit` in `docker-compose.prod.yml`. The peaks are the highest working set Prometheus saw on the VM in the 4 days to 2026-12-26.
+
+| Container | Limit | Measured peak |
+|---|---|---|
+| diablo | 5 GB | 2.34 GB |
+| qdrant | 1 GB | 62 MB |
+| postgres | 512 MB | 34 MB |
+
+The limits are not tuned to the peaks. They only have to be high enough that normal work never reaches them. Diablo has the most room because the index worker and the embedding model run inside it, and a full rebuild may need more than those four days showed. The VM has 11.9 GB. Diablo's limits add up to 6.5 GB and the gateway stack's to about 4.6 GB, so even with every container at its limit there is a little left for the system.
+
+When a container reaches its limit, the kernel kills a process inside it, and Docker starts the container again (`restart: unless-stopped`) if its main process was the one killed. For Diablo that is a few seconds of failed requests, and an index job that was running has to run again. The other containers keep running. Two alert rules in the gateway repo cover this for every container: `ContainerMemoryNearLimit` (above 90% of the limit for 10 minutes) and `ContainerOutOfMemory`. I have not hit a limit on purpose to watch it happen.
 
 ## Disk and pruning
 

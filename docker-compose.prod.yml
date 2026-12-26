@@ -18,10 +18,13 @@ x-logging: &logging
   driver: json-file
   options: {max-size: "10m", max-file: "5"}
 
+# mem_limit is far above what each container needs, so a leak ends in its own container and not on the
+# whole host. The measured peaks behind the numbers are in docs/OPERATIONS.md, "Memory limits".
 services:
   postgres:
     image: postgres:16.16-alpine
     restart: unless-stopped
+    mem_limit: 512m
     environment:
       POSTGRES_USER: diablo
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
@@ -39,6 +42,7 @@ services:
   qdrant:
     image: qdrant/qdrant:v1.12.6
     restart: unless-stopped
+    mem_limit: 1g
     volumes:
       - diablo_prod_qdrant:/qdrant/storage
     networks: [backend]
@@ -53,6 +57,7 @@ services:
     image: ${DIABLO_IMAGE:-diablo:current}
     pull_policy: never
     restart: unless-stopped
+    mem_limit: 5g
     stop_grace_period: 30s
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
