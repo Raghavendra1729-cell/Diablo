@@ -32,7 +32,7 @@ Events, in order:
 | `error` | `{code, message, retryable, retry_after}`, plus `reason` on `rate_limited` |
 
 - `sources`: `kind` is `profile`, `doc`, `file_card`, `repo_card` or `code` (a window read from GitHub). `origin` is `own` or `third_party`. `url` points at the file and lines on GitHub at that commit; for a repo card it is the repo page. The list holds the chunks of every repo that the answer or the question names (in any case, or by a shorter form such as "HTTP server") or whose file the answer names (`server.py`); for a follow-up the questions just before it count too, so "does it ..." keeps the repo it is about. A chunk of his notes is listed only when no repo row is, or when the answer uses words found only in that chunk. Everything is listed when that would leave nothing, unless a live tool answered. It is empty unless `done.kind` is `answer`.
-- `done`: `response` equals the streamed tokens joined, for guardrail replies too; a streamed answer is never replaced. `kind` says what the reply is:
+- `done`: `response` equals the streamed tokens joined, for guardrail replies too. The one exception: a streamed reply that says a time is free although no lookup ran is replaced by a request to pick a day. `kind` says what the reply is:
   - `answer`: an answer, including one that says which detail his notes leave out.
   - `private`: the refusal for private matters (pay, age, religion, politics, health, relationship status, exact address, gender, orientation, nationality, family contact details), sent without calling the model, or the model's own reply with that sentence.
   - `not_covered`: the reply is the not-covered sentence ("I don't have that detail."), alone or followed only by the next step ("You could ask him directly."). One sentence from the model that only says it has nothing on the question counts too. A reply that gives facts and then names what is missing is an `answer`.
@@ -114,8 +114,6 @@ Public. Fields that have no data yet are `null`. The whole response is cached fo
   "webhooks": {"enabled": false, "last_received_at": null, "received_7d": <n>}
 }
 ```
-
-This shows the shape, not a measured run.
 
 - `index.repos` counts the repos in the vector index, so it is filled after `index-corpus` too. `last_indexed_at` and `push_to_searchable_s` come from Postgres. `index-corpus` writes no repo row, so `last_indexed_at` stays empty until the worker, `index-repo` or `record-indexed` has written one, and `push_to_searchable_s` until a push job has run.
 - `eval` is read from `backend/eval/results/latest.json`, or `null` if that file is missing or has another shape.

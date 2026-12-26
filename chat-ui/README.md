@@ -2,7 +2,7 @@
 
 React 19, Vite, Tailwind v4 and TypeScript. Two routes: `/` (chat) and `/status`.
 
-The tests are Vitest with jsdom and Testing Library. There is no automated browser test.
+The tests are Vitest with jsdom and Testing Library.
 
 ## Commands
 

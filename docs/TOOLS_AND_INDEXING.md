@@ -1,6 +1,6 @@
 # Live tools and indexing
 
-Two things feed the answers. The index holds what I wrote and what is in my repos, and it is only as new as its last indexing. The live tools read my coding profiles and GitHub at the moment of the question. Anything that changes often (ratings, problems solved, recent work) comes from the tools, not from the index.
+Two things feed the answers. The index holds what I wrote and what is in my repos. The live tools read my coding profiles and GitHub at the moment of the question. Anything that changes often (ratings, problems solved, recent work) comes from the tools, not from the index.
 
 ## The three live tools
 
@@ -30,20 +30,33 @@ Every result carries its source and the time it was fetched, in IST.
 
 `GET /v1/live` returns the same cached data (profiles and the latest push) and makes no extra calls. `GET /v1/status` is built once per 30 seconds and has answer counts, tool calls and success rate for 7 days, the last tool-use eval if `eval/results/tool_use.json` exists, and the number of webhooks received.
 
-## Indexing
+## What is in the index
 
-- First fill: `repos.yaml` lists the repos, and `scripts/first-index.sh` indexes each one at its head.
-- Pushes: a GitHub push webhook queues one job for that repo. If one is already queued it is not queued twice, and the worker merges queued jobs. A push only re-indexes the files that changed.
-- New repos: a personal account has no "repo created" webhook, so once an hour the worker lists my public repos and adds any non-fork, non-archived repo created after `DISCOVER_REPOS_SINCE`. Older repos I chose not to index stay out.
-- Missed pushes: in the same hourly pass the worker queues a job for any indexed repo that was pushed after it was last indexed.
-- Nothing re-indexes everything on a timer, and the worker runs one job at a time.
-- Webhooks are registered from my machine with `backend/scripts/register_webhooks.py`, because the token on the server has no hook scope.
-- Each answer that uses repo context also gets an INDEX INFO line, so the bot can say which repo it read and when that was indexed.
+Everything searched is prose. There are no code chunks. The text of a source file is kept in the payload of its file card, only to be shown to the model: it is not embedded, and search results leave it out.
 
-## Indexing by hand
+| Kind | What | How it is split |
+|---|---|---|
+| `profile` | My notes in `backend/data/` (stable facts only, live numbers come from the tools) | By headings, then paragraphs, up to 1000 characters with 200 overlap |
+| `doc` | `.md` and `.mdx` files of each repo | The same way |
+| `file_card` | One per other indexed file (code, config, text): repo, path, language, line count, size, the top-level names a per-language regex finds, and dependencies for `requirements*.txt`, `pyproject.toml`, `package.json` and `pom.xml` | One item per file |
+| `repo_card` | One per repo: fork or not, description, languages, dependencies, top-level folders and files, notable files, created date, last commit | Rebuilt after every index of the repo |
 
-- Add or change a repo: `POST /admin/repos` with `X-Admin-Key`, body like `{"full_name": "me/repo"}`. A new repo gets a full index job.
-- Index a repo again: `POST /admin/reindex` with `{"repo": "me/repo"}`.
-- Fill an empty index: `scripts/first-index.sh`, which is safe to run again.
+The embedded text starts with the short repo name and the path, so a question that names a repo or a file finds it. Every item has an `origin`, `own` or `third_party`. A fork is third party unless `repos.yaml` says `own_work: true`, and so are paths under `third_party_paths` (the persona prompts in Persona-Ai, the cloned pages in WebCloner). Search returns third-party items only when the question names their repo. A repo card is always `own`, so a fork can still be found through its card.
 
-On 2026-12-17 I removed ratings, solved counts and project lists from `backend/data` and rebuilt the index from scratch, so old numbers cannot clash with live ones.
+Each answer that uses repo context also gets an INDEX INFO line, so the bot can say which repo it read and when that was indexed.
+
+## How a new repo gets in
+
+By itself. When the app starts and then about once an hour (`REPO_DISCOVERY_EVERY_S`), the worker lists my public repos on GitHub. Each new one that is not a fork, not archived and created after `DISCOVER_REPOS_SINCE` (default 2026-12-17) is added and fully indexed: its docs, a card for every source file and a repo card. From then on, a repo with a webhook is updated right after each push, and one without is caught by the same hourly check. Once the repo is in `backend/repos.yaml`, `backend/scripts/register_webhooks.py` adds the webhook. I can add any other repo by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)).
+
+## A push, step by step
+
+1. GitHub sends a push. The webhook reads at most 5 MB, checks `X-Hub-Signature-256`, stores the delivery id (a repeat returns `duplicate`), ignores other branches, deleted branches and unknown or disabled repos, and queues a job in Postgres. If a job for that repo is already queued it answers `already_queued`.
+2. The worker, one job at a time, claims the oldest runnable job and marks the other queued jobs of that repo done, because one run to the head covers them all.
+3. The push is only a hint. The worker asks GitHub for the head of the default branch and compares it with the last indexed commit. A force push, diverged history, 300 or more changed files, or a missing commit gives a full index. So does a retry after a failed attempt.
+4. For each changed file, up to 8 at a time: a changed doc is split again, a changed or added source file gets a new card with its text, and a removed file loses its items. Then the repo card is rebuilt.
+5. The repo row gets the new commit and time. The job records how long it took from queued to done, which feeds `push_to_searchable_s` on the status page.
+
+GitHub does not redeliver a failed webhook by itself. So the hourly check also queues a `sweep` job for each indexed repo that was pushed after it was last indexed. Nothing re-indexes everything on a timer.
+
+Files that look like a secret by name or by content are never indexed or read ([DECISIONS.md](DECISIONS.md#secrets-are-not-indexed)).

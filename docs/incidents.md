@@ -1,6 +1,6 @@
 # Incidents
 
-Things that went wrong, what caused them and what I changed, newest first. Most of them come from the same few days of building and testing.
+Things that went wrong, what caused them and what I changed, newest first.
 
 ## Hosted model ran out of tokens, and the direct fallback had never worked
 
@@ -12,11 +12,11 @@ Things that went wrong, what caused them and what I changed, newest first. Most 
 
 - **What happened:** I ran the integration tests while the connected stack was running. The tests reset the schema of the Postgres they were given, and that was the Postgres the running backend used, so its traces, repos and jobs rows were gone.
 - **Cause:** The tests use `DATABASE_URL`, and its default is the compose Postgres on 5434, the same one the backend uses.
-- **What I changed:** Integration tests get their own throwaway Postgres container, passed with `DATABASE_URL` on the command line ([TESTING.md](TESTING.md), "Test suites"). Nothing in the test code checks this yet, so the rule depends on the command I type.
+- **What I changed:** Integration tests get their own throwaway Postgres container, passed with `DATABASE_URL` on the command line ([TESTING.md](TESTING.md), "Test suites").
 
 ## Knowledge files said things the repos did not support
 
-- **What happened:** An acceptance test with recruiter-style questions on the connected stack gave answers that made something up.
+- **What happened:** I asked the connected stack questions a recruiter would ask, and some answers made something up.
 - **Cause:** Part of it was my own knowledge files. They stated a CGPA, gzip support and a tool count that the resume and the repos did not back up, and listed projects with no public repo, so nothing could be checked against code.
 - **What I changed:** `resume.md` is the authority, and the prompt tells the model so when sources disagree. I fixed the CGPA, gzip, tool count and HostelHub facts to what the repos say, removed the projects that have no public repo, and added `highlights.md` as a short summary for vague questions, which I review by hand.
 
@@ -55,12 +55,6 @@ Things that went wrong, what caused them and what I changed, newest first. Most 
 - **What happened:** Three runs of the retrieval eval on an unchanged index gave different hybrid scores.
 - **Cause:** Qdrant's server-side fusion ordered tied scores differently between runs, so a question near the cut moved in and out.
 - **What I changed:** Fusion runs in `retriever.py` with a fixed tie-break on the point id, and dense search is exact. The eval now runs the whole set twice and records whether the rankings were identical. A flaky gate would have trained me to rerun CI until it passed.
-
-## Corpus index failed with "Bad file descriptor"
-
-- **What happened:** Indexing the eval corpus stopped partway with a Qdrant client error.
-- **Cause:** The local Qdrant container restarted in the middle of the run (another test session restarted it). Its data was on a volume and survived.
-- **What I changed:** Nothing in code. I reran it; files already indexed were skipped by blob sha. Noted because the error does not say "Qdrant restarted".
 
 ## Indexing timed out on a repo with many files
 

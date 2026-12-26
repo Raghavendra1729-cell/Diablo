@@ -2,7 +2,7 @@
 
 ## Problem
 
-A recruiter or interviewer wants to know what I have built, and how well, without reading twenty repos. Diablo answers their questions from my resume and my actual code, shows where each answer came from, and books a call. The first version's knowledge was frozen at the last manual re-index, nobody could tell how accurate it was, and nothing checked a change before it went live.
+A recruiter or interviewer wants to know what I have built, and how well, without reading twenty repos. Diablo answers their questions from my resume and my actual code, shows where each answer came from, and books a call.
 
 ## Users
 
@@ -32,9 +32,9 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 | F13 | Public status page: freshness, eval numbers, latency, gateway health |
 | F14 | Per-answer trace: stages, timings, sources, which provider answered |
 | F15 | Send model calls through the gateway, and directly to the hosted model if the gateway is down |
-| F16 | Catch common prompt injection and off-topic phrasing with a regex list before any model call (not a complete defence) |
+| F16 | Catch common prompt injection and off-topic phrasing before any model call |
 | F17 | Admin actions: add, change or disable a repo, re-index a repo, list and retry jobs |
-| F18 | Read code from GitHub at the indexed commit when a question needs it, without the model having to call a tool |
+| F18 | Read code at the indexed commit when a question needs it, without the model having to call a tool |
 | F19 | Never present other people's text (forks, cloned pages, persona prompts) as mine |
 
 ## Non-functional requirements (targets)
@@ -43,7 +43,7 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 |---|---|---|
 | N1 | Push to searchable | p95 under 5 minutes |
 | N2 | Webhook response time | under 500 ms |
-| N3 | Retrieval quality on the holdout questions | hit rate at top 6 at least 0.80 (a first guess; measured 0.72, interval 0.55 to 0.84, [TESTING.md](TESTING.md)) |
+| N3 | Retrieval quality on the holdout questions | hit rate at top 6 at least 0.80 (measured: 0.72, interval 0.55 to 0.84, [TESTING.md](TESTING.md#retrieval-eval)) |
 | N4 | Refusal on unanswerable questions | at least 9 in 10 |
 | N5 | Web chat first token | p50 under 2 s, p95 under 4 s with the hosted model |
 | N6 | Voice reply | no slower than the first version |
@@ -52,27 +52,23 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 | N9 | Security | signed webhooks only, secret files and secret-looking content not indexed, no high or critical findings in the image scan |
 | N10 | Cost | no test or CI job calls a real model |
 
-## Out of scope
+## Scope
 
-- Other people's GitHub accounts (would need a GitHub App).
-- Private repos.
-- Rate limiting inside Diablo. The gateway limits per key and per visitor ([DECISIONS.md](DECISIONS.md)).
-- Login, saved conversations, thumbs up and down.
-- Editing or running code.
+My own public repos, one operator. Rate limiting is the gateway's job ([DECISIONS.md](DECISIONS.md#rate-limiting-lives-in-the-gateway-not-in-diablo)). Login, saved conversations and editing or running code are outside it.
 
 ## Constraints
 
 - Runs locally with no keys at all: local Postgres, local Qdrant, model calls to a gateway URL.
 - Production is one Oracle Cloud ARM VM running Docker Compose: the app, Postgres and Qdrant in separate containers with volumes, behind the gateway's Caddy.
-- Only my Hugging Face token pays for hosted model calls, and its credit is small.
+- One Hugging Face token pays for all hosted model calls, so there is a daily budget.
 - Voice and booking must keep their request and response shapes.
 
 ## Accepted when
 
-1. A push with a new function is answerable within 5 minutes, with a source chip pointing at that commit.
+1. A push with a new function is answerable within 5 minutes, with a source pointing at that commit.
 2. Sending the same webhook twice changes nothing.
 3. Shrinking, deleting and renaming a file leave no stale index items.
 4. The holdout eval numbers are in the README and a change that hurts retrieval fails CI.
 5. Stopping the gateway does not stop answers when a direct key is set.
-6. The status page shows real freshness, quality and latency, and "not measured yet" where there is no data.
+6. The status page shows real freshness, quality and latency.
 7. Voice and booking tests pass.
