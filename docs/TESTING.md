@@ -133,7 +133,8 @@ What else I did on the real machine, and what it showed:
 - **Rollback drill.** On the VM I rolled both apps back to the images I had built on the VM before (`diablo-app:<sha>`, `gateway-local:<sha>`). The site stayed healthy, and going forward again worked. `/srv/deploy/deploys.log` has the lines.
 - **The deploy key.** From my Mac with the Diablo key: `status` worked; `id` and `ls /; id` were refused; an ssh port forward was refused ("administratively prohibited"); asking the Diablo key to deploy the gateway image was refused; wrong input exited 2.
 - **Restore drill.** `scripts/restore-test.sh` on the VM restored the newest dump into a throwaway Postgres and the counts fit: `repos` 27, `index_jobs` 30. I did not restore into the live database.
-- **No record of a run for:** `deploy.yml` from GitHub for this repo (I have one for the gateway repo only), a failed public check that triggers the workflow's rollback step, a certificate renewal, and a deploy that changes a migration (the pre-deploy dump).
+- **Deploys from GitHub.** Pushes to `main` have deployed this repo through `deploy.yml` since 2026-12-16. In the run for `cd01c82` (2026-12-22) the ssh deploy and the public check passed, and the rollback steps were skipped.
+- **No record of a run for:** `deploy.yml` started by hand for this repo (I have one for the gateway repo only), a failed public check that triggers the workflow's rollback step, a certificate renewal, and a deploy that changes a migration (the pre-deploy dump).
 
 ## Live tools (2026-12-17)
 

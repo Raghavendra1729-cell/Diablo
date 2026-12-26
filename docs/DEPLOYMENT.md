@@ -189,7 +189,7 @@ All on 2026-12-16, on the VM described above.
 
 What the real run found that my tests with a fake `docker` did not: the dispatcher checked out the old commit before a rollback, so the old `deploy.sh` ran and did not know `--image`. Now a rollback, or a refused older commit, runs the `deploy.sh` that is on the host. Reviewing the scripts also found and fixed: `RepoDigests[0]` on a runner can be the local name (now the ghcr entry is picked); a rollback to an old image failed the version check (the version is only checked for new images); an ssh disconnect could kill a deploy halfway (HUP is ignored and output goes through `tee`); and the local `sha-` tag was applied before the `GIT_SHA` check (moved after it).
 
-I have a recorded green run of the `deploy.yml` workflow from GitHub for the gateway repo (a manual deploy: settings check, ssh, verify; the rollback steps were skipped). For this repo I have not recorded one.
+Pushes to `main` have deployed this repo through `deploy.yml` since 2026-12-16: settings check, ssh, verify, with the rollback steps skipped. I have started the workflow by hand only in the gateway repo.
 
 ## What this is not
 
@@ -199,7 +199,7 @@ I have a recorded green run of the `deploy.yml` workflow from GitHub for the gat
 - **Rollback is for code.** The Postgres and Qdrant volumes are not rolled back.
 - **The images are public.** There is no secret in them, but anyone can pull them.
 - **No alert is sent to me.** Alertmanager has no receiver. A failing deploy shows as a red run (GitHub emails me), not as a page.
-- **Not tested here:** the Oracle idle-reclaim question above, a certificate renewal, and Diablo's `deploy.yml` from GitHub.
+- **Not tested here:** the Oracle idle-reclaim question above, a certificate renewal, and Diablo's `deploy.yml` started by hand.
 
 ## What I would change with more than one machine
 

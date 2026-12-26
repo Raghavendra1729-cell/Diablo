@@ -134,7 +134,7 @@ The integration tests reset the Postgres they are given, so I run them only agai
 - Pull requests and branch protection are not enforced. I push to `main` on a solo repo; CI still gates the image and the deploy.
 - Alertmanager runs but has no receiver, so alerts show on its page and nothing is sent to me. Database backups are on the same VM unless I copy them off by hand. Qdrant is not backed up; it is rebuilt from GitHub.
 - The container images on ghcr.io are public.
-- I have a recorded GitHub run of the deploy workflow for the gateway repo, not for this one. Whether Oracle reclaims an almost idle instance on a Pay As You Go account is not verified.
+- I have not started this repo's deploy workflow by hand from GitHub; it has only run from pushes. Whether Oracle reclaims an almost idle instance on a Pay As You Go account is not verified.
 - Diablo has no rate limiter of its own. Its gateway key allows 10 requests a minute per visitor and has a daily token budget.
 - No answer-quality run with a real model: the eval's answer thresholds are 0 and check nothing.
 - Follow-up questions are not covered by the retrieval eval. There is no automated browser test of the chat UI.
