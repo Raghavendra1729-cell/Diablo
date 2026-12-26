@@ -10,7 +10,7 @@ interface Props {
   tools?: string[]
 }
 
-const Num = ({ children }: { children: ReactNode }) => <span className="font-mono text-ink">{children}</span>
+const Num = ({ children }: { children: ReactNode }) => <span className="font-mono text-ink [word-spacing:-0.3em]">{children}</span>
 
 function searchFact(repos: number | null, sources: number): string | null {
   const cited = sources > 0 ? `cited ${plural(sources, 'source')}` : null

@@ -48,7 +48,7 @@ export function Steps({ stages, parts, totalMs }: Props) {
                 <span className="font-mono text-muted">{fmtDuration(s.ms)}</span>
               </div>
               <div className="h-1.5 rounded-full bg-sunken" aria-hidden="true">
-                <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(1, (s.ms / longest) * 100)}%` }} />
+                {s.ms >= 1 && <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(1, (s.ms / longest) * 100)}%` }} />}
               </div>
               <ul className="mt-1.5 space-y-1 pl-3 text-xs text-muted empty:hidden">
                 {parts

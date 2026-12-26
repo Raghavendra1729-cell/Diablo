@@ -26,7 +26,8 @@ function Passage({ chunk: c }: { chunk: TraceChunk }) {
       )}
       <p className="text-xs text-muted">
         {facts.join(', ')}
-        {c.used && <span className="font-medium text-accent">{facts.length > 0 && ', '}listed as a source</span>}
+        {c.used && facts.length > 0 && ', '}
+        {c.used && <span className="font-medium text-accent">cited</span>}
       </p>
     </li>
   )
@@ -47,8 +48,9 @@ export function Passages({ chunks }: { chunks: TraceChunk[] }) {
             Hybrid search: one search by meaning and one by exact words, and what ranks high in both comes first.
           </p>
           <p className="mb-3 text-xs text-muted">
-            {complete && `The model read ${plural(chunks.length, 'passage')}; ${used} ${used === 1 ? 'is' : 'are'} listed under the answer. `}
-            The score only puts passages in order. It does not say how sure the answer is.
+            {complete && `The model read ${plural(chunks.length, 'passage')}; ${used} ${used === 1 ? 'is' : 'are'} cited under the answer. `}
+            The score only ranks passages within one search and does not say how sure the answer is. Some code files come from a second search, by words
+            alone, and their scores have another scale.
           </p>
           <ol className="space-y-2">
             {chunks.map((c) => (

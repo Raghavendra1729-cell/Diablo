@@ -10,7 +10,10 @@ export function relativeTime(iso: string | number, now: number = Date.now()): st
 
 export const NOT_MEASURED = 'not measured yet'
 
-export const fmtSeconds = (v: number | null) => (v === null ? NOT_MEASURED : `${v.toFixed(1)} s`)
+// A number and its unit stay on one line.
+export const NBSP = '\u00a0'
+
+export const fmtSeconds = (v: number | null) => (v === null ? NOT_MEASURED : `${v.toFixed(1)}${NBSP}s`)
 export const count = (v: number | null | undefined) => v ?? NOT_MEASURED
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
@@ -20,10 +23,11 @@ export const fmtDay = (iso: string) =>
 
 export function secondsAgo(since: number, now: number = Date.now()): string {
   const s = Math.max(0, Math.floor((now - since) / 1000))
-  return `${s} ${s === 1 ? 'second' : 'seconds'} ago`
+  if (s < 2) return 'just now'
+  return `${s} seconds ago`
 }
 
-export const fmtDuration = (ms: number) => (ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`)
+export const fmtDuration = (ms: number) => (ms < 1 ? `<1${NBSP}ms` : ms < 1000 ? `${Math.round(ms)}${NBSP}ms` : `${(ms / 1000).toFixed(1)}${NBSP}s`)
 
 export const DASH = '—'
 

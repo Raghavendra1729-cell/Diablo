@@ -17,7 +17,7 @@ export function Meter({ label, share, value, note }: Props) {
       <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-accent-wash" aria-hidden="true">
         {share !== null && share > 0 && <div className="h-full rounded-full bg-accent" style={{ width: `${Math.min(share, 1) * 100}%` }} />}
       </div>
-      {note && <p className="mt-1.5 max-w-[60ch] text-xs text-muted">{note}</p>}
+      {note && <p className="mt-1.5 max-w-[76ch] text-pretty text-xs text-muted">{note}</p>}
     </li>
   )
 }

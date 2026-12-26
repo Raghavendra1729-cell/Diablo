@@ -92,7 +92,7 @@ describe('AssistantMessage', () => {
 
   it('says what was searched and how long it took, from the data of this answer only', () => {
     const src = { repo: 'o/r', path: 'a.md', sha: 'HEAD', start_line: 1, end_line: 2, url: 'https://github.com/o/r', score: 1 }
-    const facts = () => screen.queryAllByRole('listitem').filter((li) => li.closest('[aria-label^="What this answer took"]')).map((li) => li.textContent)
+    const facts = () => screen.queryAllByRole('listitem').filter((li) => li.closest('[aria-label^="What this answer took"]')).map((li) => li.textContent?.replace(/\u00a0/g, ' '))
     show({ content: 'Hi', sources: [src], searchedRepos: 29, timing: { search: 104, firstToken: 1811, total: 2543 }, tools: ['get_cp_profiles', 'get_cp_profiles'] })
     expect(facts()).toEqual(['searched 29 repos, cited 1 source', 'looked up: Coding profiles', 'search 104 ms', 'first word 1.8 s', 'total 2.5 s'])
     cleanup()

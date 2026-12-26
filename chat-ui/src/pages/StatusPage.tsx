@@ -47,7 +47,7 @@ export default function StatusPage() {
           How Diablo is doing.
           <span className="block text-muted">Measured, not typed in.</span>
         </h1>
-        <p className="mt-4 max-w-[60ch] text-base text-muted">Diablo is a chat and voice agent that answers questions about Linga's work, with sources.</p>
+        <p className="mt-4 max-w-[72ch] text-base text-pretty text-muted">Diablo is a chat and voice agent that answers questions about Linga's work, with sources.</p>
         <p className="mt-2 flex min-h-8 flex-wrap items-center gap-x-4 text-sm text-muted">
           {status.loading && <span>Loading the numbers</span>}
           {!status.loading && !status.data && <span className="font-medium text-danger">The numbers cannot be read right now.</span>}

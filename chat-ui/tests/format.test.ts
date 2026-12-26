@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { count, fmtDay, fmtDuration, fmtSeconds, NOT_MEASURED, plural, relativeTime, secondsAgo } from '@/lib/format'
+import { count, fmtDay, fmtDuration, fmtSeconds, NBSP, NOT_MEASURED, plural, relativeTime, secondsAgo } from '@/lib/format'
 
 const now = Date.parse('2026-12-14T12:00:00Z')
 const ago = (ms: number) => new Date(now - ms).toISOString()
@@ -24,9 +24,9 @@ describe('number formatting', () => {
     expect(fmtSeconds(null)).toBe(NOT_MEASURED)
   })
 
-  it('keeps a real zero', () => {
+  it('keeps a real zero, and says less than one for a step that took no measurable time', () => {
     expect(count(0)).toBe(0)
-    expect(fmtDuration(0)).toBe('0 ms')
+    expect(fmtDuration(0)).toBe(`<1${NBSP}ms`)
   })
 })
 
@@ -44,9 +44,10 @@ describe('words', () => {
 })
 
 describe('secondsAgo', () => {
-  it('counts whole seconds and handles one', () => {
+  it('counts whole seconds, and says just now for the first two', () => {
     expect(secondsAgo(1000, 13_500)).toBe('12 seconds ago')
-    expect(secondsAgo(1000, 2000)).toBe('1 second ago')
-    expect(secondsAgo(5000, 1000)).toBe('0 seconds ago')
+    expect(secondsAgo(1000, 2999)).toBe('just now')
+    expect(secondsAgo(1000, 3000)).toBe('2 seconds ago')
+    expect(secondsAgo(5000, 1000)).toBe('just now')
   })
 })

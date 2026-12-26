@@ -5,7 +5,7 @@ function Figure({ value, label, note }: { value: string; label: string; note: st
   return (
     <div className="flex flex-col border-t-2 border-ink pt-3">
       <dt className="order-2 mt-1 text-sm font-semibold text-ink">{label}</dt>
-      <dd className="order-1 font-mono text-[2rem] leading-none font-medium tracking-[-0.05em] text-ink sm:text-[2.5rem]">{value}</dd>
+      <dd className="order-1 font-mono text-[2rem] leading-none font-medium tracking-[-0.05em] [word-spacing:-0.3em] text-ink sm:text-[2.5rem]">{value}</dd>
       <dd className="order-3 mt-0.5 min-h-8 text-xs text-muted">{note}</dd>
     </div>
   )

@@ -52,7 +52,7 @@ const full: ServiceStatus = {
   webhooks: { enabled: true, last_received_at: hoursAgo(2), received_7d: 34 },
 }
 
-const figures = (container: HTMLElement) => [...container.querySelectorAll('dd.order-1')].map((d) => d.textContent)
+const figures = (container: HTMLElement) => [...container.querySelectorAll('dd.order-1')].map((d) => d.textContent?.replace(/\u00a0/g, ' '))
 
 describe('headline numbers', () => {
   it('shows the four numbers with what they are measured on', () => {
@@ -221,7 +221,7 @@ describe('StatusPage', () => {
     expect(screen.getByRole('heading', { name: 'How it fits together' })).toBeTruthy()
     fetchMock.mockImplementation(serve(full))
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-    await screen.findByText(/Updated \d+ seconds? ago/)
+    await screen.findByText(/Updated just now/)
     fetchMock.mockRejectedValue(new Error('down'))
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     await screen.findByText(/The last refresh failed/)

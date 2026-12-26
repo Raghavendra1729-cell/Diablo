@@ -12,7 +12,7 @@ export function Section({ title, lead, children }: Props) {
     <section className="grid gap-x-10 gap-y-4 border-t border-line py-8 lg:grid-cols-[11rem_minmax(0,1fr)]">
       <h2 className="text-base font-semibold text-ink">{title}</h2>
       <div className="min-w-0 space-y-6">
-        <p className="max-w-[44ch] text-lg font-medium tracking-[-0.015em] text-pretty text-ink">{lead}</p>
+        <p className="max-w-[52ch] text-lg font-medium tracking-[-0.015em] text-pretty text-ink">{lead}</p>
         {children}
       </div>
     </section>

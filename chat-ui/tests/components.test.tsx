@@ -24,13 +24,13 @@ describe('TraceDrawer', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })))
     render(<TraceDrawer requestId="req_x" onClose={() => {}} />)
     await screen.findByText('Time per step')
-    return screen.getByRole('dialog').textContent ?? ''
+    return (screen.getByRole('dialog').textContent ?? '').replace(/\u00a0/g, ' ')
   }
 
   it('shows what was found and what was listed, with the score as an order and not a percentage', async () => {
     const text = await open({ chunks: [{ ...chunk, kind: 'code', used: true }, { ...chunk, path: 'README.md', score: 0.25, rank: 2, kind: 'doc', used: false }] })
-    expect(text).toContain('The model read 2 passages; 1 is listed under the answer.')
-    expect(screen.getAllByText('listed as a source', { exact: false })).toHaveLength(1)
+    expect(text).toContain('The model read 2 passages; 1 is cited under the answer.')
+    expect(screen.getAllByText('cited')).toHaveLength(1)
     expect(text).toContain('0.67')
     expect(text).not.toContain('%')
   })

@@ -1,6 +1,6 @@
 import type { ServiceStatus } from '@/api/types'
 import { ExternalLink } from '@/components/ExternalLink'
-import { fmtDay, fmtPercent } from '@/lib/format'
+import { fmtDay, fmtPercent, NOT_MEASURED } from '@/lib/format'
 import { LINKS } from '@/lib/links'
 import { Meter } from './Meter'
 import { Metric } from './Metric'
@@ -41,7 +41,7 @@ export function QualitySection({ status }: { status: ServiceStatus }) {
           <Meter
             label="The right live lookup is chosen"
             share={t.tool_selection_accuracy}
-            value={fmtPercent(t.tool_selection_accuracy)}
+            value={t.tool_selection_accuracy?.toFixed(2) ?? NOT_MEASURED}
             note={`${t.n} questions, ${fmtDay(t.run_at)}. They were written together with the tool router, so this shows it handles these phrasings, not every one.`}
           />
         )}

@@ -7,8 +7,9 @@ import { GATEWAY_STATE, MODEL_PROVIDER } from '@/lib/providers'
 
 function Step({ name, state, children, links }: { name: string; state?: string; children: ReactNode; links: ReactNode }) {
   return (
-    <li className="relative border-l-2 border-line pb-6 pl-5 last:pb-0 lg:border-t-2 lg:border-l-0 lg:pt-5 lg:pr-5 lg:pb-0 lg:pl-0">
-      <span aria-hidden="true" className="absolute top-1 -left-[7px] size-3 rounded-[3px] bg-accent lg:-top-[7px] lg:left-0" />
+    <li className="relative group ml-1.5 border-l-2 border-line pb-6 pl-5 last:pb-0 lg:ml-0 lg:border-l-0 lg:pt-5 lg:pb-0 lg:pl-0">
+      <span aria-hidden="true" className="absolute top-0 -right-5 left-0 hidden h-0.5 bg-line group-last:right-0 lg:block" />
+      <span aria-hidden="true" className="absolute top-1 -left-[7px] size-3 rounded-[3px] bg-accent lg:-top-[5px] lg:left-0" />
       <h3 className="text-sm font-semibold text-ink">
         {name}
         {state && <span className="font-normal text-muted">, {state}</span>}
@@ -28,7 +29,7 @@ export function HowItFits({ status }: { status: ServiceStatus | null }) {
       <h2 id="fits" className="mb-5 text-base font-semibold text-ink">
         How it fits together
       </h2>
-      <ol className="grid lg:grid-cols-4">
+      <ol className="grid gap-x-5 lg:grid-cols-4">
         <Step name="You" links={<Link to="/" className="rounded-control text-accent underline underline-offset-2">Ask something</Link>}>
           Type a question in the chat.
         </Step>
