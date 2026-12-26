@@ -286,6 +286,12 @@ def test_list_my_repos_skips_forks_and_sorts_by_push(gh):
     assert "forked" not in result.message and "IST" in result.message
 
 
+def test_a_repo_description_is_never_cut(gh):
+    text = "word " * 69 + "last."
+    line = github_tools._repo_line({**run(github_tools.repo_list())["repos"][0], "description": text})
+    assert text in line and "…" not in line
+
+
 def test_github_calls_use_the_token_only_when_there_is_one(gh, monkeypatch):
     route = gh.routes[0]
     monkeypatch.setattr(settings, "github_token", "")

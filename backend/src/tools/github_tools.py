@@ -15,6 +15,8 @@ API = "https://api.github.com"
 SOURCE = "GitHub API"
 RECENT_COMMITS = 5
 TOP_LANGUAGES = 4
+# GitHub's own limit for a description, so none is cut: the model repeated the cut-off ending to a visitor.
+DESCRIPTION_CHARS = 350
 
 
 def profile_url() -> str:
@@ -93,7 +95,7 @@ def _repo_line(r: dict) -> str:
     language = r["language"] or "no main language"
     stars = f"{r['stars']} stars, " if r["stars"] else ""
     pushed = (r["pushed_at"] or "")[:10] or "unknown"
-    description = f" - {live.short(r['description'], 90)}" if r["description"] else ""
+    description = f" - {live.short(r['description'], DESCRIPTION_CHARS)}" if r["description"] else ""
     return f"{r['name']} ({language}, {stars}pushed {pushed}){description} {r['url']}"
 
 
@@ -182,7 +184,7 @@ async def get_repo_activity(repo: str) -> ToolResult:
     )
     parts = [head]
     if known["description"]:
-        parts.append(f"Description: {live.short(known['description'], 150)}.")
+        parts.append(f"Description: {live.short(known['description'], DESCRIPTION_CHARS)}.")
     if activity["languages"]:
         parts.append("Languages: " + ", ".join(f"{x['name']} {x['percent']}%" for x in activity["languages"]) + ".")
     if activity["commits"]:

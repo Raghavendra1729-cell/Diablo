@@ -45,7 +45,10 @@ _INDEX_RULE = (
     "from and when it was indexed, as the INDEX INFO line in the context states."
 )
 
-_WEB_STYLE = "Short lists and bold are fine."
+_WEB_STYLE = (
+    "Short lists and bold are fine. When you explain a project, give one short paragraph on what it does and up to "
+    "four short points on how it works. Go deeper only when asked, and do not list its documentation files."
+)
 
 _VOICE_STYLE = """You are speaking on a phone call. Answer in one or two short sentences. No markdown, no lists and no links or web addresses.
 When you read an email address back, say it as "john at example dot com"."""
