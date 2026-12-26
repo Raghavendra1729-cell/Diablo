@@ -56,7 +56,6 @@ Holdout results:
 | | Hit rate at 6 | MRR | Fact in the code that was read, after a search |
 |---|---|---|---|
 | Recorded run, 15 December 2026 ([latest.md](../backend/eval/results/latest.md), with all groups) | 0.72 (23 of 32, interval 0.55 to 0.84) | 0.50 | 0.45 (9 of 20, interval 0.26 to 0.66) |
-| Later run, 26 December 2026 | 0.72 (23 of 32) | 0.546 | 0.45 (9 of 20) |
 
 The code read check uses all 20 questions with an expected fact, not only the holdout ones. The groups are small, so the intervals are wide and I do not read much into a difference of one or two questions.
 
@@ -80,7 +79,13 @@ This runs every golden question through the real answer path with the mock model
 
 ## Speed of an answer
 
-**On the live site,** 12 answers in December 2026: finding the sources took 0.48 s, and the first word came after 2.2 s on a first question.
+**On the live site,** 26 and 27 December 2026. Before, the server read source files from GitHub during the answer. Now their text is kept in the index. Median and range for the first time a question is asked:
+
+| | Before (4 questions) | After (4 questions in each of two runs) |
+|---|---|---|
+| Finding the sources | 483 ms (50 to 805) | 69 ms (26 to 190) |
+
+When a question is asked again the file was already cached before, so that case did not get faster (64 ms before, 122 and 130 ms after). The rest of the time is the hosted model: the first word came after 2.2 s in the run before, and after 3.4 and 2.6 s in the runs after. In the first of those two, the gateway's records show the model writing 45 to 80 tokens a second instead of the 180 to 300 of the run before, for prompts of about the same length.
 
 To see where the time goes on a running server, `python scripts/speed_check.py --url <url> --label <name>` (from `backend/`) asks four questions three times each and prints the median and range of each part, with the first run of each question apart from the later ones. It takes about 80 seconds and uses the real model.
 

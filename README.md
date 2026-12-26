@@ -4,7 +4,7 @@ Diablo is a chat agent that answers questions about me: my projects, the code in
 
 **Live:** https://diablo-raghav.duckdns.org (chat) and https://diablo-raghav.duckdns.org/status (its metrics). No login.
 
-![The chat page: a question about how the gateway handles failover, answered from the index with the files it used listed under Sources](docs/images/answer.png)
+![The chat page on the live site: a question about failover in the gateway, the answer, the files it cites and the time it took](docs/images/answer.png)
 
 I built it because a recruiter does not have time to read twenty repos, and a resume line like "built a multithreaded HTTP server" says nothing about how well.
 
@@ -23,9 +23,10 @@ Under each answer, "How this was answered" shows the time of every step and ever
 
 | What | Result | Measured |
 |---|---|---|
-| Search finds a right source in the top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.55 | [Retrieval eval](docs/TESTING.md#retrieval-eval), run of 26 December 2026 |
+| Search finds a right source in the top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.50 | [Retrieval eval](docs/TESTING.md#retrieval-eval), 15 December 2026 |
 | Live tools | the right tool, or no tool, for 26 of 26 questions; the live number in 9 of 10 answers; p50 1.6 s per answer | [Live tools](docs/TESTING.md#live-tools), on the live site, my own questions |
 | A push is searchable | p50 5.8 s, p95 37.3 s over five real pushes | [Push to searchable](docs/TESTING.md#push-to-searchable) |
+| Finding the sources for a new question, live | median 0.48 s before and 0.07 s after I kept the text of source files in the index, 4 and 8 questions | [Speed of an answer](docs/TESTING.md#speed-of-an-answer) |
 | First paint on a simulated phone | 2.94 s before and 1.10 s after I split and compressed the page; 512 to 177 KB | [Page load](docs/TESTING.md#page-load), median of 5, localhost |
 
 ## How it works
@@ -89,8 +90,8 @@ It runs next to the gateway on one free Oracle Cloud VM (2 ARM cores, 12 GB) wit
 | [REQUIREMENTS](docs/REQUIREMENTS.md), [incidents](docs/incidents.md) | What it has to do, and what went wrong |
 | [chat-ui](chat-ui/README.md) | The React app |
 
-| Empty chat with the guide on the right | On a phone |
+| The metrics page | On a phone |
 |---|---|
-| ![The empty chat page with example questions and the guide panel](docs/images/chat.png) | ![The chat page on a phone](docs/images/phone.png) |
+| ![The metrics page: time to the first word, answers given, push to searchable, search hit rate, and how the parts fit together](docs/images/metrics.png) | ![The chat page on a phone](docs/images/phone.png) |
 
 My other two projects are the [LLM gateway](https://github.com/Raghavendra1729-cell/llm-gateway) that every model call here goes through, and [Sasta Ollama](https://github.com/Raghavendra1729-cell/sasta-ollama), a model server for my Mac.
