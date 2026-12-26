@@ -36,7 +36,7 @@ The integration tests run the real queue against Postgres and real Qdrant collec
 
 ## Retrieval eval
 
-Measured on my laptop CPU, against the pinned corpus in `backend/eval/corpus.yaml` (the repos listed there at fixed commits, plus `backend/data/` of this repo read from the checkout).
+Measured on my laptop CPU, against the pinned corpus in `backend/eval/corpus.yaml` (the repos listed there at fixed commits, plus the indexed files of this repo read from the checkout).
 
 ```
 cd backend

@@ -97,7 +97,7 @@ The two HTTP metrics are written by the request middleware, the same place that 
 - **When.** Cron on the VM at 03:30 for Diablo (03:15 for the gateway); the lines are in the gateway repo's `ops/crontab.example`, installed with `crontab`. `deploy.sh` also takes a dump tagged `pre-deploy` before a deploy that changes the migrations.
 - **How long.** Daily dumps are kept 14 days, `pre-deploy` dumps 30. Every run adds a line to `/srv/backups/backups.log`, and the gateway's `BackupStale` alert fires when the newest good dump of either app is older than 26 hours.
 - **A second copy on my Mac.** The gateway repo's `scripts/pull-backups.sh` copies the dumps of both apps and compares every checksum.
-- **Qdrant** needs no dump: `scripts/first-index.sh` builds it again from GitHub and `backend/data/`. The first full index of 27 repos (1717 chunks) took a few minutes.
+- **Qdrant** needs no dump: `scripts/first-index.sh` builds it again from GitHub. The first full index of 27 repos (1717 chunks) took a few minutes.
 - **Restore test.** `scripts/restore-test.sh` restores the newest dump into a throwaway Postgres container that has no network, compares row counts with the live database, removes the container, and exits non-zero if something is wrong. `repos` and `index_jobs` may have fewer rows than live but not more; `traces` and `webhook_events` only have to be readable; `--exact` wants equal counts, for use right after a backup. I ran it on fresh dumps before the reboot of the server in December 2026.
 - **Restore for real.** Stop the app (`docker compose stop diablo`), then `docker compose exec -T postgres pg_restore -U diablo -d diablo --clean --if-exists < /srv/backups/diablo/<file>.dump`, then start the app. Try it first on a throwaway database.
 
@@ -176,7 +176,7 @@ Docker with Compose is enough for the app. The tests and running the API outside
    ```
 4. Open http://localhost:8200, and `/status` for the metrics page.
 
-The index step uses the pinned corpus of the eval (my repos at fixed commits, plus `backend/data/` from this checkout). Until it finishes, `/ready` says not ready.
+The index step uses the pinned corpus of the eval (my repos at fixed commits, plus the indexed files of this checkout). Until it finishes, `/ready` says not ready.
 
 **API without Docker, and the UI dev server.**
 

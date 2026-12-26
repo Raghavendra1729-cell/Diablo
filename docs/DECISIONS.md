@@ -80,8 +80,8 @@ What I chose, what I rejected, and why.
 
 ## Only part of the Diablo repo is indexed
 
-- **Choice:** Diablo itself is indexed only under `backend/data/` (`include_paths`).
-- **Why:** My knowledge files live there, so updating them is a normal push. The eval corpus reads `backend/data/` from this checkout instead of GitHub (`local: true` in `eval/corpus.yaml`), so an edit is measured before it is pushed. The prompts and the golden question file must never be in the index, or the eval would grade itself.
+- **Choice:** Of Diablo itself only `backend/data/`, the README and `docs/ARCHITECTURE.md` are indexed (`include_paths`).
+- **Why:** My knowledge files live in `backend/data/`, so updating them is a normal push, and the two pages let Diablo explain itself. The eval corpus reads the same files from this checkout instead of GitHub (`local: true` in `eval/corpus.yaml`), so an edit is measured before it is pushed. The prompts and the golden question file must never be in the index, or the eval would grade itself.
 
 ## Facts about me come from the index, not the prompt
 
@@ -133,7 +133,7 @@ What I chose, what I rejected, and why.
 
 ## Eval: a pinned corpus, a tune and holdout split, intervals
 
-- **Choice:** `eval/corpus.yaml` pins every repo to a commit, except this repo's `backend/data/`, which is read from the checkout. The eval indexes that corpus into its own collection and scores hit rate and MRR at top 6 with Wilson 95% intervals, per group, on a `tune` and a `holdout` split ([TESTING.md](TESTING.md#retrieval-eval)).
+- **Choice:** `eval/corpus.yaml` pins every repo to a commit, except this repo's own files, which are read from the checkout. The eval indexes that corpus into its own collection and scores hit rate and MRR at top 6 with Wilson 95% intervals, per group, on a `tune` and a `holdout` split ([TESTING.md](TESTING.md#retrieval-eval)).
 - **Rejected:** Running evals against the live index (it changes with every push, so numbers drift for reasons that are not the code), and tuning on the whole set.
 - **The gate:** `thresholds.yaml` holds the holdout numbers of the recorded run minus a margin of about three questions. It stops a change from quietly making retrieval worse.
 

@@ -32,6 +32,6 @@ repos:
   - repo: Raghavendra1729-cell/razor_pay-hackathon
   - repo: Raghavendra1729-cell/CSES-BOOKMARKER
   - repo: Raghavendra1729-cell/Diablo
-    include_paths: [backend/data/]
+    include_paths: [backend/data/, README.md, docs/ARCHITECTURE.md]
   - repo: Raghavendra1729-cell/llm-gateway
   - repo: Raghavendra1729-cell/sasta-ollama

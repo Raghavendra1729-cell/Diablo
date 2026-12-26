@@ -802,6 +802,7 @@ def _github_lists(monkeypatch, pushed: dict[str, str | None]):
         return {name.lower(): {"description": None, "fork": False, "pushed_at": at} for name, at in pushed.items()}
 
     monkeypatch.setattr(github, "owner_repos", owner_repos)
+    monkeypatch.setattr(github, "is_public", _public)  # a repo missing from the list is asked about
     return calls
 
 
@@ -1230,4 +1231,6 @@ def test_the_shipped_repos_yaml_lists_every_repo_once_and_limits_diablo():
     names = [e["repo"] for e in entries]
     assert len(names) == len(set(names)) == 29
     assert all(n.startswith("Raghavendra1729-cell/") for n in names)
-    assert {e["repo"]: e.get("include_paths") for e in entries}["Raghavendra1729-cell/Diablo"] == ["backend/data/"]
+    # The prompts and the eval questions must stay out of the index.
+    only = {e["repo"]: e.get("include_paths") for e in entries}["Raghavendra1729-cell/Diablo"]
+    assert only == ["backend/data/", "README.md", "docs/ARCHITECTURE.md"]

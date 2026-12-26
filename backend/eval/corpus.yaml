@@ -50,4 +50,4 @@ repos:
   - repo: Raghavendra1729-cell/Diablo
     # Read from this checkout so unpushed edits to the knowledge files are indexed.
     local: true
-    include_paths: [backend/data/]
+    include_paths: [backend/data/, README.md, docs/ARCHITECTURE.md]
