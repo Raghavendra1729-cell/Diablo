@@ -19,7 +19,15 @@ export function parseTrace(data: unknown): Trace {
     if (typeof o.start_line !== 'number' || typeof o.end_line !== 'number' || typeof o.score !== 'number') return []
     return [{ ...o, rank: typeof o.rank === 'number' ? o.rank : i + 1 } as TraceChunk]
   })
-  return { ...(data as Trace), stages, chunks }
+  const parts = (Array.isArray(t.parts) ? t.parts : []).flatMap((x: unknown) => {
+    const o = x as Record<string, unknown> | null
+    return o && typeof o.name === 'string' && typeof o.ms === 'number' && typeof o.part_of === 'string' ? [{ name: o.name, ms: o.ms, part_of: o.part_of }] : []
+  })
+  const tools = (Array.isArray(t.tools) ? t.tools : []).flatMap((x: unknown) => {
+    const o = x as Record<string, unknown> | null
+    return o && typeof o.name === 'string' && typeof o.ms === 'number' ? [{ name: o.name, ok: o.ok === true, ms: o.ms }] : []
+  })
+  return { ...(data as Trace), stages, parts, chunks, tools }
 }
 
 export const getTrace = async (requestId: string, signal?: AbortSignal) =>

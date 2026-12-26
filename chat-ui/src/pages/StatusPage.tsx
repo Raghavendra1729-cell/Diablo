@@ -1,6 +1,14 @@
 import { useEffect, useState } from 'react'
-import { GlanceStrip, LiveSection, ReposSection } from '@/components/status/LiveSections'
-import { FeaturesSection, FreshnessSection, ProvidersSection, QualitySection, SpeedSection, ToolsSection, UsageSection } from '@/components/status/StatusSections'
+import { ExternalLink } from '@/components/ExternalLink'
+import { FreshnessSection } from '@/components/status/FreshnessSection'
+import { Headline } from '@/components/status/Headline'
+import { HowItFits } from '@/components/status/HowItFits'
+import { LiveSection } from '@/components/status/LiveSection'
+import { ProvidersSection } from '@/components/status/ProvidersSection'
+import { QualitySection } from '@/components/status/QualitySection'
+import { SpeedSection } from '@/components/status/SpeedSection'
+import { ToolsSection } from '@/components/status/ToolsSection'
+import { UsageSection } from '@/components/status/UsageSection'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useIndexStatus } from '@/hooks/useIndexStatus'
 import { useLive } from '@/hooks/useLive'
@@ -8,6 +16,7 @@ import { useStatusReport } from '@/hooks/useStatusReport'
 import { secondsAgo } from '@/lib/format'
 import { STATUS_POLL_MS } from '@/lib/polling'
 import { STATUS_TITLE } from '@/lib/titles'
+import { safeUrl } from '@/lib/urls'
 
 function UpdatedAgo({ since }: { since: number }) {
   const [now, setNow] = useState(() => Date.now())
@@ -28,44 +37,45 @@ export default function StatusPage() {
     index.reload()
     live.reload()
   }
-  const refresh = (
-    <button type="button" onClick={refreshAll} className="cursor-pointer rounded-control py-1 text-accent hover:underline">
-      Refresh
-    </button>
-  )
-  const unavailable = !status.loading && !status.data
+  // Stays hidden until the server is given an address (LIVE_METRICS_URL).
+  const dashboard = safeUrl(status.data?.features.live_metrics_url ?? '')
 
   return (
-    <main className="relative flex-1 overflow-y-auto">
-      <div className="max-w-[760px] mx-auto px-4 sm:px-6 py-8">
-        <h1 className="text-xl font-semibold">Status</h1>
-        <p className="text-sm text-muted mt-2">
-          {status.loading && 'Loading status'}
-          {unavailable && <>The status report is not available right now. {refresh}</>}
+    <main className="flex-1 overflow-y-auto">
+      <div className="mx-auto max-w-[960px] px-4 py-8 sm:px-6 sm:py-12">
+        <h1 className="text-display font-bold tracking-[-0.04em] text-balance text-ink">
+          How Diablo is doing.
+          <span className="block text-muted">Measured, not typed in.</span>
+        </h1>
+        <p className="mt-4 flex min-h-8 flex-wrap items-center gap-x-4 text-sm text-muted">
+          {status.loading && <span>Loading the numbers</span>}
+          {!status.loading && !status.data && <span className="font-medium text-danger">The numbers cannot be read right now.</span>}
           {status.data && (
-            <>
-              Version {status.data.version.slice(0, 7)}.{' '}
-              {status.updatedAt !== null && <UpdatedAgo since={status.updatedAt} />}{status.failed && ' The last refresh failed.'} {refresh}
-            </>
+            <span>
+              {status.updatedAt !== null && <UpdatedAgo since={status.updatedAt} />}
+              {status.failed && ' The last refresh failed.'}
+            </span>
           )}
+          {!status.loading && (
+            <button type="button" onClick={refreshAll} className="min-h-8 cursor-pointer rounded-control font-medium text-accent hover:underline">
+              Refresh
+            </button>
+          )}
+          {dashboard && <ExternalLink href={dashboard}>Live metrics</ExternalLink>}
         </p>
+        <Headline status={status.data} />
+        <HowItFits status={status.data} />
         {status.data && (
           <>
-            <p className="mt-2 max-w-[60ch] text-sm text-muted">
-              Every number here is read from the running service and its public sources, not typed in. The page is read only.
-            </p>
-            <GlanceStrip status={status.data} />
-            <UsageSection status={status.data} />
-            <LiveSection live={live.data} failed={live.failed} />
-            <ToolsSection status={status.data} />
-            <FreshnessSection status={status.data} index={index.data} />
-            <ReposSection repos={index.data?.repos ?? []} />
-            <QualitySection status={status.data} />
             <SpeedSection status={status.data} />
+            <UsageSection status={status.data} />
+            <ToolsSection status={status.data} />
+            <QualitySection status={status.data} />
+            <FreshnessSection status={status.data} index={index.data} />
             <ProvidersSection status={status.data} />
-            <FeaturesSection status={status.data} />
           </>
         )}
+        <LiveSection live={live.data} failed={live.failed} />
       </div>
     </main>
   )

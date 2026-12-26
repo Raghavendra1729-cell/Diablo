@@ -71,7 +71,7 @@ describe('useChatStream', () => {
     expect(result.current.messages[1]?.content).toContain('Diablo has used up its model budget for today.')
     expect(result.current.messages[1]).toMatchObject({
       state: 'notice',
-      retryText: undefined,
+      retryText: 'hello',
     })
   })
 

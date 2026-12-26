@@ -1,14 +1,17 @@
 import { memo, type ReactNode } from 'react'
-import { Compass, Lock, RotateCcw, SearchX, type LucideIcon } from 'lucide-react'
+import { Compass, Lock, SearchX, type LucideIcon } from 'lucide-react'
 import type { ReplyKind, Stage } from '@/api/types'
 import { isNonAnswer, stageText, type ChatMessage } from '@/lib/chatMessage'
 import type { Suggestion } from '@/lib/suggestions'
 import { BookingForm } from '../widgets/BookingForm'
 import { BookingReceipt } from '../widgets/BookingReceipt'
 import { ConfirmBooking } from '../widgets/ConfirmBooking'
+import { AnswerFacts } from './AnswerFacts'
 import { DirectLinks } from './DirectLinks'
-import { Markdown } from './Markdown'
+import { LazyMarkdown } from './LazyMarkdown'
+import { LimitNotice } from './LimitNotice'
 import { MessageActions } from './MessageActions'
+import { RetryButton } from './RetryButton'
 import { SourceList } from './SourceList'
 
 const NON_ANSWER: Record<Exclude<ReplyKind, 'answer'>, { label: string; icon: LucideIcon; note: string }> = {
@@ -56,20 +59,6 @@ interface Props {
   nextQuestions?: Suggestion[]
 }
 
-function RetryButton({ onRetry, disabled, label = 'Retry' }: { onRetry: () => void; disabled: boolean; label?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onRetry}
-      disabled={disabled}
-      className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-control border border-current px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      <RotateCcw className="size-3.5" aria-hidden="true" />
-      {label}
-    </button>
-  )
-}
-
 function Waiting({ stage }: { stage: Stage | null }) {
   return (
     <div className="flex h-9 flex-col justify-center gap-2">
@@ -115,6 +104,10 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
   const { state } = msg
   const canRetry = latest && Boolean(msg.retryText)
 
+  if (state === 'notice' && msg.limit) {
+    return <LimitNotice limit={msg.limit} canRetry={canRetry} disabled={disabled} onRetry={onRetry} />
+  }
+
   if (state === 'notice' || state === 'error') {
     const colours = state === 'notice' ? 'border-warn bg-warn-bg text-warn' : 'border-danger bg-danger-bg text-danger'
     return (
@@ -137,11 +130,11 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
         <Waiting stage={stage} />
       ) : nonAnswer ? (
         <NonAnswer kind={msg.kind as Exclude<ReplyKind, 'answer'>}>
-          <Markdown text={msg.content} />
+          <LazyMarkdown text={msg.content} />
         </NonAnswer>
       ) : (
         <div className="answer max-w-[68ch] font-serif text-prose text-ink" data-streaming={state === 'streaming' ? '' : undefined}>
-          <Markdown text={msg.content} />
+          <LazyMarkdown text={msg.content} />
         </div>
       )}
       {state === 'cutoff' && (
@@ -160,6 +153,9 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
       {msg.bookingConfirmed && msg.bookingDetails && <BookingReceipt details={msg.bookingDetails} />}
       {nonAnswer && nextQuestions && <NextQuestions title="Try one of these instead:" items={nextQuestions} onSend={onSend} disabled={disabled} />}
       {finished && <SourceList sources={msg.sources} />}
+      {finished && msg.timing && (
+        <AnswerFacts timing={msg.timing} searchedRepos={msg.searchedRepos ?? null} sources={msg.sources?.length ?? 0} tools={msg.tools} />
+      )}
       {finished && <MessageActions content={msg.content} requestId={msg.requestId} onTrace={onTrace} />}
       {plainAnswer && nextQuestions && (
         // From lg up the side panel already shows the example questions.

@@ -10,10 +10,13 @@ export function relativeTime(iso: string | number, now: number = Date.now()): st
 
 export const NOT_MEASURED = 'not measured yet'
 
-export const fmtMs = (v: number | null) => (v === null ? NOT_MEASURED : `${Math.round(v)} ms`)
 export const fmtSeconds = (v: number | null) => (v === null ? NOT_MEASURED : `${v.toFixed(1)} s`)
-export const fmtScore = (v: number | null | undefined) =>
-  v === null || v === undefined ? NOT_MEASURED : v.toFixed(2)
+export const count = (v: number | null | undefined) => v ?? NOT_MEASURED
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
+
+// "26 Dec 2026". Days are UTC, like the backend counts them.
+export const fmtDay = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 export function secondsAgo(since: number, now: number = Date.now()): string {
   const s = Math.max(0, Math.floor((now - since) / 1000))

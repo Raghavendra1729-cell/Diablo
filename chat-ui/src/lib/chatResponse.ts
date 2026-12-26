@@ -1,4 +1,4 @@
-import type { BookingDetails, ChatResult, ChatUi, ReplyKind, Source, SourceKind } from '@/api/types'
+import type { AnswerTiming, BookingDetails, ChatResult, ChatUi, ReplyKind, Source, SourceKind } from '@/api/types'
 
 const KINDS = ['profile', 'doc', 'repo_card', 'file_card', 'code']
 const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/
@@ -40,6 +40,18 @@ function parseBooking(details: unknown): BookingDetails {
   return { booking_id, date, time, email, meet_url: typeof meet_url === 'string' ? meet_url : null }
 }
 
+function parseTiming(latency: unknown): AnswerTiming | null {
+  if (!isObject(latency) || typeof latency.total !== 'number') return null
+  const ms = (value: unknown) => (typeof value === 'number' ? value : 0)
+  // A newer backend splits retrieve into search and read_code; an older one has only retrieve.
+  const split = 'search' in latency || 'read_code' in latency
+  return {
+    search: ms(split ? latency.search : latency.retrieve),
+    firstToken: typeof latency.first_token === 'number' ? latency.first_token : null,
+    total: latency.total,
+  }
+}
+
 const REPLY_KINDS: ReplyKind[] = ['answer', 'private', 'not_covered', 'off_topic']
 
 export function parseChatResponse(data: unknown): ChatResult {
@@ -55,6 +67,9 @@ export function parseChatResponse(data: unknown): ChatResult {
     bookingConfirmed,
     bookingDetails: bookingConfirmed ? parseBooking(data.booking_details) : null,
     truncated: data.truncated === true,
+    timing: parseTiming(data.latency_ms),
+    tools: Array.isArray(data.tools) ? data.tools.filter((name) => typeof name === 'string') : [],
+    searchedRepos: typeof data.searched_repos === 'number' ? data.searched_repos : null,
   }
 }
 

@@ -5,7 +5,7 @@ import type { ChatMessage } from '@/lib/chatMessage'
 import type { ChatResult, StreamError, StreamEvent } from '@/api/types'
 import { announcementFor, applyStreamEvent, failureOutcome, isTooLongAnswer, newTurn } from '@/lib/chatMessage'
 
-const result: ChatResult = { response: 'Hi', kind: 'answer', ui: null, bookingConfirmed: false, bookingDetails: null, truncated: false }
+const result: ChatResult = { response: 'Hi', kind: 'answer', ui: null, bookingConfirmed: false, bookingDetails: null, truncated: false, timing: { search: 90, firstToken: 900, total: 2100 }, tools: ['get_cp_profiles'], searchedRepos: 29 }
 const details = { booking_id: 'b1', date: 'd', time: 't', email: 'e', meet_url: null }
 const err = (
   code: StreamError['code'],
@@ -50,6 +50,9 @@ describe('applyStreamEvent', () => {
       ui: null,
       bookingConfirmed: true,
       bookingDetails: details,
+      timing: { search: 90, firstToken: 900, total: 2100 },
+      tools: ['get_cp_profiles'],
+      searchedRepos: 29,
     })
   })
 
@@ -63,7 +66,12 @@ describe('applyStreamEvent', () => {
       type: 'error',
       error: { code: 'model_busy', message: 'The model is busy.', retryable: true, retry_after: 20 },
     }
-    expect(applyStreamEvent(busy, '', 'q')).toEqual({ content: 'The model is busy.', state: 'notice', retryText: 'q' })
+    expect(applyStreamEvent(busy, '', 'q', 1000)).toEqual({
+      content: 'The model is busy.',
+      state: 'notice',
+      retryText: 'q',
+      limit: { reason: 'busy', until: 21_000 },
+    })
   })
 
   it('error before any text shows the message, retryable keeps the text to resend', () => {
@@ -78,6 +86,13 @@ describe('applyStreamEvent', () => {
     expect(applyStreamEvent(err('rate_limited', true, 5), '', 'q')).toMatchObject({
       state: 'notice',
       content: 'Too many requests. Try again in 5 seconds.',
+    })
+  })
+
+  it('keeps the question when the budget is used up, although the server says not to retry now', () => {
+    expect(applyStreamEvent(err('rate_limited', false, 3600, 'budget_exceeded'), '', 'q', 0)).toMatchObject({
+      retryText: 'q',
+      limit: { reason: 'budget', until: 3_600_000 },
     })
   })
 
@@ -125,6 +140,7 @@ describe('failureOutcome', () => {
     const out = failureOutcome(new ApiError('x', 429, null, 'budget_exceeded'), '', 'q')
     expect(out?.state).toBe('notice')
     expect(out?.content).toContain('model budget')
+    expect(out?.limit).toEqual({ reason: 'budget', until: null })
   })
 })
 

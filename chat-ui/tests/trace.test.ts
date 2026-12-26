@@ -12,6 +12,11 @@ describe('parseTrace', () => {
     expect(() => parseTrace({ ...base, request_id: 3, stages: [], chunks: [] })).toThrow()
   })
 
+  it('keeps the tools with their time and drops malformed ones', () => {
+    const trace = parseTrace({ ...base, stages: [], chunks: [], tools: [{ name: 'read_file', ok: true, ms: 40, routed: true }, { name: 'x' }, null] })
+    expect(trace.tools).toEqual([{ name: 'read_file', ok: true, ms: 40 }])
+  })
+
   it('drops bad stages and chunks and defaults rank to its position in the list', () => {
     const noRank = { ...chunk, rank: undefined }
     const trace = parseTrace({
@@ -22,5 +27,7 @@ describe('parseTrace', () => {
     expect(trace.stages).toEqual([{ name: 'retrieve', ms: 12 }])
     expect(trace.chunks).toHaveLength(2)
     expect(trace.chunks[1]?.rank).toBe(4)
+    expect(trace.tools).toEqual([])
+    expect(trace.parts).toEqual([])
   })
 })

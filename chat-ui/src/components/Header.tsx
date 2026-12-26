@@ -26,7 +26,7 @@ const READINESS: Record<Readiness, { dot: string; label: string; ariaLabel: stri
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-8 items-center rounded-full px-3 text-sm font-medium transition-colors ${
+  `flex min-h-8 items-center rounded-full px-2.5 text-sm font-medium transition-colors sm:px-3 ${
     isActive ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
   }`
 
@@ -52,7 +52,7 @@ export function Header({ onOpenPanel }: { onOpenPanel?: () => void }) {
               Chat
             </NavLink>
             <NavLink to="/status" className={navLinkClass}>
-              Status
+              Metrics
             </NavLink>
           </nav>
           {onOpenPanel && (
@@ -62,7 +62,7 @@ export function Header({ onOpenPanel }: { onOpenPanel?: () => void }) {
               aria-label="Open what Diablo can do and example questions"
               className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 text-sm font-medium text-ink hover:border-accent lg:hidden"
             >
-              <PanelRight className="size-4" aria-hidden="true" />
+              <PanelRight className="hidden size-4 sm:block" aria-hidden="true" />
               Guide
             </button>
           )}

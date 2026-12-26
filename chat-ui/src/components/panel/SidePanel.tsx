@@ -1,6 +1,7 @@
 import { ArrowUpRight, CalendarClock, FileText, FolderGit2, GitCommitHorizontal, Trophy, type LucideIcon } from 'lucide-react'
 import type { Suggestion } from '@/lib/suggestions'
 import { VoiceLine } from '@/components/VoiceLine'
+import { ProjectLinks } from './ProjectLinks'
 
 interface Props {
   suggestions: Suggestion[]
@@ -48,7 +49,7 @@ export function SidePanel({ suggestions, onAsk, askDisabled = false, voiceNumber
           ))}
         </ul>
       </div>
-      <p className="text-xs text-muted">How Diablo itself is doing is on the Status page.</p>
+      <ProjectLinks />
       <VoiceLine number={voiceNumber} />
     </section>
   )

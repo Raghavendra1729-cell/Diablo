@@ -13,6 +13,19 @@ describe('parseChatResponse', () => {
     expect(result.ui).toEqual({ type: 'booking', date: '2026-09-01', slots: ['09:30', '14:00'] })
   })
 
+  it('reads the timing and the tools, and does without them from an older backend', () => {
+    const base = { response: 'Hi', ui: null }
+    expect(parseChatResponse({ ...base, latency_ms: { retrieve: 5, first_token: 900, total: 2100 }, tools: ['read_file', 3], searched_repos: 29 })).toMatchObject({
+      timing: { search: 5, firstToken: 900, total: 2100 },
+      tools: ['read_file'],
+      searchedRepos: 29,
+    })
+    expect(parseChatResponse({ ...base, latency_ms: { retrieve: 0, first_token: null, total: 12 } }).timing).toEqual({ search: 0, firstToken: null, total: 12 })
+    const split = { ...base, latency_ms: { retrieve: 300, search: 20, read_code: 270, first_token: 900, total: 2100 } }
+    expect(parseChatResponse(split).timing?.search).toBe(20)
+    expect(parseChatResponse(base)).toMatchObject({ timing: null, tools: [], searchedRepos: null })
+  })
+
   it('rejects prose and malformed booking slots', () => {
     expect(() => parseChatResponse('Choose a time.')).toThrow(/invalid chat response/)
     expect(() =>

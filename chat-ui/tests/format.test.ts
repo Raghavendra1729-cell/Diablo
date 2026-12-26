@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtMs, fmtScore, fmtSeconds, NOT_MEASURED, relativeTime, secondsAgo } from '@/lib/format'
+import { count, fmtDay, fmtDuration, fmtSeconds, NOT_MEASURED, plural, relativeTime, secondsAgo } from '@/lib/format'
 
 const now = Date.parse('2026-12-14T12:00:00Z')
 const ago = (ms: number) => new Date(now - ms).toISOString()
@@ -19,14 +19,27 @@ describe('relativeTime', () => {
 
 describe('number formatting', () => {
   it('shows null as not measured, never 0', () => {
-    expect(fmtMs(null)).toBe(NOT_MEASURED)
+    expect(count(null)).toBe(NOT_MEASURED)
+    expect(count(undefined)).toBe(NOT_MEASURED)
     expect(fmtSeconds(null)).toBe(NOT_MEASURED)
-    expect(fmtScore(null)).toBe(NOT_MEASURED)
   })
 
   it('keeps a real zero', () => {
-    expect(fmtMs(0)).toBe('0 ms')
-    expect(fmtScore(0)).toBe('0.00')
+    expect(count(0)).toBe(0)
+    expect(fmtDuration(0)).toBe('0 ms')
+  })
+})
+
+describe('words', () => {
+  it('uses the singular for one', () => {
+    expect(plural(1, 'answer')).toBe('1 answer')
+    expect(plural(0, 'answer')).toBe('0 answers')
+    expect(plural(2, 'push', 'pushes')).toBe('2 pushes')
+  })
+
+  it('writes a day in UTC, whatever the time of day', () => {
+    expect(fmtDay('2026-12-15T23:59:00Z')).toBe('15 Dec 2026')
+    expect(fmtDay('2026-12-15')).toBe('15 Dec 2026')
   })
 })
 

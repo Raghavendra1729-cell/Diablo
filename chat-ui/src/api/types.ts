@@ -27,6 +27,14 @@ export interface BookingDetails {
 // What the backend says a reply is (docs/API.md, the done event).
 export type ReplyKind = 'answer' | 'private' | 'not_covered' | 'off_topic'
 
+// Measured on the server, in ms. firstToken and total count from the request; firstToken is null when the
+// model was not called, and search is 0 when nothing was searched.
+export interface AnswerTiming {
+  search: number
+  firstToken: number | null
+  total: number
+}
+
 export interface ChatResult {
   response: string
   kind: ReplyKind
@@ -34,6 +42,10 @@ export interface ChatResult {
   bookingConfirmed: boolean
   bookingDetails: BookingDetails | null
   truncated: boolean
+  timing: AnswerTiming | null
+  tools: string[]
+  // How many repositories the search looked in; null when there was no search.
+  searchedRepos: number | null
 }
 
 export interface HistoryItem {
@@ -67,6 +79,9 @@ export interface TraceChunk {
   end_line: number
   score: number
   rank: number
+  // Missing on traces from before these were stored.
+  kind?: SourceKind
+  used?: boolean
 }
 
 export interface Trace {
@@ -74,7 +89,11 @@ export interface Trace {
   channel: string
   created_at: string
   stages: { name: string; ms: number }[]
+  // Finer times inside a stage; empty on older traces.
+  parts: { name: string; ms: number; part_of: string }[]
+  total_ms?: number | null
   chunks: TraceChunk[]
+  tools: { name: string; ok: boolean; ms: number }[]
   provider: 'gateway' | 'direct' | null
   fallback: boolean
 }
@@ -123,7 +142,15 @@ export interface ServiceStatus {
     fallbacks_24h: number | null
     errors_24h?: { model_unavailable?: number; model_busy?: number; rate_limited?: number } | null
   }
-  features: { booking: boolean; voice: boolean; voice_number?: string | null }
+  features: { booking: boolean; voice: boolean; voice_number?: string | null; live_metrics_url?: string }
+  // What the charts draw. Optional so an older backend still renders.
+  history?: {
+    kept_days: number
+    // The last UTC days, oldest first.
+    answers_by_day: { day: string; answers: number }[] | null
+    // Answers that took 0 to 1 s, 1 to 2 s and so on; the last number is everything slower.
+    answers_by_second: number[] | null
+  }
   // New in the live-data release. Optional so an older backend still renders.
   usage?: { answers_24h: number | null; answers_7d: number | null; answers_total: number | null } | null
   tools?: {

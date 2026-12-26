@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import ChatPage from '@/pages/ChatPage'
 import { frame, sseBody } from './helpers'
 
@@ -19,7 +20,7 @@ describe('ChatPage live region', () => {
         url.includes('/v1/chat/stream') ? new Response(stream, { status: 200 }) : new Response('{}', { status: 500 }),
       ),
     )
-    const { container } = render(<ChatPage />)
+    const { container } = render(<ChatPage />, { wrapper: MemoryRouter })
     const box = screen.getByLabelText('Message')
     fireEvent.change(box, { target: { value: 'What did he build?' } })
     fireEvent.keyDown(box, { key: 'Enter' })
@@ -39,7 +40,7 @@ describe('ChatPage side panel', () => {
       url.includes('/v1/chat/stream') ? new Response(stream, { status: 200 }) : new Response('{}', { status: 500 }),
     )
     vi.stubGlobal('fetch', fetchMock)
-    render(<ChatPage />)
+    render(<ChatPage />, { wrapper: MemoryRouter })
     fireEvent.click(screen.getAllByRole('button', { name: 'What is he building right now?' })[0]!)
     await screen.findByText('He is building Diablo.')
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/v1/chat/stream'))!

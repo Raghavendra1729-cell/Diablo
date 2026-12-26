@@ -1,7 +1,9 @@
+import { lazy } from 'react'
 import { Route, Routes } from 'react-router'
 import Layout from './components/Layout'
 import ChatPage from './pages/ChatPage'
-import StatusPage from './pages/StatusPage'
+
+const StatusPage = lazy(() => import('./pages/StatusPage'))
 
 export default function App() {
   return (

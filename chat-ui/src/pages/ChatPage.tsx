@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
 import { Composer, COMPOSER_ID } from '@/components/chat/Composer'
 import { EmptyState } from '@/components/chat/EmptyState'
 import { AssistantMessage } from '@/components/chat/AssistantMessage'
+import { preloadMarkdown } from '@/components/chat/LazyMarkdown'
 import { UserMessage } from '@/components/chat/UserMessage'
 import { Sheet } from '@/components/Sheet'
 import { usePanel } from '@/components/panel/PanelContext'
 import { SidePanel } from '@/components/panel/SidePanel'
-import { TraceDrawer } from '@/components/trace/TraceDrawer'
 import { useChatStream } from '@/hooks/useChatStream'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -16,6 +16,8 @@ import { useStatusReport } from '@/hooks/useStatusReport'
 import { announcementFor } from '@/lib/chatMessage'
 import { suggestionsFor } from '@/lib/suggestions'
 import { chatTitle } from '@/lib/titles'
+
+const TraceDrawer = lazy(() => import('@/components/trace/TraceDrawer').then((m) => ({ default: m.TraceDrawer })))
 
 const footerButton = 'min-h-8 cursor-pointer rounded-control px-2 text-xs text-muted hover:text-ink first:-ml-2'
 
@@ -39,6 +41,12 @@ export default function ChatPage() {
     const el = scroller.current
     if (el && pinned.current && messages.length > 0) el.scrollTop = el.scrollHeight
   }, [messages, stage])
+
+  // Fetched while the visitor reads the first screen, so it is there before the first answer.
+  useEffect(() => {
+    const timer = setTimeout(preloadMarkdown, 1000)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Content also grows without a new message (sources fading in, fonts loading).
   useEffect(() => {
@@ -186,7 +194,11 @@ export default function ChatPage() {
           {panel(false)}
         </Sheet>
       )}
-      {traceId && <TraceDrawer key={traceId} requestId={traceId} onClose={closeTrace} />}
+      {traceId && (
+        <Suspense>
+          <TraceDrawer key={traceId} requestId={traceId} onClose={closeTrace} />
+        </Suspense>
+      )}
     </>
   )
 }
