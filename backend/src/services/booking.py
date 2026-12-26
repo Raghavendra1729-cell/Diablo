@@ -7,7 +7,7 @@ from src.config import settings
 from src.llm.schemas import BookMeetingCall
 from src.schemas import BookingUI, ChatResponse
 from src.tools.base import ToolResult
-from src.tools.calendar_tools import check_availability, today_ist
+from src.tools.calendar_tools import check_availability, spoken_day, today_ist
 
 _YES = (
     r"yes|yeah|yep|yup|sure|ok(?:ay)?|please(?:\s+do)?|do\s+it|book\s+it|go\s+ahead|confirm(?:ed)?"
@@ -22,6 +22,7 @@ _BOOKING_INTENT = re.compile(
 )
 _ISO_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}\b")
 ASKED_TTL_S = 900
+PLAIN_WISH_MAX_WORDS = 12
 MAX_ASKED = 1000
 
 _asked: OrderedDict[tuple, float] = OrderedDict()
@@ -81,6 +82,22 @@ def needs_calendar_ui(user_message: str, channel: str) -> bool:
         and bool(_BOOKING_INTENT.search(user_message))
         and not bool(_ISO_DATE.search(user_message))
     )
+
+
+def is_plain_wish(user_message: str) -> bool:
+    """ "I'd like to book a call": nothing to answer but the free day. A message with a number in it (a time, a
+    date) or a longer one may ask for more, so the model answers those."""
+    return (
+        bool(_BOOKING_INTENT.search(user_message))
+        and len(user_message.split()) <= PLAIN_WISH_MAX_WORDS
+        and not re.search(r"\d", user_message)
+    )
+
+
+def pick_a_time(asked_day: str, free_day: str) -> str:
+    if free_day == asked_day:
+        return f"{spoken_day(free_day)} has free times. Pick one below."
+    return f"{spoken_day(asked_day)} has no free times. The next free day is {spoken_day(free_day)}. Pick a time below."
 
 
 def confirmation_message(call: BookMeetingCall) -> str:

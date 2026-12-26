@@ -14,6 +14,7 @@ from src.retrieval.citations import backing
 from src.retrieval.retriever import RetrievedChunk
 from src.schemas import ChatRequest
 from src.services import booking, chat_service
+from src.tools import calendar_tools
 from src.utils.guardrails import GUARDRAIL_RESPONSE, PRIVATE_RESPONSE, UNKNOWN_RESPONSE
 from tests.conftest import (
     CONTEXT_CHUNK,
@@ -317,11 +318,45 @@ def test_a_full_day_shows_the_next_free_day_in_the_widget_and_to_the_model(clien
     )
     model.says(tool_reply(CHECK_CALL), f"Nothing on {DAY}, but {next_day} is open.")
 
-    _, events = stream_events(client, "I'd like to book a call with him")
+    _, events = stream_events(client, f"Is he free on {DAY}?")
 
     assert done_event(events)["ui"] == {"type": "booking", "date": next_day, "slots": ["10:00"]}
     told = model.requests[1]["messages"][-1]["content"]
     assert f"No free slots on {DAY}" in told and f"[AVAILABILITY RESULTS for {next_day}]:\n10:00" in told
+
+
+@pytest.mark.parametrize("free_day, moved", [(DAY, False), (day_in(9), True)])
+def test_a_plain_wish_to_book_gets_one_short_reply_without_a_second_model_call(
+    client, model, cal_slots, free_day, moved
+):
+    found = httpx.Response(200, json=slots_body(free_day, ("04:30", "05:00")))
+    cal_slots.mock(side_effect=[httpx.Response(200, json={"data": {}}), found] if moved else [found])
+    model.says(tool_reply(CHECK_CALL))
+
+    _, events = stream_events(client, "I'd like to book a call with him")
+
+    done = done_event(events)
+    full = f"{calendar_tools.spoken_day(DAY)} has no free times. The next free day is " if moved else ""
+    assert done["response"] == (
+        f"{full}{calendar_tools.spoken_day(free_day)}. Pick a time below."
+        if moved
+        else f"{calendar_tools.spoken_day(free_day)} has free times. Pick one below."
+    )
+    assert tokens(events) == done["response"]
+    assert done["ui"] == {"type": "booking", "date": free_day, "slots": ["10:00", "10:30"]}
+    assert model.calls == 1
+
+
+@pytest.mark.parametrize("message", ["Can I book a call at 4 pm?", f"What is free on {DAY}?"])
+def test_a_question_about_a_time_still_goes_to_the_model_with_every_slot(client, model, cal_slots, message):
+    cal_slots.mock(return_value=httpx.Response(200, json=SLOTS_BODY))
+    model.says(tool_reply(CHECK_CALL), "Yes, 11:00 is free.")
+
+    _, events = stream_events(client, message)
+
+    assert done_event(events)["response"] == "Yes, 11:00 is free."
+    told = model.requests[1]["messages"][-1]["content"]
+    assert "10:00, 11:00" in told and "do not list the times" in told and calendar_tools.spoken_day(DAY) in told
 
 
 def test_check_availability_calls_cal_with_event_type_and_day_window(client, model, cal_slots):

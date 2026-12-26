@@ -7,6 +7,8 @@ import httpx
 from src.config import settings
 from src.services import status_service
 from src.tools import calendar_tools
+from src.tools.base import ToolResult
+from src.tools.tool_executor import TOOLS
 from tests.dates import DAY, day_in, slots_body
 
 SLOTS_BODY = slots_body(DAY, ("04:30", "05:00"))
@@ -220,3 +222,14 @@ def test_a_failed_look_ahead_still_says_the_day_is_full(cal_slots):
     cal_slots.mock(side_effect=[httpx.Response(200, json={"data": {}}), httpx.Response(500)])
     result = asyncio.run(calendar_tools.check_availability_from(DAY))
     assert result.success and (result.data["date"], result.data["slots"]) == (DAY, [])
+
+
+def test_a_day_is_written_the_way_people_say_it():
+    assert calendar_tools.spoken_day("2026-12-27") == "Sunday 27 December"
+    assert calendar_tools.spoken_day("2027-01-03") == "Sunday 3 January"
+
+
+def test_the_phone_gets_the_slots_without_the_note_about_the_page():
+    result = ToolResult(success=True, data={"date": DAY, "slots": ["10:00"], "count": 1}, message="")
+    text = TOOLS["check_availability"].result_text(result, {"date": DAY}, "voice")
+    assert text == f"[AVAILABILITY RESULTS for {DAY}]:\n10:00 AM"

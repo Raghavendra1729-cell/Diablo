@@ -17,7 +17,7 @@ from src.llm.schemas import (
 )
 from src.retrieval import code_reader
 from src.tools.base import ToolResult
-from src.tools.calendar_tools import book_slot, check_availability_from, format_voice_slots
+from src.tools.calendar_tools import book_slot, check_availability_from, format_voice_slots, spoken_day
 from src.tools.cp_tools import get_cp_profiles
 from src.tools.github_tools import get_repo_activity, list_my_repos
 
@@ -39,6 +39,13 @@ class Tool:
     result_text: Callable[[ToolResult, dict, str], str] = lambda result, arguments, channel: result.message
 
 
+# A list of twenty times in the reply only repeats the buttons, and it took the model seconds to write.
+_SHOWN_AS_BUTTONS = (
+    "The page shows these times as buttons under your reply. Answer in one or two short sentences, call the day "
+    "{day}, and do not list the times."
+)
+
+
 def _availability_text(result: ToolResult, arguments: dict, channel: str) -> str:
     if not result.success:
         return f"[AVAILABILITY ERROR]: {result.message}"
@@ -52,7 +59,10 @@ def _availability_text(result: ToolResult, arguments: dict, channel: str) -> str
         if day == arguments["date"]
         else f"No free slots on {arguments['date']}. The next day with free slots is {day}.\n"
     )
-    return f"{full}[AVAILABILITY RESULTS for {day}]:\n{listed}"
+    text = f"{full}[AVAILABILITY RESULTS for {day}]:\n{listed}"
+    if slots and channel == "web":
+        text += "\n" + _SHOWN_AS_BUTTONS.format(day=spoken_day(day))
+    return text
 
 
 async def _read_file(repo: str, path: str, start_line: int) -> ToolResult:

@@ -359,6 +359,10 @@ async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock:
         if attempt == MAX_MODEL_CALLS:
             break
         result_text, ui, chunk = await _run_read_tool(tool, ctx.channel, clock, prep.tools)
+        if ctx.channel == "web" and ui and ui["slots"] and booking.is_plain_wish(prep.question):
+            speaker.next_turn()
+            await speaker.say(booking.pick_a_time(tool.arguments.date, ui["date"]))
+            return ChatResponse(response=speaker.text, ui=ui)
         if chunk is not None:
             prep.chunks.append(chunk)
         called = f"{turn.prose}\n{turn.tool_text}".strip()

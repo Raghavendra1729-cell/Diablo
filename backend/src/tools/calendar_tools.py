@@ -51,6 +51,11 @@ def today_ist() -> Date:
     return datetime.now(IST).date()
 
 
+def spoken_day(iso_day: str) -> str:
+    """'2026-12-27' becomes 'Sunday 27 December'."""
+    return Date.fromisoformat(iso_day).strftime("%A %-d %B")
+
+
 def format_voice_slots(slots: list[str]) -> str:
     """'04:30, 05:00' becomes '4:30 AM, 5:00 AM' so text to speech reads it well."""
     nice = []
