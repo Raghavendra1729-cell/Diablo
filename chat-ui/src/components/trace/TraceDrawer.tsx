@@ -26,8 +26,8 @@ export function TraceDrawer({ requestId, onClose }: { requestId: string; onClose
   return (
     <Sheet title="How this was answered" onClose={onClose}>
       {state.kind === 'loading' && <p className="text-sm text-muted">Loading</p>}
-      {state.kind === 'missing' && <p className="text-sm text-ink">No trace was found for this answer.</p>}
-      {state.kind === 'failed' && <p className="text-sm text-danger">The trace could not be loaded.</p>}
+      {state.kind === 'missing' && <p className="text-sm text-ink">No details are stored for this answer.</p>}
+      {state.kind === 'failed' && <p className="text-sm text-danger">The details could not be loaded. Close this and try again.</p>}
       {state.kind === 'ready' && <TraceBody trace={state.trace} />}
     </Sheet>
   )

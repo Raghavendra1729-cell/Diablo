@@ -40,7 +40,7 @@ export function Passages({ chunks }: { chunks: TraceChunk[] }) {
     <section>
       <h3 className="mb-1 text-sm font-semibold text-ink">What the search found</h3>
       {chunks.length === 0 ? (
-        <p className="text-muted">Nothing was searched or found for this answer.</p>
+        <p className="text-muted">Either no search was needed for this answer, or it found nothing.</p>
       ) : (
         <>
           <p className="mb-1 text-muted">

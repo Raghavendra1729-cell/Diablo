@@ -13,7 +13,7 @@ describe('TraceDrawer', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ detail: 'not found' }), { status: 404 })))
     const onClose = vi.fn()
     render(<TraceDrawer requestId="req_x" onClose={onClose} />)
-    await screen.findByText('No trace was found for this answer.')
+    await screen.findByText('No details are stored for this answer.')
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(onClose).toHaveBeenCalledTimes(1)
   })

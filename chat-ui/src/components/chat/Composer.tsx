@@ -67,7 +67,7 @@ export function Composer({ streaming, waking = false, unreachable = false, onSen
             maxLength={2000}
             rows={1}
             enterKeyHint="send"
-            placeholder="Ask about his projects, skills or studies"
+            placeholder="Ask about Linga's projects, skills or studies"
             aria-label="Message"
             aria-describedby="composer-hint"
             className="min-w-0 flex-1 resize-none bg-transparent py-2 text-base text-ink placeholder:text-muted focus:outline-none!"

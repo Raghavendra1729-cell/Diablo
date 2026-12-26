@@ -26,7 +26,7 @@ export function HowItFits({ status }: { status: ServiceStatus | null }) {
   return (
     <section aria-labelledby="fits" className="py-10">
       <h2 id="fits" className="mb-5 text-base font-semibold text-ink">
-        The way one question goes
+        How it fits together
       </h2>
       <ol className="grid lg:grid-cols-4">
         <Step name="You" links={<Link to="/" className="rounded-control text-accent underline underline-offset-2">Ask something</Link>}>
@@ -52,7 +52,7 @@ export function HowItFits({ status }: { status: ServiceStatus | null }) {
         </Step>
       </ol>
       <p className="mt-6 max-w-[68ch] text-sm text-muted">
-        There is a third project, <ExternalLink href={LINKS.sastaCode}>Sasta Ollama</ExternalLink>, a model server. It runs only on his Mac, where it can take the
+        There is a third project, <ExternalLink href={LINKS.sastaCode}>Sasta Ollama</ExternalLink>, a model server. It runs only on Linga's Mac, where it can take the
         place of Hugging Face. It is not part of this site.
       </p>
     </section>

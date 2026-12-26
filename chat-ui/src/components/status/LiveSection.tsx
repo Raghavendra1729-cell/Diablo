@@ -13,14 +13,14 @@ function profileValue(p: LiveProfile): string {
 }
 
 function leadFor(live: LiveReport | null, failed: boolean): string {
-  if (!live) return failed ? 'The live sources could not be read right now.' : 'Reading the live sources.'
+  if (!live) return failed ? 'The public profiles could not be read right now.' : 'Reading the public profiles.'
   const push = live.github?.latest_push
-  return push ? `His latest push was to ${push.repo}, ${relativeTime(push.pushed_at)}.` : 'What Diablo reads from his public profiles.'
+  return push ? `Linga's latest push was to ${push.repo}, ${relativeTime(push.pushed_at)}.` : "What Diablo reads from Linga's public profiles."
 }
 
 export function LiveSection({ live, failed }: { live: LiveReport | null; failed: boolean }) {
   return (
-    <Section title="Live sources" lead={leadFor(live, failed)}>
+    <Section title="Public profiles" lead={leadFor(live, failed)}>
       {live && (
         <Rows>
           {live.cp.map((p) => (

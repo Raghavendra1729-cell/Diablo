@@ -13,9 +13,9 @@ interface Props {
 const Num = ({ children }: { children: ReactNode }) => <span className="font-mono text-ink">{children}</span>
 
 function searchFact(repos: number | null, sources: number): string | null {
-  const used = sources > 0 ? `used ${plural(sources, 'source')}` : null
-  if (repos === null) return used
-  return [`searched ${plural(repos, 'repo')}`, used].filter(Boolean).join(', ')
+  const cited = sources > 0 ? `cited ${plural(sources, 'source')}` : null
+  if (repos === null) return cited
+  return [`searched ${plural(repos, 'repo')}`, cited].filter(Boolean).join(', ')
 }
 
 // One quiet line under an answer: what was searched and how long it took. Every part comes from the done event of
@@ -32,7 +32,7 @@ export function AnswerFacts({ timing, searchedRepos, sources, tools = [] }: Prop
   else facts.push({ key: 'server', text: 'answered by the server, no model needed' })
   facts.push({ key: 'total', text: <>total <Num>{fmtDuration(total)}</Num></> })
   return (
-    <ul aria-label="How long this answer took" className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs leading-5 text-muted">
+    <ul aria-label="What this answer took" className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs leading-5 text-muted">
       {facts.map(({ key, text }) => (
         <li key={key} className="first-letter:uppercase">
           {text}

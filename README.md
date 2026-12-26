@@ -20,7 +20,7 @@ Open the live link and click one of the example questions on the right, or ask:
 ### Metrics, limits and timing
 
 - Under each answer there is a line with what was searched, the sources used, and the times: search, first word, total. "How this was answered" opens the time per step and every passage the search found, with its file and score, and marks the ones listed as sources.
-- The Metrics page (`/status`) starts with four numbers and the path of one question through Diablo, the gateway and the model. Below that are speed, usage, tools, search quality, the index and the providers. It counts answers, not visitors, and my own test questions are in there. Traces are deleted after 30 days, so no count goes back further.
+- The Metrics page (`/status`) starts with four numbers and the path of one question through Diablo, the gateway and the model. Below that are speed, usage, live lookups, search quality, how fresh the index is, the providers and my public profiles. It counts answers, not visitors, and my own test questions are in there. Traces are deleted after 30 days, so no count goes back further.
 - There are two limits: questions per minute for each visitor, and one token budget per day for the whole site. My gateway enforces both and does not tell Diablo how big they are, so the page explains them without a number. If you reach one, the chat keeps your question, counts down, and then lets you send it again.
 
 | Empty chat with the guide on the right | On a phone |

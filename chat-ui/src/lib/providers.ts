@@ -13,8 +13,9 @@ export const GATEWAY_STATE: Record<GatewayState, string> = {
 export const MODEL_PROVIDER = 'hf'
 
 // The gateway also lists the simulated providers of its own demo page. They never answer Diablo.
+export const isSimulated = (name: string) => name.startsWith('sim-')
+
 export function providerInfo(name: string): { label: string; how: string } {
   if (name === MODEL_PROVIDER) return { label: 'Hugging Face', how: 'The hosted model behind the answers. Up means the gateway would send it a question now.' }
-  if (name.startsWith('sim-')) return { label: name, how: "A simulated provider for the gateway's own demo page. It never answers Diablo." }
   return { label: name, how: 'Up means the gateway would send it a question now.' }
 }

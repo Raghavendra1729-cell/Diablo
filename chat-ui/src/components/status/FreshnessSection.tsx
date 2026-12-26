@@ -35,8 +35,8 @@ export function FreshnessSection({ status, index }: { status: ServiceStatus; ind
   const jobs = index?.jobs
   return (
     <Section
-      title="Index"
-      lead={push.p50 === null ? 'No push has been measured yet.' : `Half of his pushes can be searched within ${fmtSeconds(push.p50)}.`}
+      title="Freshness"
+      lead={push.p50 === null ? 'No push has been measured yet.' : `Half of Linga's pushes to GitHub can be searched within ${fmtSeconds(push.p50)}.`}
     >
       <Rows>
         <Metric label="Repositories indexed" value={count(repos)} empty={repos === null} mono />

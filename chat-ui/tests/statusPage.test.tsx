@@ -140,7 +140,7 @@ describe('sections', () => {
     const { container } = render(<ProvidersSection status={full} />)
     expect(screen.getByText('Hugging Face')).toBeTruthy()
     expect(screen.getByText('up, seen 1 h ago')).toBeTruthy()
-    expect(container.textContent).toContain('It never answers Diablo')
+    expect(container.textContent).toContain('never answer Diablo')
     expect(screen.getByText('7')).toBeTruthy()
   })
 
@@ -174,7 +174,7 @@ describe('how it fits', () => {
     const { container } = render(<HowItFits status={full} />, { wrapper: MemoryRouter })
     expect([...container.querySelectorAll('h3')].map((h) => h.textContent)).toEqual(['You', 'Diablo, version abc1234', 'LLM gateway, up', 'Hugging Face, up'])
     expect(screen.getByRole('link', { name: /^Open/ }).getAttribute('href')).toBe('https://gateway-raghav.duckdns.org')
-    expect(container.textContent).toContain('It runs only on his Mac')
+    expect(container.textContent).toContain('It runs only on Linga\'s Mac')
   })
 })
 
@@ -191,7 +191,7 @@ describe('live sources', () => {
 
   it('lists each source with its value, link and time', () => {
     render(<LiveSection live={live} failed={false} />)
-    expect(screen.getByText('His latest push was to llm-gateway, 3 h ago.')).toBeTruthy()
+    expect(screen.getByText("Linga's latest push was to llm-gateway, 3 h ago.")).toBeTruthy()
     expect(screen.getByRole('link', { name: /Codeforces/ }).getAttribute('href')).toBe('https://codeforces.com/profile/h')
     expect(screen.getByText('rating 1150, max 1190')).toBeTruthy()
     expect(screen.getByText('unavailable')).toBeTruthy()
@@ -200,7 +200,7 @@ describe('live sources', () => {
 
   it('says so when they could not be read', () => {
     render(<LiveSection live={null} failed />)
-    expect(screen.getByText('The live sources could not be read right now.')).toBeTruthy()
+    expect(screen.getByText('The public profiles could not be read right now.')).toBeTruthy()
   })
 })
 
@@ -218,7 +218,7 @@ describe('StatusPage', () => {
     render(<StatusPage />, { wrapper: MemoryRouter })
     expect(screen.getByText('Loading the numbers')).toBeTruthy()
     await screen.findByText('The numbers cannot be read right now.')
-    expect(screen.getByRole('heading', { name: 'The way one question goes' })).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'How it fits together' })).toBeTruthy()
     fetchMock.mockImplementation(serve(full))
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     await screen.findByText(/Updated \d+ seconds? ago/)
@@ -234,14 +234,14 @@ describe('StatusPage', () => {
     await screen.findByRole('heading', { name: 'Speed' })
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
-      'The way one question goes',
+      'How it fits together',
       'Speed',
       'Usage and limits',
-      'Tools',
+      'Live lookups',
       'Search quality',
-      'Index',
+      'Freshness',
       'Model providers',
-      'Live sources',
+      'Public profiles',
     ])
   })
 

@@ -18,7 +18,7 @@ export function QualitySection({ status }: { status: ServiceStatus }) {
       lead={e ? `For ${outOf(e.holdout_hit_rate, e.holdout_n)} test questions, search finds a right source. Code is harder: ${outOf(e.code_read_hit_rate, e.code_read_n)}.` : 'No test run is stored yet.'}
     >
       <p className="max-w-[60ch] text-sm text-muted">
-        These are small test sets that Linga wrote, not live traffic. They test search and tools, not how good the written answer is.
+        These are small test sets that Linga wrote, not live traffic. They test the search and the choice of a live lookup, not how good the written answer is.
       </p>
       <ul className="space-y-5">
         {e && (
@@ -39,7 +39,7 @@ export function QualitySection({ status }: { status: ServiceStatus }) {
         )}
         {t && (
           <Meter
-            label="The right tool is chosen"
+            label="The right live lookup is chosen"
             share={t.tool_selection_accuracy}
             value={fmtPercent(t.tool_selection_accuracy)}
             note={`${t.n} questions, ${fmtDay(t.run_at)}. They were written together with the tool router, so this shows it handles these phrasings, not every one.`}

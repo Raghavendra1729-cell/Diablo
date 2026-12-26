@@ -12,7 +12,7 @@ interface Props {
 }
 
 const CAN_DO: { icon: LucideIcon; text: string }[] = [
-  { icon: FileText, text: 'Answer questions about his resume, notes and projects.' },
+  { icon: FileText, text: "Answer questions about Linga's resume, notes and projects." },
   { icon: FolderGit2, text: 'Read his repositories and explain how a project works.' },
   { icon: Trophy, text: 'Look up his live coding ratings and recent submissions.' },
   { icon: GitCommitHorizontal, text: 'See what he pushed to GitHub lately.' },

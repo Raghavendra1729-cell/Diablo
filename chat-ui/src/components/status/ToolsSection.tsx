@@ -13,7 +13,7 @@ function leadFor(tools: ServiceStatus['tools']): string {
 export function ToolsSection({ status }: { status: ServiceStatus }) {
   const rows = status.tools?.by_tool ?? []
   return (
-    <Section title="Tools" lead={leadFor(status.tools)}>
+    <Section title="Live lookups" lead={leadFor(status.tools)}>
       <p className="max-w-[60ch] text-sm text-muted">
         For ratings, recent pushes and free calendar times Diablo asks the source while it answers, not its index.
       </p>
