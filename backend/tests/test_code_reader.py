@@ -223,6 +223,16 @@ def test_a_file_with_a_secret_is_not_kept(old_repo, http_mock):
     assert stored_sources() == {}
 
 
+def test_a_stored_text_is_checked_for_secrets_again_when_it_is_read(old_repo, http_mock):
+    """The filter may have learned a new pattern since the file was indexed."""
+    old_repo({"a.py": "x = 1\n"})
+    secret = "KEY = 'AKIAABCDEFGHIJKLMNOP'\n"
+    vector_store.keep_source(REPO, "a.py", SHA, secret)
+    serve(http_mock, "a.py", secret)
+    assert read("demo", "a.py").error == "the file matches the secrets filter"
+    assert question_read(card("a.py"), "what is the key") is None
+
+
 def test_missing_sources_are_filled_once(old_repo, http_mock):
     texts = {"a.py": numbered(10), "b.py": numbered(5), "README.md": "# Demo\n"}
     old_repo(texts)

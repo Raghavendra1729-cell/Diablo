@@ -49,7 +49,9 @@ async def _stored_text(repo: str, sha: str, path: str) -> str | None:
     if sha == LOCAL_SHA:
         return None
     try:
-        return await asyncio.to_thread(vector_store.stored_source, repo, path, sha)
+        text = await asyncio.to_thread(vector_store.stored_source, repo, path, sha)
+        # Checked again on every read: the filter may have learned a new pattern since the file was indexed.
+        return None if text is None or looks_like_secret(text) else text
     except Exception:
         logger.exception("could not look for the stored text of %s/%s", repo, path)
         return None
