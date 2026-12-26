@@ -57,6 +57,10 @@ By itself. When the app starts and then about once an hour (`REPO_DISCOVERY_EVER
 4. For each changed file, up to 8 at a time: a changed doc is split again, a changed or added source file gets a new card with its text, and a removed file loses its items. Then the repo card is rebuilt.
 5. The repo row gets the new commit and time. The job records how long it took from queued to done, which feeds `push_to_searchable_s` on the status page.
 
-GitHub does not redeliver a failed webhook by itself. So the hourly check also queues a `sweep` job for each indexed repo that was pushed after it was last indexed. A repo that is missing from my public list, and that GitHub answers 404 for, was deleted or made private: its items are deleted and it is switched off. To bring it back I enable it by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)). Any other answer from GitHub removes nothing. Nothing re-indexes everything on a timer.
+GitHub does not redeliver a failed webhook by itself. So the hourly check also queues a `sweep` job for each indexed repo that was pushed after it was last indexed. Nothing re-indexes everything on a timer.
+
+## When a repo becomes private or is deleted
+
+The index keeps file text, so such a repo has to leave it. The hourly check asks GitHub about each indexed repo that is no longer in my public list. If GitHub says `private`, or answers 404, everything stored for the repo is deleted (items, file text, repo card), the caches in memory are cleared and the repo is switched off. A rate limit, a server error or a timeout means "not known", and removes nothing. So a private repo is gone within about an hour, or within seconds if something is pushed to it, because every index job asks the same question before it reads a file. If GitHub cannot be reached, it takes until the next check that gets an answer. To bring a repo back I enable it by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)).
 
 Files that look like a secret by name or by content are never indexed or read ([DECISIONS.md](DECISIONS.md#secrets-are-not-indexed)).

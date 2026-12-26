@@ -1,6 +1,22 @@
+import httpx
+
 from src.db import jobs, repos
 from src.db.pool import get_pool
-from src.indexing import worker
+from src.indexing import github, worker
+
+
+class NotPublic(Exception):
+    pass
+
+
+async def _refuse_private(full_name: str) -> None:
+    """When GitHub cannot be asked the repo is accepted: the job checks again before it reads a file."""
+    try:
+        public = await github.is_public(full_name)
+    except (github.GitHubRateLimited, httpx.HTTPError, ValueError, KeyError):
+        return
+    if not public:
+        raise NotPublic(full_name)
 
 
 async def upsert_repo(
@@ -10,6 +26,8 @@ async def upsert_repo(
     third_party_paths: list[str] | None = None,
     own_work: bool = False,
 ) -> dict:
+    if enabled:
+        await _refuse_private(full_name)
     return await worker.upsert_repo(get_pool(), full_name, enabled, include_paths, third_party_paths, own_work)
 
 

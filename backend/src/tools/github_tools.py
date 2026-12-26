@@ -54,7 +54,9 @@ async def _fetch_repos() -> dict:
         data = await asyncio.wait_for(
             _get(f"/users/{owner}/repos", {"per_page": "100", "type": "owner", "sort": "pushed"}), live.SITE_TIMEOUT_S
         )
-        repos = sorted((_repo(r) for r in data), key=lambda r: r["pushed_at"] or "", reverse=True)
+        repos = sorted(
+            (_repo(r) for r in data if not r.get("private")), key=lambda r: r["pushed_at"] or "", reverse=True
+        )
         return {"ok": True, "repos": repos, "fetched_at": live.now_iso()}
     except Exception as e:
         logger.warning("live GitHub repo list unavailable: %s: %s", type(e).__name__, e)

@@ -12,8 +12,8 @@ from src.indexing import github, worker
 from src.llm.llm_client import CallContext
 from src.prompts.prompt_templates import build_system_prompt
 from src.schemas import ChatRequest
-from src.services import chat_service, status_service
-from src.tools import cp_tools, github_tools
+from src.services import admin_service, chat_service, status_service
+from src.tools import cp_tools, github_tools, live_common
 from src.retrieval.retriever import RetrievedChunk
 from tests.conftest import CONTEXT_CHUNK, tool_reply
 
@@ -602,6 +602,7 @@ def test_discovery_adds_only_new_non_fork_non_archived_repos_after_the_cutoff(mo
         listed(f"{OWNER}/Old", created="2025-01-01T00:00:00Z"),
         listed(f"{OWNER}/Forked", fork=True),
         listed(f"{OWNER}/Archived", archived=True),
+        {f"{OWNER}/hidden".lower(): {**listed(f"{OWNER}/Hidden")[f"{OWNER}/hidden".lower()], "private": True}},
     ):
         facts |= entry
     added = []
@@ -656,49 +657,136 @@ def test_a_repo_that_cannot_be_added_does_not_stop_the_others(monkeypatch):
 # repos that are no longer public
 
 
-def _reconcile_with(monkeypatch, status):
-    rows = [
-        {"id": 1, "full_name": f"{OWNER}/Listed", "indexed_sha": "a"},
-        {"id": 2, "full_name": f"{OWNER}/Missing", "indexed_sha": "a"},
-    ]
-    rules = {"include_paths": None, "third_party_paths": None, "own_work": False, "indexed_at": None}
-    rows = [{**r, **rules} for r in rows]
-    asked, removed = [], []
+RULES = {"include_paths": None, "third_party_paths": None, "own_work": False, "indexed_at": None}
+RATE_LIMIT = httpx.Response(403, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1"})
+PRIVATE = httpx.Response(200, json={"fork": False, "private": True})
+PUBLIC = httpx.Response(200, json={"fork": False, "private": False})
 
-    async def list_enabled(conn):
-        return rows
 
-    async def owner_repos(owner):
-        return listed(f"{OWNER}/Listed")
-
-    async def repo_facts(name):
-        asked.append(name)
-        if status == "network":
-            raise httpx.ConnectError("down")
-        if status != 200:
-            request = httpx.Request("GET", "https://api.github.com/repos/x/y")
-            raise httpx.HTTPStatusError("no", request=request, response=httpx.Response(status, request=request))
-        return {}
+@pytest.fixture
+def removed(monkeypatch):
+    names = []
 
     async def upsert_repo(pool, full_name, enabled, *rules):
-        removed.append((full_name, enabled))
+        assert enabled is False
+        names.append(full_name)
+
+    monkeypatch.setattr(worker, "upsert_repo", upsert_repo)
+    monkeypatch.setattr(github, "_owner_repos_cache", {})
+    monkeypatch.setattr(github, "_backoff", lambda attempt, error: 0)
+    return names
+
+
+def _answer(route, answer):
+    route.mock(side_effect=answer) if isinstance(answer, Exception) else route.mock(return_value=answer)
+
+
+def _reconcile(http_mock, monkeypatch, one_repo, whole_list=None):
+    async def list_enabled(conn):
+        return [{"id": i, "full_name": f"{OWNER}/{n}", "indexed_sha": "a", **RULES} for i, n in enumerate("AB")]
 
     monkeypatch.setattr(worker.repos, "list_enabled", list_enabled)
-    monkeypatch.setattr(github, "owner_repos", owner_repos)
-    monkeypatch.setattr(github, "repo_facts", repo_facts)
-    monkeypatch.setattr(worker, "upsert_repo", upsert_repo)
+    first = {"full_name": f"{OWNER}/A", "fork": False}
+    _answer(http_mock.get(f"{GH}/users/{OWNER}/repos"), whole_list or httpx.Response(200, json=[first]))
+    _answer(http_mock.get(f"{GH}/repos/{OWNER}/B"), one_repo)
     assert run(worker.reconcile(FakePool())) == 0
-    assert asked == [f"{OWNER}/Missing"]
-    return removed
 
 
-def test_a_repo_that_was_deleted_or_made_private_leaves_the_index(monkeypatch):
-    assert _reconcile_with(monkeypatch, 404) == [(f"{OWNER}/Missing", False)]
+@pytest.mark.parametrize("answer", [PRIVATE, httpx.Response(404)])
+def test_a_repo_that_was_made_private_or_deleted_is_removed(http_mock, monkeypatch, removed, answer):
+    _reconcile(http_mock, monkeypatch, answer)
+    assert removed == [f"{OWNER}/B"]
 
 
-@pytest.mark.parametrize("status", [200, 301, 401, 403, 500, "network"])
-def test_other_answers_from_github_remove_nothing(monkeypatch, status):
-    assert _reconcile_with(monkeypatch, status) == []
+@pytest.mark.parametrize("answer", [PUBLIC, RATE_LIMIT, httpx.Response(500), httpx.ReadTimeout("slow")])
+def test_any_other_answer_keeps_the_repo(http_mock, monkeypatch, removed, answer):
+    _reconcile(http_mock, monkeypatch, answer)
+    assert removed == []
+
+
+@pytest.mark.parametrize("answer", [RATE_LIMIT, httpx.Response(500), httpx.ReadTimeout("slow")])
+def test_a_failed_repo_list_removes_nothing(http_mock, monkeypatch, removed, answer):
+    _reconcile(http_mock, monkeypatch, httpx.Response(404), whole_list=answer)
+    assert removed == []
+
+
+def _one_job(http_mock, monkeypatch, answer):
+    """Runs one push job. No other GitHub route is mocked, so reading anything of the repo fails the test."""
+    failed = []
+
+    async def claim(pool):
+        return {"id": 1, "kind": "push", "attempts": 1}, {"full_name": f"{OWNER}/B", "indexed_sha": "a", **RULES}
+
+    async def fail(pool, job, repo, error):
+        failed.append(type(error).__name__)
+
+    monkeypatch.setattr(worker, "_claim", claim)
+    monkeypatch.setattr(worker, "_fail", fail)
+    _answer(http_mock.get(f"{GH}/repos/{OWNER}/B"), answer)
+    assert run(worker.process_one(FakePool())) is True
+    return failed
+
+
+@pytest.mark.parametrize("answer", [PRIVATE, httpx.Response(404)])
+def test_a_job_for_a_private_repo_reads_nothing_and_removes_it(http_mock, monkeypatch, removed, answer):
+    assert _one_job(http_mock, monkeypatch, answer) == ["NotPublic"]
+    assert removed == [f"{OWNER}/B"]
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"), [(RATE_LIMIT, "GitHubRateLimited"), (httpx.ReadTimeout("slow"), "ReadTimeout")]
+)
+def test_a_job_that_cannot_ask_is_tried_again_and_removes_nothing(http_mock, monkeypatch, removed, answer, error):
+    assert _one_job(http_mock, monkeypatch, answer) == [error]
+    assert removed == []
+
+
+def test_removing_a_repo_clears_its_points_and_the_caches(monkeypatch):
+    done = []
+
+    async def get(conn, name):
+        return {"full_name": f"{OWNER}/B", "enabled": True}
+
+    async def upsert(conn, *args):
+        return {"id": 1}
+
+    async def note(conn, *args):
+        done.append(args)
+
+    monkeypatch.setattr(worker.repos, "get", get)
+    monkeypatch.setattr(worker.repos, "upsert", upsert)
+    monkeypatch.setattr(worker.repos, "clear_indexed", note)
+    monkeypatch.setattr(worker.jobs, "cancel_queued", note)
+    monkeypatch.setattr(worker.vector_store, "delete_repo", lambda name: done.append(name))
+    files = {(f"{OWNER}/B", "s", "a.py"): ["secret"], (f"{OWNER}/A", "s", "a.py"): ["open"]}
+    monkeypatch.setattr(worker.code_reader, "_cache", worker.code_reader.OrderedDict(files))
+    monkeypatch.setattr(worker.retriever, "_repo_names_cache", (0.0, [f"{OWNER}/B"]))
+    run(worker.upsert_repo(FakePool(), f"{OWNER}/B", False, None))
+    assert f"{OWNER}/B" in done
+    assert list(worker.code_reader._cache) == [(f"{OWNER}/A", "s", "a.py")]
+    assert worker.retriever._repo_names_cache is None
+
+
+def test_the_live_tools_do_not_show_a_private_repo(http_mock):
+    hidden = {**REPOS[0], "name": "Hidden", "private": True}
+    http_mock.get(f"{GH}/users/{OWNER}/repos").respond(json=[hidden, *REPOS])
+    listed = run(github_tools.list_my_repos())
+    assert "Hidden" not in listed.message and listed.data["total_public"] == len(REPOS)
+    live_common.clear_cache()
+    assert "not one of his public repositories" in run(github_tools.get_repo_activity("Hidden")).message
+
+
+@pytest.mark.parametrize(("answer", "status"), [(PRIVATE, 409), (httpx.Response(404), 409), (PUBLIC, 200)])
+def test_admin_does_not_add_a_private_repo(client, http_mock, monkeypatch, answer, status):
+    async def upsert_repo(pool, full_name, enabled, *rules):
+        return {"full_name": full_name, "enabled": enabled, "include_paths": None}
+
+    monkeypatch.setattr(settings, "admin_key", "k" * 32)
+    monkeypatch.setattr(admin_service, "get_pool", FakePool)
+    monkeypatch.setattr(worker, "upsert_repo", upsert_repo)
+    http_mock.get(f"{GH}/repos/{OWNER}/B").mock(return_value=answer)
+    resp = client.post("/admin/repos", json={"full_name": f"{OWNER}/B"}, headers={"X-Admin-Key": "k" * 32})
+    assert resp.status_code == status
 
 
 # routed before the model

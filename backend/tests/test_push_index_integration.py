@@ -19,7 +19,7 @@ import main
 from src.config import settings
 from src.db import jobs
 from src.embeddings import embedder
-from src.indexing import worker
+from src.indexing import github, worker
 from src.retrieval import retriever
 from src.services import status_service
 from tests import pg as pgdb
@@ -96,11 +96,16 @@ def gh():
         yield FakeGitHub(mock)
 
 
+async def _public(repo):
+    return True
+
+
 @pytest.fixture
 def app(pg, monkeypatch):
     monkeypatch.setattr(settings, "github_webhook_secret", SECRET)
     monkeypatch.setattr(settings, "admin_key", ADMIN_KEY)
     monkeypatch.setattr(settings, "worker_enabled", False)
+    monkeypatch.setattr(github, "is_public", _public)
     monkeypatch.setattr(embedder, "get_embedder", lambda: None)
     monkeypatch.setattr(embedder, "get_sparse_embedder", lambda: None)
     monkeypatch.setattr(status_service, "EVAL_RESULT", Path(pgdb.__file__).with_name("no-such-eval.json"))

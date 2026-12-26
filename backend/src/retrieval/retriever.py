@@ -83,6 +83,11 @@ def repo_names() -> list[str]:
     return _repo_names_cache[1]
 
 
+def forget_repo_names() -> None:
+    global _repo_names_cache
+    _repo_names_cache = None
+
+
 def known_repo_count() -> int | None:
     """How many repos the last search looked in, without asking Qdrant. None before the first look."""
     return len(_repo_names_cache[1]) if _repo_names_cache else None

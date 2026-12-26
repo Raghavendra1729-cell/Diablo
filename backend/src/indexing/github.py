@@ -149,6 +149,7 @@ def _facts(data: dict) -> dict:
         "description": data.get("description"),
         "fork": bool(data["fork"]),
         "archived": bool(data.get("archived")),
+        "private": bool(data.get("private")),
         "pushed_at": data.get("pushed_at"),
         "created_at": data.get("created_at"),
     }
@@ -156,6 +157,17 @@ def _facts(data: dict) -> dict:
 
 async def repo_facts(repo: str) -> dict:
     return _facts(await _get_json(f"{API}/repos/{repo}"))
+
+
+async def is_public(repo: str) -> bool:
+    """False when GitHub says private, or 404, which is what a token without access gets for a private or deleted repo.
+    Raises on anything else (rate limit, outage), so a caller cannot take "unknown" for an answer."""
+    try:
+        return not (await repo_facts(repo)).get("private")
+    except httpx.HTTPStatusError as e:
+        if e.response.status_code == 404:
+            return False
+        raise
 
 
 async def owner_repos(owner: str) -> dict[str, dict]:

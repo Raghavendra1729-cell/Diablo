@@ -30,6 +30,12 @@ STOP_WORDS = {"the", "and", "for", "how", "what", "does", "where", "which", "tha
 _cache: OrderedDict[tuple[str, str, str], list[str]] = OrderedDict()
 
 
+def forget(repo: str) -> None:
+    """Drops the files of a repo that left the index."""
+    for key in [k for k in _cache if k[0] == repo]:
+        del _cache[key]
+
+
 @dataclass
 class Refused:
     reason: str

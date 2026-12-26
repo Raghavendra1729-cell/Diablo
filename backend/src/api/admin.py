@@ -9,9 +9,12 @@ router = APIRouter(prefix="/admin", dependencies=[Depends(require_admin)])
 
 @router.post("/repos")
 async def upsert_repo(body: RepoUpsert):
-    repo = await admin_service.upsert_repo(
-        body.full_name, body.enabled, body.include_paths, body.third_party_paths, body.own_work
-    )
+    try:
+        repo = await admin_service.upsert_repo(
+            body.full_name, body.enabled, body.include_paths, body.third_party_paths, body.own_work
+        )
+    except admin_service.NotPublic:
+        raise HTTPException(409, "GitHub has no public repo with this name")
     return {k: repo[k] for k in ("full_name", "enabled", "include_paths")}
 
 

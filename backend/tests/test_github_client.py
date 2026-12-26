@@ -258,6 +258,7 @@ def test_repo_facts_asks_for_one_repo(http_mock):
     assert run(github.repo_facts("me/x")) == {
         "full_name": None,
         "archived": False,
+        "private": False,
         "description": "d",
         "fork": True,
         "pushed_at": "2026-01-01T00:00:00Z",
@@ -283,6 +284,7 @@ def test_owner_repos_gives_description_and_fork_flag_in_one_call(http_mock, fres
         "me/one": {
             "full_name": "me/One",
             "archived": False,
+            "private": False,
             "description": "first",
             "fork": False,
             "pushed_at": "2026-03-21T10:00:00Z",
@@ -291,6 +293,7 @@ def test_owner_repos_gives_description_and_fork_flag_in_one_call(http_mock, fres
         "me/two": {
             "full_name": "me/Two",
             "archived": False,
+            "private": False,
             "description": None,
             "fork": True,
             "pushed_at": None,
@@ -314,3 +317,31 @@ def test_owner_repos_rate_limit_raises(http_mock, fresh_owner_cache):
     http_mock.get(f"{API}/users/me/repos").respond(429, headers={"retry-after": "30"})
     with pytest.raises(GitHubRateLimited):
         run(github.owner_repos("me"))
+
+
+@pytest.mark.parametrize(
+    ("answer", "public"),
+    [
+        (httpx.Response(200, json={"fork": False, "private": False}), True),
+        (httpx.Response(200, json={"fork": False, "private": True}), False),
+        (httpx.Response(404), False),
+    ],
+)
+def test_a_repo_is_public_only_when_github_says_so(http_mock, answer, public):
+    http_mock.get(f"{API}/repos/me/x").mock(return_value=answer)
+    assert run(github.is_public("me/x")) is public
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [httpx.Response(403, headers={"x-ratelimit-remaining": "0", "x-ratelimit-reset": "1"}), httpx.Response(500), None],
+)
+def test_an_outage_is_not_an_answer_about_visibility(http_mock, monkeypatch, answer):
+    monkeypatch.setattr(github, "_backoff", lambda attempt, error: 0)
+    route = http_mock.get(f"{API}/repos/me/x")
+    if answer is None:
+        route.mock(side_effect=httpx.ReadTimeout("slow"))
+    else:
+        route.mock(return_value=answer)
+    with pytest.raises((GitHubRateLimited, httpx.HTTPError)):
+        run(github.is_public("me/x"))

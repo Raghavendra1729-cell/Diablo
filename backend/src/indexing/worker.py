@@ -4,7 +4,7 @@
 - Once an hour (REPO_DISCOVERY_EVERY_S) it polls GitHub for new public repos created after DISCOVER_REPOS_SINCE
   and adds them, because a personal account sends no event when a repo is created. In the same pass it queues a
   catch-up job for any indexed repo that was pushed to after it was last indexed, which covers a missed webhook,
-  and removes a repo that was deleted or made private.
+  and removes a repo that was deleted or made private. Every job checks that too before it reads a file.
 - Nothing re-indexes everything on a timer. A repo is indexed in full only when it is new, when its rules change,
   or when I ask by hand (POST /admin/reindex). A push only indexes the files that changed.
 - Webhooks are not registered here: the server token has no hook scope, so scripts/register_webhooks.py does it
@@ -25,7 +25,7 @@ from src.db import events, jobs, repos, traces
 from src.db.migrate import run_migrations
 from src.indexing import github
 from src.indexing.indexer import IndexResult, apply_changes, index_repo_full
-from src.retrieval import code_reader
+from src.retrieval import code_reader, retriever
 from src.vectordb import vector_store
 
 logger = logging.getLogger(__name__)
@@ -44,9 +44,16 @@ CLEANUP_EVERY_S = 86400
 RETENTION_DAYS = 30
 
 
+class NotPublic(Exception):
+    """The repo of a job was deleted or made private."""
+
+
 async def _run(job: dict, repo: dict) -> tuple[str, IndexResult]:
     """Indexes the head of the default branch as GitHub reports it now, whatever the job was queued for."""
     name = repo["full_name"]
+    # Every way in (push, sweep, discovery, admin) ends in a job, so this is where a private repo is stopped.
+    if not await github.is_public(name):
+        raise NotPublic(name)
     head = (await github.commit(name, "HEAD"))[0]
     rules = (repo["include_paths"], repo["third_party_paths"], repo["own_work"])
     await asyncio.to_thread(_ensure_collection)
@@ -137,6 +144,8 @@ async def process_one(pool: AsyncConnectionPool) -> bool:
         raise
     except Exception as e:
         logger.warning("index job %s for %s failed: %s", job["id"], repo["full_name"], e)
+        if isinstance(e, NotPublic):
+            await _remove(pool, repo)
         await _fail(pool, job, repo, e)
     else:
         await _succeed(pool, job, repo, head, result)
@@ -157,30 +166,24 @@ def _is_behind(repo: dict, info: dict | None) -> bool:
     return bool(pushed_at) and datetime.fromisoformat(pushed_at) > repo["indexed_at"]
 
 
-async def _is_gone(full_name: str) -> bool:
-    """Whether GitHub says there is no such public repo. Any other trouble counts as no, so an outage removes nothing."""
+async def _is_gone(repo: dict, known: dict[str, dict]) -> bool:
+    """Whether GitHub says the repo is not public. Not knowing counts as no, so an outage never empties the index."""
+    listed = known.get(repo["full_name"].lower())
+    if listed:
+        return bool(listed.get("private"))
     try:
-        await github.repo_facts(full_name)
-    except httpx.HTTPStatusError as e:
-        return e.response.status_code == 404
-    except (github.GitHubRateLimited, httpx.HTTPError):
+        return not await github.is_public(repo["full_name"])
+    except (github.GitHubRateLimited, httpx.HTTPError, ValueError, KeyError) as e:
+        logger.warning("could not check whether %s is still public: %s", repo["full_name"], type(e).__name__)
         return False
-    return False
 
 
-async def _drop_gone(pool: AsyncConnectionPool, enabled: list[dict], known: dict[str, dict]) -> list[dict]:
-    """Switches off the indexed repos that were deleted or made private, because their files are kept in the index and
-    would still be quoted. Returns the repos that stay."""
-    stay = []
-    for repo in enabled:
-        name = repo["full_name"]
-        listed = name.lower() in known or repo["indexed_sha"] is None
-        if listed or not await _is_gone(name):
-            stay.append(repo)
-            continue
-        logger.warning("%s is not public on GitHub any more, removing it from the index", name)
-        await upsert_repo(pool, name, False, repo["include_paths"], repo["third_party_paths"], repo["own_work"])
-    return stay
+async def _remove(pool: AsyncConnectionPool, repo: dict) -> None:
+    """Its files are kept in the index and would still be quoted, so all of it goes and the repo is switched off."""
+    logger.warning("%s is not public on GitHub, removing it from the index", repo["full_name"])
+    await upsert_repo(
+        pool, repo["full_name"], False, repo["include_paths"], repo["third_party_paths"], repo["own_work"]
+    )
 
 
 async def reconcile(pool: AsyncConnectionPool) -> int:
@@ -193,7 +196,13 @@ async def reconcile(pool: AsyncConnectionPool) -> int:
     except (github.GitHubRateLimited, httpx.HTTPError) as e:
         logger.warning("reconcile skipped: %s", e)
         return 0
-    enabled = await _drop_gone(pool, enabled, known)
+    stay = []
+    for repo in enabled:
+        if await _is_gone(repo, known):
+            await _remove(pool, repo)
+        else:
+            stay.append(repo)
+    enabled = stay
     behind = 0
     async with pool.connection() as conn:
         for repo in enabled:
@@ -230,6 +239,8 @@ async def upsert_repo(
             await jobs.cancel_queued(conn, repo["id"], "repo disabled")
             await asyncio.to_thread(vector_store.delete_repo, full_name)
             await repos.clear_indexed(conn, repo["id"])
+            code_reader.forget(full_name)
+            retriever.forget_repo_names()
         elif _needs_reindex(before, repo):
             await jobs.enqueue_full_once(conn, repo["id"])
     return repo
@@ -253,7 +264,7 @@ async def discover_repos(pool: AsyncConnectionPool) -> int:
         known = {name.lower() for name in await repos.all_names(conn)}
     added = 0
     for key, facts in listed.items():
-        if facts["fork"] or facts.get("archived") or key in known:
+        if facts["fork"] or facts.get("archived") or facts.get("private") or key in known:
             continue
         if not _created_after(facts, settings.discover_repos_since):
             continue

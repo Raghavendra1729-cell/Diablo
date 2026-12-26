@@ -181,11 +181,11 @@ For each enabled repo `full_name, indexed_sha, indexed_at, status` from Postgres
 
 ## Admin
 
-All under `/admin`, header `X-Admin-Key` (or `Authorization: Bearer <ADMIN_KEY>`; `METRICS_TOKEN` is not accepted here). With no `ADMIN_KEY` set, or one shorter than 32 characters, the routes return 404; a wrong key is 401. None of them calls GitHub.
+All under `/admin`, header `X-Admin-Key` (or `Authorization: Bearer <ADMIN_KEY>`; `METRICS_TOKEN` is not accepted here). With no `ADMIN_KEY` set, or one shorter than 32 characters, the routes return 404; a wrong key is 401. Only adding or enabling a repo asks GitHub something: whether the repo is public.
 
 | Route | Body | What it does |
 |---|---|---|
-| `POST /admin/repos` | `{"full_name": "owner/name", "enabled": true, "include_paths": null, "third_party_paths": null, "own_work": false}` | Add or update a repo. Returns `{full_name, enabled, include_paths}`. Enabling a repo or changing its rules queues one full job; disabling it deletes its points, cancels its queued jobs and clears its indexed sha |
+| `POST /admin/repos` | `{"full_name": "owner/name", "enabled": true, "include_paths": null, "third_party_paths": null, "own_work": false}` | Add or update a repo. Returns `{full_name, enabled, include_paths}`, or 409 when GitHub says the repo is private or does not exist. Enabling a repo or changing its rules queues one full job; disabling it deletes its points, cancels its queued jobs and clears its indexed sha |
 | `POST /admin/reindex` | `{"repo": "owner/name"}` | Queue a full index (or return the full job already queued) as `{"job_id": 12}`; 404 for an unknown repo |
 | `GET /admin/jobs?status=failed` | | Optional `status` filter. Last 100 jobs: `id, repo, kind, status, attempts, error, created_at, finished_at`. `kind` is `push`, `full` or `sweep` |
 | `POST /admin/jobs/{id}/retry` | | Requeue a failed job: 200 `{"job_id", "status": "queued"}`, or 409 `Only a failed job can be retried`. The job indexes the current head, so it cannot wind the index back |
