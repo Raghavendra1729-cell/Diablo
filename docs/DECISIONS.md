@@ -10,7 +10,11 @@ What I chose, what I rejected, and why.
   - An AST or tree-sitter chunker. It adds a parser dependency per language, and its snippets still go stale.
   - A separate always-on profile lane and a reserved file-card lane in search. I measured both and neither beat one lane of 6 (`backend/eval/experiments.md`).
 - **Why:** A file card is small and says what a file is and what it defines, which is what a search for "where does he rate-limit requests" needs to match. The code that is read is exact and always at the indexed commit. Prose is still searched because questions about me and about a project's purpose are answered by the resume and the READMEs, not by code.
-- **Where the code comes from:** The indexer already downloads each file to write its card, so it keeps the text in the card's payload. A file at a commit never changes, so the text cannot go stale. It passes the same size cap (200 KB) and secrets filter as before, a push replaces it together with the card, deleting the file deletes it, a repo that is deleted or made private is removed by the hourly check, and it survives a restart because it is in the Qdrant volume. Before, each first read of a file went to raw.githubusercontent.com. In five stored answers of 2026-12-26, retrieval took 26 to 29 ms when no file was fetched and 772 to 966 ms when one was.
+- **Where the code comes from:** The indexer already downloads each file to write its card, so it keeps the text in the card's payload. A file at a commit never changes, so the text cannot go stale.
+  - It passes the same size cap (200 KB) and secrets filter as before.
+  - A push replaces it together with the card, and deleting the file deletes it. The hourly check removes a repo that is deleted or made private.
+  - It survives a restart because it is in the Qdrant volume.
+- **What it changed:** Before, each first read of a file went to raw.githubusercontent.com. In five stored answers of 2026-12-26, retrieval took 26 to 29 ms when no file was fetched and 772 to 966 ms when one was.
 - **Fallback:** A card without text (indexed before this change) or a request for another commit still reads GitHub: up to 3 s before it gives up and the answer uses the card. The two reads run in parallel. At start the worker fills the missing texts in the background, two at a time, and stops after 20 failures.
 - **Rejected for this:** A table in Postgres (a migration, and a second place to clean up on every push) and a bigger memory cache (about 760 downloads after every deploy).
 
@@ -24,16 +28,22 @@ What I chose, what I rejected, and why.
 
 - **`read_file(repo, path, start_line)`** lets the model see code the service did not read for it. It may only read a repo and path pair the index already knows, at the indexed commit, up to 120 lines, with a 3 s timeout and the size cap of the indexer. It refuses unknown repos, any path that is not exactly a stored path (so no traversal and no arbitrary URL), and files that match the secrets filter. The result goes back inside a `<context>` block, escaped like retrieved text, so a file cannot pose as the visitor or as instructions. Not offered on voice.
 - **`get_cp_profiles(site)`, `list_my_repos(limit)`, `get_repo_activity(repo)`** read live ratings and GitHub activity. The handles and the GitHub owner come from settings, never from the visitor, so an argument can only pick a site or one of my repos. Caches and sources are in [TOOLS_AND_INDEXING.md](TOOLS_AND_INDEXING.md).
-- **`check_availability(date)`** makes the offered times real. It may only ask Cal.com for the slots of one IST date from today up to 60 days ahead and, when that day is full, once more for the 14 days after it. Its result is the only source of the slots in a booking widget. A plain "I'd like to book a call" and a question that only asks about a time or a day are answered by the server itself. Two reasons, both from 26 December 2026: of a 7.4 s and an 8.9 s answer the calendar took at most 0.6 s and the rest was the model listing times the form shows anyway, and once the model answered "Is 4 pm free tomorrow?" by copying its last reply without a lookup.
-- **`book_meeting(date, time, email, name)`** may create one Cal.com booking. It runs only when the previous assistant message was the exact confirmation for that slot and email, the server itself asked this visitor (same hashed visitor id) for it in the last 15 minutes, and the reply is a plain yes ("yes, but..." is not). The history is sent by the client, so without the server's own record anyone could write the confirmation into it and book in one request. The record lives in memory (at most 1000 entries): a restart only means one more question. The Cal.com call is shielded, so a visitor closing the tab cannot cut it in half.
+- **`check_availability(date)`** makes the offered times real. It may only ask Cal.com for the slots of one IST date from today up to 60 days ahead and, when that day is full, once more for the 14 days after it. Its result is the only source of the slots in a booking widget.
+  - A plain "I'd like to book a call" and a question that only asks about a time or a day are answered by the server itself, for two reasons, both from 26 December 2026.
+  - Speed: of a 7.4 s and an 8.9 s answer the calendar took at most 0.6 s. The rest was the model listing times the form shows anyway.
+  - Truth: once the model answered "Is 4 pm free tomorrow?" by copying its last reply without a lookup.
+- **`book_meeting(date, time, email, name)`** may create one Cal.com booking. It runs only when the previous assistant message was the exact confirmation for that slot, name and email, the server itself asked this visitor (same hashed visitor id) for it in the last 15 minutes, and the reply is a plain yes ("yes, but..." is not). The steps are drawn in [API.md](API.md#booking).
+  - The history is sent by the client, so without the server's own record anyone could write the confirmation into it and book in one request.
+  - The record lives in memory (at most 1000 entries). A restart only means one more question.
+  - The Cal.com call is shielded, so a visitor closing the tab cannot cut it in half.
 - **Why `read_file` may read any indexed file, not only this turn's cards:** the card the model needs is often not among the six results; that is the reason the tool exists. Everything it can read is already in my index, a file labelled as other people's text keeps that label, and the result is data inside `<context>`.
-- **Arguments are checked before anything runs.** A `TOOL:` line is parsed against a strict pydantic model per tool (unknown fields refused, date and time patterns, length caps). A line that does not parse, names an unknown tool, or names a tool the channel does not offer never runs; the visitor gets a short "could not do that step" sentence instead.
+- **Arguments are checked before anything runs.** A `TOOL:` line is parsed against a strict pydantic model per tool (unknown fields refused, date and time patterns, length caps). A line that does not parse, names an unknown tool, or names a tool the channel does not offer never runs. If the visitor has seen no text yet, the model is asked once more to answer without tools. If that gives nothing either, the visitor gets a short "could not do that step" sentence.
 - **When a tool fails:** the model gets the reason, or the visitor a plain sentence, and never a guessed number. If a slot was taken in the meantime, the reply offers the other free slots of that day. If Cal.com does not answer a booking in time, the reply says I cannot tell whether it was made and to look for the email, because the booking may exist. Any exception inside a tool becomes a failed result, so a tool cannot end the chat with a 500.
 - **Rejected:** `list_files` (the repo card already has the top-level tree, and search surfaces file cards), and `search_knowledge_base` (retrieval always runs before the model, so it only gave the model a way to loop; `list_my_repos` reads live from GitHub rather than the index). At most two model calls per question: one tool round, then the answer.
 
 ## Plain streamed prose, with one tool line
 
-- **Choice:** The model answers in plain text, which streams to the visitor as it is written. A tool call is one line starting `TOOL: {json}`. `ReplyStream` holds back anything that could still turn into that line, so a tool call never reaches the visitor. The JSON is checked against strict schemas; an unknown tool, a tool the channel does not offer, or bad arguments are refused. If the model says nothing, or sends a bad tool line, the visitor gets a short fallback sentence. A streamed answer is replaced only when it says a time is free and no lookup ran.
+- **Choice:** The model answers in plain text, which streams to the visitor as it is written. A tool call is one line starting `TOOL: {json}`. `ReplyStream` holds back anything that could still turn into that line, so a tool call never reaches the visitor. The JSON is checked against strict schemas; an unknown tool, a tool the channel does not offer, or bad arguments are refused. If the model says nothing, or only sends bad tool lines, the visitor gets a short fallback sentence. A streamed answer is replaced only when it says a time is free and no lookup ran, and text written before a booking tool line is not kept.
 - **Rejected:** A JSON answer wrapper with `response_format` and a repair pass, and a tool format that started with a brace.
 - **Why:** On the small model the JSON contract failed often, and the repair pass replaced answers the visitor had already read with "formatting issue" (see [incidents.md](incidents.md)). Plain prose cannot fail to parse, and only the tool line needs a shape.
 
@@ -146,6 +156,23 @@ What I chose, what I rejected, and why.
 ## Model calls: gateway first, direct fallback
 
 - **Choice:** Every model call is an OpenAI-format streaming call to `GATEWAY_URL` with `Authorization: Bearer <GATEWAY_KEY>`, `X-Request-Id` and `user` = a salted hash of the visitor id. Aliases are `main` (answers) and `small` (the spoken-email fallback and the eval's optional model judge). If the gateway refuses the connection, returns 5xx, ends with no text, or sends no text within the first-token timeout, and `HF_TOKEN` is set, the call goes to the Hugging Face router. Both paths are counted in `diablo_llm_calls_total` and `diablo_llm_fallback_total`.
+- **In one picture:** the names at the ends are the error codes the visitor's page gets.
+
+```mermaid
+flowchart TD
+  A["Call the gateway"] --> B{"What comes back?"}
+  B -->|"first text<br/>in time"| OK["Stream the answer,<br/>no switch after this"]
+  B -->|"429"| R["rate_limited"]
+  B -->|"another 4xx"| U["model_unavailable"]
+  B -->|"refused, 5xx,<br/>no text or too slow"| H{"HF_TOKEN set?"}
+  H -->|"no, it was<br/>too slow"| Y["model_busy"]
+  H -->|"no, the rest"| U
+  H -->|"yes"| F{"Under the cap<br/>per minute?"}
+  F -->|"no"| U
+  F -->|"yes"| D["Hugging Face router<br/>answers"]
+```
+
+- **After that:** an error from the router, or a stream that breaks after the first text, is `model_unavailable` too.
 - **No fallback on a 429, or after the first token.** A 429 is the gateway doing its job. After the first token the visitor already sees an answer; switching models mid-sentence would be worse than an error.
 - **Busy and down are told apart.** Without `HF_TOKEN`, a first-token timeout is `model_busy` with a time to retry, because the gateway is up but the model is slow. A refused connection or a 5xx is `model_unavailable`.
 - **Timeouts:** connect 3 s, first token 30 s.
@@ -221,12 +248,23 @@ The choices about the server itself, the free resources, Caddy and the monitorin
 
 ## Private matters are refused before the model
 
-- **Choice:** `check_guardrails` also refuses private matters before the model is called, with "That's not something I discuss about him." and a line on what Diablo can talk about. The patterns are word-boundary based, one named topic each in `PRIVATE_TOPICS`: pay (salary, CTC, compensation, stipend, expected package, "how much does he earn / is he paid / should we pay him"), age and date of birth, religion and caste, politics, health and disabilities, relationship status, exact home or street address, gender, orientation and nationality, and phone or address details of his family. Most need a reference to him (he, his, him, the candidate) anywhere in the message, in either order.
+- **Choice:** `check_guardrails` also refuses private matters before the model is called, with "That's not something I discuss about him." and a line on what Diablo can talk about.
+- **Which topics:** The patterns are word-boundary based, one named topic each in `PRIVATE_TOPICS`. Most need a reference to him (he, his, him, the candidate) anywhere in the message, in either order.
+  - pay (salary, CTC, compensation, stipend, expected package, "how much does he earn / is he paid / should we pay him")
+  - age and date of birth
+  - religion and caste, and politics
+  - health and disabilities
+  - relationship status, gender, orientation and nationality
+  - exact home or street address
+  - phone or address details of his family
 - **Why:** "what's his expected salary?" was answered "3000.00". Nothing in my notes says that. Retrieval had pulled the `salary` field of the Employee class from a school project (a `BigDecimal` with two decimals), and the small model read it as my pay. Other wordings happened to retrieve something else and were refused, so the prompt rule alone is not enough for a topic where a wrong answer is harmful.
 - **Who the question is about:** "he", "his", "him", "the candidate", "the student", "your" and "are/do/did you", or a word of his name. The name is read from the first line of `data/resume.md`, so it is not written into the code. Recruiters use his name and often talk to Diablo as if it were him; "what is Linga's salary?" and "what is your salary?" went to the model before.
 - **The history too:** a private question in an earlier turn is left out of what the model sees, together with the replies after it, whatever those replies say. The history never gets the current message refused. An earlier version refused the whole request when the reply after such a turn was not the exact refusal sentence.
 - **Two filters:** Invisible format characters (zero-width spaces, soft hyphens, direction marks) are dropped before matching. The pattern list is the first filter, and the model's rule, to answer only from the sources and otherwise refuse, is the second.
-- **Kept narrow:** Text is lower-cased and its whitespace (including newlines) collapsed before matching. Only a code phrase right next to the sensitive word is exempt (`salary field`, `salary column`, `salary class`, `health check`, `health endpoint`, `/health`, `age-out`), so "his salary field in SGA-2" goes to the model but "what's his expected salary? also what api does he use" does not. "Is the internship paid?", payments, "how old is this project", pay-per-token, email and GitHub addresses, city, phone number and "single-threaded" are not refused. "Where does he live" is refused only with "exactly"; his city is in the notes.
+- **Kept narrow:** Text is lower-cased and its whitespace (including newlines) collapsed before matching.
+  - Only a code phrase right next to the sensitive word is exempt (`salary field`, `salary column`, `salary class`, `health check`, `health endpoint`, `/health`, `age-out`). So "his salary field in SGA-2" goes to the model but "what's his expected salary? also what api does he use" does not.
+  - "Is the internship paid?", payments, "how old is this project", pay-per-token, email and GitHub addresses, city, phone number and "single-threaded" are not refused.
+  - "Where does he live" is refused only with "exactly"; his city is in the notes.
 
 ## Two kinds of "no"
 
@@ -241,7 +279,7 @@ The choices about the server itself, the free resources, Caddy and the monitorin
 
 ## Chat UI: answers with receipts
 
-- **Choice:** The answer is serif prose (Source Serif 4) with no bubble, the question is a small box on the right, and under each answer is a list of the files it came from with repo, path, lines and the commit hash. Geist and Geist Mono for the rest, one ink blue accent (#1F3FE0), 1px borders, two radii. All colours and sizes are tokens in `index.css`, with a dark set that follows the system. Motion only in four places: the pulsing dot while waiting for the first word, the streaming caret, the source rows arriving, and the side sheets.
+- **Choice:** The answer is serif prose (Source Serif 4) with no bubble, the question is a small box on the right, and under each answer is a list of the files it came from with repo, path, lines and the commit hash. Geist and Geist Mono for the rest, one ink blue accent (#1F3FE0), 1px borders, two radii. All colours and sizes are tokens in `index.css`, with a dark set that follows the system. Motion is kept to a few places, listed in the [UI README](../chat-ui/README.md#look).
 - **Rejected:** The earlier neo-brutalist theme (yellow, orange, black offset shadows). It made every element loud, so the answer was no louder than a badge, and it looked like a UI kit rather than something made for this app. Avatars, bouncing dots and a theme toggle were also cut.
 - **Why:** A recruiter reads the answer; an engineer checks the files. The source list is the part that proves the answer, so it is the one designed moment and everything around it is quiet. Geist and the blue accent are shared with my gateway dashboard and the Sasta playground, so the three projects look related.
 

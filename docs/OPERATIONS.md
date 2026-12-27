@@ -19,7 +19,7 @@ On the server every command below runs in `/srv/diablo`, and `.env` there has `C
 | Symptom | Check | Fix |
 |---|---|---|
 | Site does not load | `curl -i https://diablo-raghav.duckdns.org/health`; `docker compose ps`; `docker compose logs --tail 100 diablo` | If the app is restarting, read the log. If Caddy lacks the site, `scripts/caddy-site.sh` |
-| A deploy run is red | The run's log; `ssh ... status`; `/srv/deploy/deploys.log` | Exit 1 means it already rolled back. Fix the cause and push again. Exit 3 means refused with nothing touched: read the message (pull failed, wrong image, older commit). Exit 4 means the new version is running and was not rolled back, but the Caddy site or the proxy check failed: fix that, run `scripts/caddy-site.sh`, and check the public URL. Exit 2: see [When a rollback fails](DEPLOYMENT.md#when-a-rollback-fails) |
+| A deploy run is red | The run's log; `ssh ... status`; `/srv/deploy/deploys.log` | It depends on the exit code, see [below](#a-red-deploy-run) |
 | App container fails after a deploy and the log shows a migration error | `docker compose logs diablo` | In production a failed migration stops the app. `deploy.sh` rolls back; the pre-deploy dump is in `/srv/backups/diablo` if the data needs restoring |
 | `/ready` is 503 | The `checks` in its body | Qdrant empty: run `scripts/first-index.sh` (or `rebuild --now`). Postgres down: `docker compose up -d postgres` |
 | Answers do not know a recent push | `/v1/index/status`, `GET /admin/jobs?status=failed` | Fix the cause (often the GitHub rate limit or a missing token), then `POST /admin/jobs/{id}/retry`. The hourly sweep also queues repos that fell behind |
@@ -33,9 +33,20 @@ On the server every command below runs in `/srv/diablo`, and `.env` there has `C
 | Booking says unavailable | `features.booking` on the status page, the start-up log | Set `CAL_API_KEY` and a numeric `CAL_EVENT_TYPE_ID` in `.env` and redeploy or `docker compose up -d diablo` |
 | One answer looks wrong | `/v1/trace/<request id>` (the id is in the response header and the UI's trace drawer) | Check which items were used |
 | A repo answers nothing about one file | Logs for "matches the secrets filter", `diablo_index_secret_skips_total` | The file has something that looks like a key; it is left out on purpose |
-| Prometheus shows the Diablo target down | The Prometheus page, Status, Targets; `/srv/gateway/monitoring/diablo_token` | The token file must have been written by the last Diablo deploy and match `METRICS_TOKEN`. Run a deploy, or fix the file's owner (the Prometheus image reads it as user 65534) and restart Prometheus |
-| `docker compose up` started the wrong stack | `docker compose ps` shows `diablo-dev` or the wrong project | `COMPOSE_FILE=docker-compose.prod.yml` must be in `/srv/diablo/.env`. Stop the wrong stack. The dev compose project is called `diablo-dev`, so its volumes (`diablo-dev_diablo_pg`) are separate from the production ones (`diablo_prod_pg`, `diablo_prod_qdrant`) |
+| Prometheus shows the Diablo target down | The Prometheus page, Status, Targets; `/srv/gateway/monitoring/diablo_token` | The file must match `METRICS_TOKEN` and belong to user 65534. Run a deploy, which writes it, or fix the owner and restart Prometheus |
+| `docker compose up` started the wrong stack | `docker compose ps` shows `diablo-dev` or the wrong project | Stop it, and put `COMPOSE_FILE=docker-compose.prod.yml` in `/srv/diablo/.env`. No data is mixed, see [below](#the-wrong-stack) |
 | Disk full | `df -h`, `docker system df` | See [Disk and pruning](#disk-and-pruning) |
+
+### A red deploy run
+
+- **Exit 1:** it already rolled back. Fix the cause and push again.
+- **Exit 2:** see [When a rollback fails](DEPLOYMENT.md#when-a-rollback-fails).
+- **Exit 3:** refused with nothing touched. Read the message (pull failed, wrong image, older commit).
+- **Exit 4:** the new version is running and was not rolled back, but the Caddy site or the proxy check failed. Fix that, run `scripts/caddy-site.sh`, and check the public URL.
+
+### The wrong stack
+
+The dev compose project is called `diablo-dev`, so its volumes (`diablo-dev_diablo_pg`) are separate from the production ones (`diablo_prod_pg`, `diablo_prod_qdrant`).
 
 ## Monitoring
 
@@ -68,28 +79,55 @@ The gateway repo adds the ones for the server and the containers, for old backup
 
 | Metric | Type | Labels | What it tells you |
 |---|---|---|---|
-| `diablo_http_requests_total` | counter | `method`, `route` (the route template such as `/v1/trace/{request_id}`, never the raw path; `unmatched` when no route matched), `status` | Request rate and error rate for every endpoint, not only chat. `rate(...{status=~"5.."})` over `rate(...)` is the error ratio. A request the client dropped before any response started is `499`, not a 5xx. |
-| `diablo_http_request_duration_seconds` | histogram | `method`, `route`, buckets 0.01 to 60 s | How long each endpoint takes. For the chat stream this is the whole stream, so use `diablo_first_token_seconds` for how fast an answer starts. |
-| `diablo_llm_calls_total` | counter | `provider` (`gateway` or `direct`), `outcome` (`ok`, `error`; `rate_limited` for the gateway only) | Model calls and how they ended |
+| `diablo_http_requests_total` | counter | `method`, `route`, `status` | Request rate and error rate for every endpoint, not only chat |
+| `diablo_http_request_duration_seconds` | histogram | `method`, `route` | How long each endpoint takes, 0.01 to 60 s. For the chat stream this is the whole stream |
+| `diablo_llm_calls_total` | counter | `provider`, `outcome` | Model calls and how they ended |
 | `diablo_llm_fallback_total` | counter | none | Calls sent to the direct provider. With no gateway this counts every call |
-| `diablo_model_output_total` | counter | `outcome` (`prose`, `tool`, `tool_invalid`) | What the model returned. A rise in `tool_invalid` means malformed tool calls |
-| `diablo_webhooks_total` | counter | `result` (`queued`, `already_queued`, `duplicate`, `ignored`, `rejected`) | GitHub deliveries. `rejected` is a bad signature or a missing delivery id |
-| `diablo_index_jobs_total` | counter | `status` (`done`, `failed`, `retry`) | Index jobs that ended |
-| `diablo_push_to_searchable_seconds` | histogram | none, buckets 5 to 1800 s | Seconds from a push job queued to searchable |
+| `diablo_model_output_total` | counter | `outcome` | What the model returned. A rise in `tool_invalid` means malformed tool calls |
+| `diablo_webhooks_total` | counter | `result` | GitHub deliveries |
+| `diablo_index_jobs_total` | counter | `status` | Index jobs that ended |
+| `diablo_push_to_searchable_seconds` | histogram | none | Seconds from a push job queued to searchable, 5 to 1800 s |
 | `diablo_index_secret_skips_total` | counter | none | Files left out because they matched the secrets filter |
-| `diablo_chat_requests_total` | counter | `outcome` (`ok`, or the error code: `model_unavailable`, `model_busy`, `rate_limited`, `internal`, `cancelled`, and `timeout` for a voice turn that passed its deadline), `kind` (`answer`, `private`, `not_covered`, `off_topic`; `none` when the request failed) | Chat requests, web and voice |
-| `diablo_first_token_seconds` | histogram | none, buckets 0.25 to 30 s | Seconds from the request to the first streamed token |
-| `diablo_answer_seconds` | histogram | none, buckets 0.5 to 60 s | Seconds from the request to the finished answer |
-| `diablo_retrieval_seconds` | histogram | none, buckets 0.05 to 5 s | Seconds spent retrieving context (not recorded for a blocked question) |
-| `diablo_tool_calls_total` | counter | `tool` (`get_cp_profiles`, `list_my_repos`, `get_repo_activity`, `read_file`, `check_availability`, `book_meeting`), `result` (`ok`, `error`) | Tool calls, whether the router or the model asked for them. `error` on a live tool means the outside site did not answer |
+| `diablo_chat_requests_total` | counter | `outcome`, `kind` | Chat requests, web and voice |
+| `diablo_first_token_seconds` | histogram | none | Seconds from the request to the first streamed token, 0.25 to 30 s |
+| `diablo_answer_seconds` | histogram | none | Seconds from the request to the finished answer, 0.5 to 60 s |
+| `diablo_retrieval_seconds` | histogram | none | Seconds spent retrieving context, 0.05 to 5 s. Not recorded for a blocked question |
+| `diablo_tool_calls_total` | counter | `tool`, `result` | Tool calls, whether the router or the model asked for them |
 | `diablo_llm_fallback_refused_total` | counter | none | Direct calls refused by the `FALLBACK_MAX_PER_MINUTE` cap |
 | `diablo_build_info` | gauge | `version` | Always 1; the label is the deployed version (the commit's first 7 characters, from `GIT_SHA`) |
 
-The two HTTP metrics are written by the request middleware, the same place that writes the access log line, so they cover every route including `/health`, `/ready`, the webhook and the static files (under the route `/assets`). The three chat timing histograms are filled from the timings the chat service already measures, when the reply is recorded. No label holds a visitor id, an address, a raw path or any message text, and the method label only takes the standard HTTP methods (anything else is `OTHER`), so a scanner cannot create new time series.
+The seconds after a histogram are the range of its buckets. The label values:
+
+| Metric | Label | Values |
+|---|---|---|
+| `diablo_http_*` | `route` | The route template such as `/v1/trace/{request_id}`, never the raw path; `unmatched` when no route matched |
+| `diablo_http_requests_total` | `status` | The status code; `499` when the client dropped the request before a response started |
+| `diablo_llm_calls_total` | `provider` | `gateway`, `direct` |
+| `diablo_llm_calls_total` | `outcome` | `ok`, `error`; `rate_limited` for the gateway only |
+| `diablo_model_output_total` | `outcome` | `prose`, `tool`, `tool_invalid` |
+| `diablo_webhooks_total` | `result` | `queued`, `already_queued`, `duplicate`, `ignored`, `rejected` (a bad signature, no delivery id or an unreadable payload) |
+| `diablo_index_jobs_total` | `status` | `done`, `failed`, `retry` |
+| `diablo_chat_requests_total` | `outcome` | `ok`, `model_unavailable`, `model_busy`, `rate_limited`, `internal`, `cancelled`, `timeout` |
+| `diablo_chat_requests_total` | `kind` | `answer`, `private`, `not_covered`, `off_topic`; `none` when the request failed |
+| `diablo_tool_calls_total` | `tool` | `get_cp_profiles`, `list_my_repos`, `get_repo_activity`, `read_file`, `check_availability`, `book_meeting` |
+| `diablo_tool_calls_total` | `result` | `ok`, `error` |
+
+- `rate(...{status=~"5.."})` over `rate(...)` of `diablo_http_requests_total` is the error ratio.
+- For how fast an answer starts, use `diablo_first_token_seconds` and not the HTTP duration.
+- `timeout` is a voice turn that passed its deadline.
+- `error` on a live tool means the outside site did not answer.
+
+The two HTTP metrics are written by the request middleware, the same place that writes the access log line. So they cover every route including `/health`, `/ready`, the webhook and the static files (under the route `/assets`). The three chat timing histograms are filled from the timings the chat service already measures, when the reply is recorded.
+
+No label holds a visitor id, an address, a raw path or any message text. The method label only takes the standard HTTP methods (anything else is `OTHER`), so a scanner cannot create new time series.
 
 ### Who may read `/metrics`
 
-`/metrics` and every `/admin` route need `ADMIN_KEY` of at least 32 characters, sent as `X-Admin-Key` or `Authorization: Bearer <ADMIN_KEY>`. `/metrics` also takes `Authorization: Bearer <METRICS_TOKEN>` when that token (also 32 characters or more) is set; it is accepted by `/metrics` and by nothing else, and on `/admin` it is a 401, so Prometheus never holds a credential that can change anything. All comparisons are constant time. With neither long enough, `/metrics` answers 404. The prod compose file requires `METRICS_TOKEN`. On the public host name Caddy answers 404 for `/metrics` whatever the token, so only Prometheus, over the `monitor` network, reaches it.
+- **`ADMIN_KEY`,** at least 32 characters, opens `/metrics` and every `/admin` route. It is sent as `X-Admin-Key` or `Authorization: Bearer <ADMIN_KEY>`.
+- **`METRICS_TOKEN`,** also 32 characters or more, opens `/metrics` and nothing else. It is sent as `Authorization: Bearer <METRICS_TOKEN>`. On `/admin` it is a 401, so Prometheus never holds a credential that can change anything. The prod compose file requires it.
+- **With neither long enough,** `/metrics` answers 404.
+
+All comparisons are constant time. On the public host name Caddy answers 404 for `/metrics` whatever the token, so only Prometheus, over the `monitor` network, reaches it.
 
 ## Backups and restore
 
@@ -98,19 +136,35 @@ The two HTTP metrics are written by the request middleware, the same place that 
 - **How long.** Daily dumps are kept 14 days, `pre-deploy` dumps 30. Every run adds a line to `/srv/backups/backups.log`, and the gateway's `BackupStale` alert fires when the newest good dump of either app is older than 26 hours.
 - **A second copy on my Mac.** The gateway repo's `scripts/pull-backups.sh` copies the dumps of both apps and compares every checksum.
 - **Qdrant** needs no dump: `scripts/first-index.sh` builds it again from GitHub. The first full index of 27 repos (1717 chunks) took a few minutes.
-- **Restore test.** `scripts/restore-test.sh` restores the newest dump into a throwaway Postgres container that has no network, compares row counts with the live database, removes the container, and exits non-zero if something is wrong. `repos` and `index_jobs` may have fewer rows than live but not more; `traces` and `webhook_events` only have to be readable; `--exact` wants equal counts, for use right after a backup. I ran it on fresh dumps before the reboot of the server in December 2026.
-- **Restore for real.** Stop the app (`docker compose stop diablo`), then `docker compose exec -T postgres pg_restore -U diablo -d diablo --clean --if-exists < /srv/backups/diablo/<file>.dump`, then start the app. Try it first on a throwaway database.
+- **Restore test.** `scripts/restore-test.sh` restores the newest dump into a throwaway Postgres container that has no network, compares row counts with the live database, removes the container, and exits non-zero if something is wrong. I ran it on fresh dumps before the reboot of the server in December 2026.
+  - `repos` and `index_jobs` may have fewer rows than live but not more. `traces` and `webhook_events` only have to be readable.
+  - `--exact` wants equal counts, for use right after a backup.
+- **Restore for real.** Try it first on a throwaway database.
+  1. Stop the app: `docker compose stop diablo`.
+  2. `docker compose exec -T postgres pg_restore -U diablo -d diablo --clean --if-exists < /srv/backups/diablo/<file>.dump`
+  3. Start the app.
 
 ## Logs
 
-The app writes one JSON object per line to stdout: `ts`, `level`, `logger`, `msg`, `request_id`, plus any extra fields. Every request is one line. Requests to `/health`, `/ready` and `/metrics` are logged only when they fail or take a second or more, because they were most of the lines. Read them with `docker compose logs diablo`. Every request gets a server-made id, returned as `X-Request-Id`. The same id goes to the gateway, so one request can be followed through both services:
+The app writes one JSON object per line to stdout: `ts`, `level`, `logger`, `msg`, `request_id`, plus any extra fields. Read them with `docker compose logs diablo`. The level is `LOG_LEVEL` (default INFO).
 
-```
+Every request is one line. Requests to `/health`, `/ready` and `/metrics` are logged only when they fail or take a second or more, because they were most of the lines.
+
+Every request gets a server-made id, returned as `X-Request-Id`. The same id goes to the gateway, so one request can be followed through both services:
+
+```bash
 docker compose logs diablo | grep <request id>
 cd /srv/gateway && docker compose logs gateway | grep <request id>
 ```
 
-`/v1/trace/<request id>` shows what an answer used. If a caller sends its own id it is logged as `client_request_id`. The client address is not logged, only a salted hash of it goes to the gateway. The level is `LOG_LEVEL` (default INFO). The prod compose file uses the `json-file` driver with `max-size: 10m` and `max-file: 5` on every service, so a container keeps about 50 MB of logs and older lines are gone. Alloy also sends the lines to Loki, which keeps them for 3 days, also across deploys. The **Logs** dashboard in Grafana finds one request id in both apps.
+- `/v1/trace/<request id>` shows what an answer used.
+- If a caller sends its own id it is logged as `client_request_id`.
+- The client address is not logged, only a salted hash of it goes to the gateway.
+
+How long they are kept:
+
+- The prod compose file uses the `json-file` driver with `max-size: 10m` and `max-file: 5` on every service, so a container keeps about 50 MB of logs and older lines are gone.
+- Alloy also sends the lines to Loki, which keeps them for 3 days, also across deploys. The **Logs** dashboard in Grafana finds one request id in both apps.
 
 ## TLS
 
@@ -136,40 +190,59 @@ When a container reaches its limit, the kernel kills a process inside it, and Do
 
 ## Index, repos and voice
 
-**Add a repo.** New public repos [come in by themselves](TOOLS_AND_INDEXING.md#how-a-new-repo-gets-in). For any other, add it to `backend/repos.yaml` and run `rebuild`, or at runtime:
+### Add a repo
 
-```
+New public repos [come in by themselves](TOOLS_AND_INDEXING.md#how-a-new-repo-gets-in). For any other, add it to `backend/repos.yaml` and run `rebuild`, or at runtime:
+
+```bash
 curl -X POST https://diablo-raghav.duckdns.org/admin/repos -H "X-Admin-Key: $ADMIN_KEY" -H 'content-type: application/json' -d '{"full_name":"owner/name"}'
 ```
 
-Adding or enabling a repo queues one full index. In the app container (`docker compose exec diablo ...`), `python -m src.indexing.cli index-repo OWNER/NAME` indexes one repo at the head of its default branch and writes its row in Postgres, and `record-indexed` writes the rows of repos in `repos.yaml` that are in Qdrant but have none. Seven repos are in `repos.yaml` and not in the pinned eval corpus (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER, llm-gateway, sasta-ollama); `rebuild` and `index-repo` index them, `index-corpus` never does. Use `third_party_paths` in `repos.yaml` for files that speak as or copy other people, and `own_work: true` for a fork that is my own project.
+Adding or enabling a repo queues one full index. Two commands for the app container (`docker compose exec diablo ...`):
 
-**Rebuild the whole index.**
+- `python -m src.indexing.cli index-repo OWNER/NAME` indexes one repo at the head of its default branch and writes its row in Postgres.
+- `python -m src.indexing.cli record-indexed` writes the rows of repos in `repos.yaml` that are in Qdrant but have none.
 
-```
+In `repos.yaml`, use `third_party_paths` for files that speak as or copy other people, and `own_work: true` for a fork that is my own project.
+
+Seven repos are in `repos.yaml` and not in the pinned eval corpus (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER, llm-gateway, sasta-ollama). `rebuild` and `index-repo` index them, `index-corpus` never does.
+
+### Rebuild the whole index
+
+```bash
 python -m src.indexing.cli rebuild          # load repos.yaml into Postgres, queue a full job per repo; the worker runs them
 python -m src.indexing.cli rebuild --now    # run them in this process and wait
 ```
 
 On the VM, `scripts/first-index.sh` runs `rebuild --now` inside the container and needs `GITHUB_TOKEN` in `.env`. Unchanged files are skipped by their blob sha, so a rebuild of an up-to-date index mostly makes GitHub calls. To start from empty, delete the collection in Qdrant first.
 
-**Webhook.** `backend/scripts/register_webhooks.py` creates the push webhook on every repo in `repos.yaml`, or updates an existing one with the current secret (GitHub never shows a stored secret, so this is also how to rotate it), pings it and prints GitHub's last response code. A ping GitHub did not get a 2xx for counts as failed and the script exits 1. `--check` creates and changes nothing. It needs `GITHUB_TOKEN` (here one that may manage webhooks, not the read-only one the server uses), `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`. I run it from my Mac, because the token on the server may not manage webhooks.
+### Webhook
 
-**Voice.** `backend/scripts/vapi_setup.py` (with `VAPI_API_KEY`, `VAPI_SECRET` and `PUBLIC_URL` set) creates the assistant, or updates it when `VAPI_ASSISTANT_ID` is set, with `model.url` = `PUBLIC_URL`, `X-Vapi-Secret` in the model headers and recording off. The same `VAPI_SECRET` must be on the server. The voice line is experimental.
+`backend/scripts/register_webhooks.py` creates the push webhook on every repo in `repos.yaml`, or updates an existing one with the current secret. GitHub never shows a stored secret, so this is also how to rotate it. Then it pings the webhook and prints GitHub's last response code.
+
+- A ping GitHub did not get a 2xx for counts as failed, and the script exits 1.
+- `--check` creates and changes nothing.
+- It needs `GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`. The token has to be one that may manage webhooks. The one on the server is read-only and may not, so I run the script from my Mac.
+
+### Voice
+
+`backend/scripts/vapi_setup.py` (with `VAPI_API_KEY`, `VAPI_SECRET` and `PUBLIC_URL` set) creates the assistant, or updates it when `VAPI_ASSISTANT_ID` is set. It sets `model.url` = `PUBLIC_URL`, `X-Vapi-Secret` in the model headers, and recording off. The same `VAPI_SECRET` must be on the server. The voice line is experimental.
 
 ## Running it on a laptop
 
 Docker with Compose is enough for the app. The tests and running the API outside Docker need Python 3.13, the chat UI needs Node 24.
 
-**With real models.** Diablo calls my LLM gateway on port 8100, which calls a hosted model or Sasta Ollama on port 8000.
+### With real models
+
+Diablo calls my LLM gateway on port 8100, which calls a hosted model or Sasta Ollama on port 8000.
 
 1. Start the gateway (and Sasta Ollama, if it should answer) from their own folders.
 2. Make a key for Diablo in the gateway folder:
-   ```
+   ```bash
    docker compose exec -T gateway python -m scripts.seed_key --name diablo-local --rpm 120 --tpm 60000 --daily 5000000 --user-rpm 10
    ```
 3. Start Diablo with that key, and fill the index the first time:
-   ```
+   ```bash
    export GATEWAY_KEY=<diablo key from the gateway>
    GIT_SHA=$(git rev-parse --short HEAD) docker compose -f docker-compose.yml -f docker-compose.connected.yml up -d --build
    docker compose -f docker-compose.yml -f docker-compose.connected.yml exec api python -m src.indexing.cli index-corpus eval/corpus.yaml
@@ -178,9 +251,9 @@ Docker with Compose is enough for the app. The tests and running the API outside
 
 The index step uses the pinned corpus of the eval (my repos at fixed commits, plus the indexed files of this checkout). Until it finishes, `/ready` says not ready.
 
-**API without Docker, and the UI dev server.**
+### API without Docker, and the UI dev server
 
-```
+```bash
 docker compose up -d postgres qdrant mock-llm
 cd backend
 python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
@@ -190,4 +263,6 @@ cd ../chat-ui && npm install && npm run dev    # http://localhost:5175, proxied 
 
 For the real gateway use `GATEWAY_URL=http://localhost:8100/v1 GATEWAY_KEY=<diablo key>`. Add `QDRANT_COLLECTION=diablo_eval` to answer from the eval collection.
 
-**Ports** 8200, 5434, 6335 and 8300 move with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` and `DIABLO_MOCK_PORT`. `docker compose down` stops everything; add `-v` to drop the index too.
+### Ports
+
+Ports 8200, 5434, 6335 and 8300 move with `DIABLO_PORT`, `DIABLO_PG_PORT`, `DIABLO_QDRANT_PORT` and `DIABLO_MOCK_PORT`. `docker compose down` stops everything; add `-v` to drop the index too.

@@ -18,16 +18,16 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 | ID | Requirement |
 |---|---|
 | F1 | Answer questions about my repos and resume in web chat, streamed token by token |
-| F2 | Show the sources of a web chat answer: repo, file, lines, commit, kind and whether it is my own work, with a link to GitHub at that commit. No sources on a refusal or on voice |
+| F2 | Show the sources of a web chat answer, each with a link to GitHub at that commit |
 | F3 | Say it does not know when the answer is not in the data |
 | F4 | Answer by voice through Vapi's custom LLM endpoint (`POST /chat/completions`), only for requests that carry the shared secret |
-| F5 | Show free slots and book through Cal.com, in IST, for dates from today up to 60 days ahead; report "booking unavailable" when no key is configured. Cancel and reschedule use the Cal.com confirmation email, not chat or voice |
+| F5 | Show free slots and book through Cal.com, in IST, for dates from today up to 60 days ahead |
 | F6 | Receive GitHub push webhooks, verified by HMAC signature |
-| F7 | Index to the head of the default branch: re-split changed docs, update the cards of changed, added and removed files, rebuild the repo card; fall back to a full index when the history does not line up |
+| F7 | Index to the head of the default branch, only what changed; a full index when the history does not line up |
 | F8 | Ignore a repeated webhook delivery |
 | F9 | Retry failed index jobs with a growing delay and show jobs that keep failing |
 | F10 | Keep a per-repo record of the indexed commit and time, find new public repos and catch repos that fell behind with an hourly sweep |
-| F11 | Run retrieval evals (hit rate and MRR at top 6 with intervals, on tune and holdout splits, plus a code read check) and an answer check (groundedness, refusals) from a question file |
+| F11 | Run retrieval evals and an answer check from a question file |
 | F12 | Fail the build when holdout retrieval drops below the recorded run by more than a margin |
 | F13 | Public status page: freshness, eval numbers, latency, gateway health |
 | F14 | Per-answer trace: stages, timings, sources, which provider answered |
@@ -36,6 +36,13 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 | F17 | Admin actions: add, change or disable a repo, re-index a repo, list and retry jobs |
 | F18 | Read code at the indexed commit when a question needs it, without the model having to call a tool |
 | F19 | Never present other people's text (forks, cloned pages, persona prompts) as mine |
+
+More detail on some of them:
+
+- **F2:** a source shows repo, file, lines, commit, kind and whether it is my own work. There are no sources on a refusal or on voice.
+- **F5:** it reports "booking unavailable" when no key is configured. Cancel and reschedule use the Cal.com confirmation email, not chat or voice.
+- **F7:** changed docs are split again, the cards of changed, added and removed files are updated, and the repo card is rebuilt.
+- **F11:** retrieval is hit rate and MRR at top 6 with intervals, on tune and holdout splits, plus a code read check. The answer check is groundedness and refusals.
 
 ## Non-functional requirements (targets)
 

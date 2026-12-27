@@ -14,7 +14,7 @@ CI runs all of this on every push, with the linters, the retrieval eval, the con
 
 **The integration tests use a database of their own.** They drop and recreate the `public` schema, so `tests/pg.py` adds `_test` to the database name in `DATABASE_URL` and creates that database when it is missing. I once ran them against the Postgres of the running stack and lost its rows ([incidents.md](incidents.md)), so I also give them a throwaway Postgres container. `load_dotenv` also reads `backend/.env`, so a `DATABASE_URL` there is used unless the command line sets one. Qdrant tests use their own `diablo_test_*` collections.
 
-```
+```bash
 docker run -d --rm --name diablo-test-pg -p 5445:5432 -e POSTGRES_USER=diablo -e POSTGRES_PASSWORD=diablo -e POSTGRES_DB=diablo postgres:16-alpine
 cd backend && DATABASE_URL=postgresql://diablo:diablo@localhost:5445/diablo .venv/bin/pytest -q -m integration
 ```
@@ -32,30 +32,40 @@ What the unit tests pin down:
 - **Prompts.** `test_prompt_has_no_personal_facts.py` fails if a fact about me (a platform, school, repo or resume project name, or a number from my resume) appears in a system prompt.
 - **Scripts.** `test_register_webhooks.py` runs the webhook script against a fake GitHub: create, fix, `--check`, errors.
 
-The integration tests run the real queue against Postgres and real Qdrant collections, with GitHub faked. They cover: signatures, duplicate deliveries, `already_queued`, the 5 MB body cap, other branches ignored, two workers never taking the same repo, merged jobs running to the head, the head GitHub reports winning over the commit the push named, compare that is not found or diverged or behind giving a full index, a retry after a partial write being a full index, backoff, rate-limit waits, stuck jobs, a worker that lost its job being unable to finish it, the sweep (repos pushed after indexing, never indexed, one call per owner, GitHub down), disabling and enabling repos, provenance rules, a file shrinking, deleted, renamed, or turning into a secret, chunk 0 written last, the repo card, and the full path from a signed webhook to `retrieve()` returning the new item with the new sha.
+The integration tests run the real queue against Postgres and real Qdrant collections, with GitHub faked. They cover:
+
+- **The webhook.** Signatures, duplicate deliveries, `already_queued`, the 5 MB body cap, other branches ignored.
+- **The queue.** Two workers never taking the same repo, merged jobs running to the head, backoff, rate-limit waits, stuck jobs, and a worker that lost its job being unable to finish it.
+- **What is indexed.** The head GitHub reports winning over the commit the push named. A full index when compare is not found, diverged or behind, and on a retry after a partial write.
+- **The sweep.** Repos pushed after indexing, never indexed, one call per owner, GitHub down.
+- **Repo rules.** Disabling and enabling repos, provenance rules, the repo card.
+- **Files.** A file shrinking, deleted, renamed, or turning into a secret, and chunk 0 written last.
+- **The whole path.** From a signed webhook to `retrieve()` returning the new item with the new sha.
 
 ## Retrieval eval
 
 Measured on my laptop CPU, against the pinned corpus in `backend/eval/corpus.yaml` (the repos listed there at fixed commits, plus the indexed files of this repo read from the checkout).
 
-```
+```bash
 cd backend
 QDRANT_COLLECTION=diablo_eval .venv/bin/python -m src.indexing.cli index-corpus eval/corpus.yaml
 QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.retrieval
 ```
 
-The golden set is `backend/eval/golden.yaml`: answerable questions and ones that should be refused. Each is tagged with what it needs (`profile`, `docs`, `code` or `refuse`) and a split (`tune` or `holdout`). I wrote them by reading the repos, each with the file that answers it. The search returns the top 6.
+The golden set is `backend/eval/golden.yaml`: answerable questions and ones that should be refused. I wrote them by reading the repos, each with the file that answers it. Each is tagged with what it needs (`profile`, `docs`, `code` or `refuse`) and a split (`tune` or `holdout`). The search returns the top 6.
 
 - **Hit rate** is the share of answerable questions with an expected file in the top 6. A code question counts when the right file card, or code from that path, comes back. **MRR** is 1 over the position of the first expected file, averaged. Both come with Wilson 95% intervals, per split and per group.
 - **Code read check:** for questions with an expected fact in code, is that fact inside the window that is read? Once with the right card given directly, and once after a normal search.
 - **Provenance check:** no question may get a third-party item back unless its repo is named in the question.
 - The eval runs the whole set twice and records whether the rankings were identical.
 
-Holdout results:
+Holdout results of the recorded run, 15 December 2026 ([latest.md](../backend/eval/results/latest.md), with all groups):
 
-| | Hit rate at 6 | MRR | Fact in the code that was read, after a search |
-|---|---|---|---|
-| Recorded run, 15 December 2026 ([latest.md](../backend/eval/results/latest.md), with all groups) | 0.72 (23 of 32, interval 0.55 to 0.84) | 0.50 | 0.45 (9 of 20, interval 0.26 to 0.66) |
+| Measure | Result |
+|---|---|
+| Hit rate at 6 | 0.72 (23 of 32, interval 0.55 to 0.84) |
+| MRR | 0.50 |
+| Fact in the code that was read, after a search | 0.45 (9 of 20, interval 0.26 to 0.66) |
 
 The code read check uses all 20 questions with an expected fact, not only the holdout ones. The groups are small, so the intervals are wide and I do not read much into a difference of one or two questions.
 
@@ -71,7 +81,7 @@ What I tried on the tune questions and did not keep (two search lanes, a reserve
 
 ## Answer eval
 
-```
+```bash
 QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.answers --mock
 ```
 
@@ -85,7 +95,9 @@ This runs every golden question through the real answer path with the mock model
 |---|---|---|
 | Finding the sources | 483 ms (50 to 805) | 69 ms (26 to 190) |
 
-When a question is asked again the file was already cached before, so that case did not get faster (64 ms before, 122 and 130 ms after). The rest of the time is the hosted model: the first word came after 2.2 s in the run before, and after 3.4 and 2.6 s in the runs after. In the first of those two, the gateway's records show the model writing 45 to 80 tokens a second instead of the 180 to 300 of the run before, for prompts of about the same length.
+When a question is asked again the file was already cached before, so that case did not get faster (64 ms before, 122 and 130 ms after).
+
+The rest of the time is the hosted model: the first word came after 2.2 s in the run before, and after 3.4 and 2.6 s in the runs after. In the first of those two, the gateway's records show the model writing 45 to 80 tokens a second instead of the 180 to 300 of the run before, for prompts of about the same length.
 
 To see where the time goes on a running server, `python scripts/speed_check.py --url <url> --label <name>` (from `backend/`) asks four questions three times each and prints the median and range of each part, with the first run of each question apart from the later ones. It takes about 80 seconds and uses the real model.
 
@@ -121,7 +133,7 @@ From webhook to searchable took p50 5.8 s and p95 37.3 s over the first five rea
 
 `scripts/deploy.sh` and `scripts/caddy-site.sh` have their own tests in `tests/deploy/`. They are not part of pytest:
 
-```
+```bash
 tests/deploy/run.sh
 ```
 
