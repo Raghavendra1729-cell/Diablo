@@ -56,7 +56,7 @@ flowchart LR
 
 You need Docker with Compose. No keys: this uses a mock model that repeats its context, which shows the whole pipeline.
 
-```
+```bash
 docker compose up -d
 docker compose exec api python -m src.indexing.cli index-corpus eval/corpus.yaml
 ```
@@ -67,12 +67,12 @@ To run it with a real model through the gateway, or without Docker, see [docs/OP
 
 ## Tests and deployment
 
-```
+```bash
 cd backend && .venv/bin/pytest -q -m "not integration"
 cd chat-ui && npm test
 ```
 
-Every push to `main` runs CI: backend and UI tests, integration tests with real Postgres and Qdrant, the retrieval eval, which fails when search gets worse than the recorded run, the tests of the deploy script, and a Trivy scan. The image and the deploy happen only when it passes. CI builds one arm64 image, scans it and pushes it to ghcr.io. The server pulls it by digest over ssh, checks its health and version, and puts the old version back by itself if a check fails.
+Every push to `main` runs CI: backend and UI tests, integration tests with real Postgres and Qdrant, the retrieval eval, which fails when search gets worse than the recorded run, the tests of the deploy script, and a Trivy scan. Only when all of it passes, CI builds one arm64 image, scans it and pushes it to ghcr.io. The server pulls it by digest over ssh, checks its health and version, and puts the old version back by itself if a check fails.
 
 It runs next to the gateway on one free Oracle Cloud VM (2 ARM cores, 12 GB) with Docker Compose. Prometheus, Grafana and Loki watch both apps, and [one dashboard is public](https://gateway-raghav.duckdns.org/grafana).
 
@@ -80,18 +80,20 @@ It runs next to the gateway on one free Oracle Cloud VM (2 ARM cores, 12 GB) wit
 
 | File | What is in it |
 |---|---|
-| [ARCHITECTURE](docs/ARCHITECTURE.md) | A question, a phone turn, the parts, failures, and where it runs |
-| [TOOLS_AND_INDEXING](docs/TOOLS_AND_INDEXING.md) | The live tools and their caches, what is in the index, and how a push updates it |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | One question step by step, the parts, failures, and where it runs |
+| [TOOLS_AND_INDEXING](docs/TOOLS_AND_INDEXING.md) | The live tools, the index, how a push updates it, and the Postgres tables |
 | [DECISIONS](docs/DECISIONS.md) | Each choice, what I turned down and why |
 | [TESTING](docs/TESTING.md) | The tests, the retrieval eval and every measured number |
 | [DEPLOYMENT](docs/DEPLOYMENT.md) | From `git push` to live, rollback, settings, a new server from zero |
 | [OPERATIONS](docs/OPERATIONS.md) | Running it locally, metrics, alerts, backups, logs, what to do when something fails |
-| [API](docs/API.md) | Requests, stream events, errors |
+| [API](docs/API.md) | Requests, stream events, errors, and booking |
 | [REQUIREMENTS](docs/REQUIREMENTS.md), [incidents](docs/incidents.md) | What it has to do, and what went wrong |
 | [chat-ui](chat-ui/README.md) | The React app |
+
+My other two projects are the [LLM gateway](https://github.com/Raghavendra1729-cell/llm-gateway) that every model call here goes through, and [Sasta Ollama](https://github.com/Raghavendra1729-cell/sasta-ollama), a model server for my Mac.
+
+## More screens
 
 | The metrics page | On a phone |
 |---|---|
 | ![The metrics page: time to the first word, answers given, push to searchable, search hit rate, and how the parts fit together](docs/images/metrics.png) | ![The chat page on a phone](docs/images/phone.png) |
-
-My other two projects are the [LLM gateway](https://github.com/Raghavendra1729-cell/llm-gateway) that every model call here goes through, and [Sasta Ollama](https://github.com/Raghavendra1729-cell/sasta-ollama), a model server for my Mac.

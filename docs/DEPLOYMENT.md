@@ -98,13 +98,19 @@ Everything the server needs is in `/srv/diablo/.env`. Uncomment `COMPOSE_FILE=do
 | `EDGE_NETWORK`, `MONITOR_NETWORK`, `GATEWAY_DIR`, `CADDY_SITES_DIR`, `CADDY_HTTPS_PORT`, `GATEWAY_PROJECT` | Only to move things (defaults: `edge`, `monitor`, `/srv/gateway`, `$GATEWAY_DIR/caddy-sites`, 443, `gateway`) | |
 | `DIABLO_IMAGE` | Which image to run. `deploy.sh` sets it for every deploy, so leave it unset. Unset, it is `diablo:current`, the image of the last good deploy | |
 
-The compose file also forces `TRUST_PROXY=true`, `ALLOWED_ORIGINS` empty and `WORKER_ENABLED=true` whatever `.env` says: Caddy is always in front, the UI is the same origin, and the index worker runs inside the app process (webhooks only queue jobs for it). It sets `DIABLO_ENV=production`, so a failed migration at start-up stops the app.
+The compose file also forces three values, whatever `.env` says:
+
+- `TRUST_PROXY=true`, because Caddy is always in front.
+- `ALLOWED_ORIGINS` empty, because the UI is the same origin.
+- `WORKER_ENABLED=true`, because the index worker runs inside the app process and webhooks only queue jobs for it.
+
+It sets `DIABLO_ENV=production`, so a failed migration at start-up stops the app.
 
 All the settings the app itself reads are in `backend/src/config.py`; `backend/.env.example` lists them. These are the ones to know:
 
 | Name | What for | Default or note |
 |---|---|---|
-| `GATEWAY_URL` | Model calls | `http://localhost:8100/v1` when unset; the mock model in the dev compose. Set it empty to run without a gateway: every call then goes to the direct provider under `FALLBACK_MAX_PER_MINUTE` |
+| `GATEWAY_URL` | Model calls | `http://localhost:8100/v1` when unset; the mock model in the dev compose. Set empty, there is no gateway (below) |
 | `GATEWAY_KEY` | Bearer key for the gateway | From the gateway |
 | `GATEWAY_CONNECT_TIMEOUT_S`, `GATEWAY_FIRST_TOKEN_TIMEOUT_S` | When a gateway call counts as failed | 3 and 30 |
 | `DIRECT_LLM_URL` | Fallback base URL | The Hugging Face router |
@@ -119,6 +125,8 @@ All the settings the app itself reads are in `backend/src/config.py`; `backend/.
 | `GIT_SHA` | Version on the status page and in `diablo_build_info` | Baked into the image; `dev` otherwise |
 | `PORT`, `LOG_LEVEL` | Server port and log level | 8200 and INFO |
 | `WORKER_ENABLED`, `WORKER_POLL_S`, `INDEX_MAX_ATTEMPTS` | Index worker | true, 5 s, 5 |
+
+With `GATEWAY_URL` set empty, every model call goes to the direct provider, under the cap of `FALLBACK_MAX_PER_MINUTE`.
 
 ## A new server from zero
 
@@ -136,7 +144,7 @@ All the settings the app itself reads are in `backend/src/config.py`; `backend/.
 
 From my Mac, with the deploy key:
 
-```
+```bash
 ssh -i <path to the diablo deploy key> <deploy user>@diablo-raghav.duckdns.org status
 ssh -i <path to the diablo deploy key> <deploy user>@diablo-raghav.duckdns.org rollback
 ssh -i <path to the diablo deploy key> <deploy user>@diablo-raghav.duckdns.org "deploy <full sha> ghcr.io/raghavendra1729-cell/diablo@sha256:<digest>"
@@ -148,7 +156,7 @@ From the Actions tab: run **Deploy** with `workflow_dispatch` from `main`, `acti
 
 On the VM, with my own login, `deploy.sh` can be run directly. This is also how to roll back when I know the target:
 
-```
+```bash
 cd /srv/diablo
 cat /srv/deploy/diablo.state          # current= and previous=, each "<sha> <image>"
 scripts/deploy.sh <full sha> --image ghcr.io/raghavendra1729-cell/diablo:sha-<full sha>
@@ -165,7 +173,12 @@ To check the Compose file without starting anything: `docker compose -f docker-c
 
 ## Migrations
 
-The schema is numbered SQL files in `backend/src/db/migrations`, applied when the app starts and recorded in a `schema_migrations` table. A rollback changes the code, not the data, and does not undo a migration. So `deploy.sh` takes a dump before a deploy that changes that folder, and to go back further than that I restore the dump by hand ([OPERATIONS.md](OPERATIONS.md#backups-and-restore)). I write a migration so that the previous version still works on the new schema (add first, remove later), because a rolled-back container runs against the database the new one already changed.
+The schema is numbered SQL files in `backend/src/db/migrations`, applied when the app starts and recorded in a `schema_migrations` table. The tables are drawn in [TOOLS_AND_INDEXING.md](TOOLS_AND_INDEXING.md#the-postgres-tables).
+
+A rollback changes the code, not the data, and does not undo a migration:
+
+- `deploy.sh` takes a dump before a deploy that changes that folder. To go back further than that I restore the dump by hand ([OPERATIONS.md](OPERATIONS.md#backups-and-restore)).
+- I write a migration so that the previous version still works on the new schema (add first, remove later), because a rolled-back container runs against the database the new one already changed.
 
 ## What I ran
 
@@ -177,4 +190,10 @@ On the server:
 - **The deploy key.** From my Mac, `status` worked. `id`, `ls /; id` and an ssh port forward were refused, and so was the Diablo key asking for the gateway image.
 - **A reboot for a new kernel** (December 2026), after I had taken fresh backups and tested them by restoring them. Both sites were ready again within 54 s and all 15 containers came back by themselves.
 
-The first real run also found bugs that my tests with a fake `docker` had passed. The dispatcher checked out the old commit before a rollback, so that commit's older `deploy.sh` ran and did not know `--image`; now a rollback runs the `deploy.sh` that is on the host. Reading the scripts again after that, I fixed three more: `RepoDigests[0]` on a runner can be the local name (now the ghcr entry is picked), an ssh disconnect could kill a deploy halfway, and the local `sha-` tag was set before the `GIT_SHA` check.
+The first real run also found a bug that my tests with a fake `docker` had passed. The dispatcher checked out the old commit before a rollback, so that commit's older `deploy.sh` ran and did not know `--image`. Now a rollback runs the `deploy.sh` that is on the host.
+
+Reading the scripts again after that, I fixed three more:
+
+- `RepoDigests[0]` on a runner can be the local name. Now the ghcr entry is picked.
+- An ssh disconnect could kill a deploy halfway.
+- The local `sha-` tag was set before the `GIT_SHA` check.

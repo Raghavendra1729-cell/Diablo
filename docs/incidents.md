@@ -30,7 +30,7 @@ Things that went wrong, what caused them and what I changed, newest first.
 
 - **What happened:** On the small model, answers that had already streamed to the visitor were replaced at the end by "I encountered a formatting issue. Please try again." Earlier, with the same contract, the web stream sent no tokens at all and every answer cost a second model call.
 - **Cause:** The model was asked to answer in one JSON object. The 3B model often wrote plain prose or broke the JSON, and the repair pass then threw away a finished answer.
-- **What I changed:** The output contract is plain streamed prose. A tool call is one `TOOL: {json}` line that is held back from the visitor. There is no JSON wrapper, no `response_format` and no repair, and a streamed answer is never replaced.
+- **What I changed:** The output contract is plain streamed prose. A tool call is one `TOOL: {json}` line that is held back from the visitor. There is no JSON wrapper, no `response_format` and no repair pass that could replace a streamed answer.
 
 ## An answer that ran for almost two minutes
 
