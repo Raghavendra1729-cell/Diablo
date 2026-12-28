@@ -3,6 +3,8 @@ import { Outlet, useMatch } from 'react-router'
 import { Header } from '@/components/Header'
 import { PanelContext } from '@/components/panel/PanelContext'
 
+// Every page scrolls inside itself. The part that scrolls has to be `relative`: hidden text for screen readers is
+// placed absolutely, and without that it makes the whole window scroll as well.
 export default function Layout() {
   const [open, setOpen] = useState(false)
   const panel = useMemo(() => ({ open, setOpen }), [open])

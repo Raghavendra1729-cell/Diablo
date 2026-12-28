@@ -67,7 +67,7 @@ export function Sheet({ title, onClose, children }: Props) {
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className="h-full w-full max-w-[420px] overflow-y-auto overscroll-contain border-l border-line bg-surface p-6 pb-[max(24px,env(safe-area-inset-bottom))] shadow-sheet animate-sheet-in"
+        className="relative h-full w-full max-w-[420px] overflow-y-auto overscroll-contain border-l border-line bg-surface p-6 pb-[max(24px,env(safe-area-inset-bottom))] shadow-sheet animate-sheet-in"
       >
         <div className="mb-6 flex items-center justify-between gap-4">
           <h2 id={titleId} className="text-lg font-semibold text-ink">

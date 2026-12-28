@@ -41,7 +41,7 @@ export default function StatusPage() {
   const dashboard = safeUrl(status.data?.features.live_metrics_url ?? '')
 
   return (
-    <main className="flex-1 overflow-y-auto">
+    <main className="relative flex-1 overflow-y-auto">
       <div className="mx-auto max-w-[960px] px-4 py-8 sm:px-6 sm:py-12">
         <h1 className="text-display font-bold tracking-[-0.04em] text-balance text-ink">
           How Diablo is doing.

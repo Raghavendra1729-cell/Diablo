@@ -126,7 +126,7 @@ export default function ChatPage() {
     <>
       <div className="flex min-h-0 w-full flex-1">
         <div className="relative flex min-w-0 flex-1 flex-col">
-          <main ref={scroller} onScroll={onScroll} className="flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
+          <main ref={scroller} onScroll={onScroll} className="relative flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
             <h1 className="sr-only">Chat with Diablo</h1>
             <div aria-live="polite" className="sr-only">
               {announcement}
@@ -183,7 +183,7 @@ export default function ChatPage() {
           />
         </div>
 
-        <aside aria-label="What Diablo can do" className="hidden lg:block lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:bg-surface lg:p-5">
+        <aside aria-label="What Diablo can do" className="relative hidden lg:block lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:bg-surface lg:p-5">
           {panel(true)}
         </aside>
       </div>
