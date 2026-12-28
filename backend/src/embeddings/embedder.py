@@ -3,7 +3,6 @@
 import logging
 import re
 import threading
-import traceback
 from typing import Optional
 
 from fastembed import TextEmbedding, SparseTextEmbedding
@@ -67,39 +66,23 @@ def get_sparse_embedder() -> SparseTextEmbedding:
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
     """Embed a list of texts, returning list of float vectors."""
-    try:
-        embedder = get_embedder()
-        embeddings = list(embedder.embed(texts))
-        return [emb.tolist() for emb in embeddings]
-    except Exception as e:
-        logger.error("[embedder] embed_texts failed: %s\n%s", e, traceback.format_exc())
-        raise
+    embedder = get_embedder()
+    embeddings = list(embedder.embed(texts))
+    return [emb.tolist() for emb in embeddings]
 
 
 def embed_query(query: str) -> list[float]:
     """Embed a single query string."""
-    try:
-        return embed_texts([query])[0]
-    except Exception as e:
-        logger.error("[embedder] embed_query failed: %s\n%s", e, traceback.format_exc())
-        raise
+    return embed_texts([query])[0]
 
 
 def embed_texts_sparse(texts: list[str]) -> list[dict]:
     """Sparse embed a list of texts."""
-    try:
-        embedder = get_sparse_embedder()
-        embeddings = list(embedder.embed([bm25_text(t) for t in texts]))
-        return [{"indices": emb.indices.tolist(), "values": emb.values.tolist()} for emb in embeddings]
-    except Exception as e:
-        logger.error("[embedder] embed_texts_sparse failed: %s\n%s", e, traceback.format_exc())
-        raise
+    embedder = get_sparse_embedder()
+    embeddings = list(embedder.embed([bm25_text(t) for t in texts]))
+    return [{"indices": emb.indices.tolist(), "values": emb.values.tolist()} for emb in embeddings]
 
 
 def embed_query_sparse(query: str) -> dict:
     """Sparse embed a single query string."""
-    try:
-        return embed_texts_sparse([query])[0]
-    except Exception as e:
-        logger.error("[embedder] embed_query_sparse failed: %s\n%s", e, traceback.format_exc())
-        raise
+    return embed_texts_sparse([query])[0]

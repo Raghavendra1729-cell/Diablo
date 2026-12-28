@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 import main
 from src.config import settings
 from src.embeddings import embedder
-from src.services import match_service, status_service
+from src.services import match_service
 from tests.conftest import CONTEXT_CHUNK
 
 pytestmark = pytest.mark.integration
@@ -22,7 +22,6 @@ def app(monkeypatch):
     monkeypatch.setattr(settings, "worker_enabled", False)
     monkeypatch.setattr(embedder, "get_embedder", lambda: None)
     monkeypatch.setattr(embedder, "get_sparse_embedder", lambda: None)
-    monkeypatch.setattr(status_service, "_gateway_cache", None)
     with TestClient(main.app) as client:
         yield client
 
@@ -173,7 +172,6 @@ def test_chat_and_status_still_answer_when_postgres_is_down(model, monkeypatch):
     monkeypatch.setattr(settings, "worker_enabled", False)
     monkeypatch.setattr(embedder, "get_embedder", lambda: None)
     monkeypatch.setattr(embedder, "get_sparse_embedder", lambda: None)
-    monkeypatch.setattr(status_service, "_gateway_cache", None)
     model.says("Still here.")
     with TestClient(main.app) as app:
         chat = app.post("/v1/chat/stream", json={"message": "hello there"})

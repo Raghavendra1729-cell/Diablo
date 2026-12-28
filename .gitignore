@@ -26,7 +26,6 @@ chat-ui/dist/
 *.dump
 *.sqlite
 *.db
-backend/VERSION
 
 # OS and editors
 .DS_Store

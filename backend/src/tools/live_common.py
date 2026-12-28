@@ -1,11 +1,6 @@
-"""What the live tools share: one HTTP client, a time-limited cache with one fetch at a time per key, and the
-time format the model is given.
+"""What the live tools share: one HTTP client, a time-limited cache, and the time format the model is given.
 
-Caching policy: coding-site results are kept 10 minutes (ratings move a few times a month and the sites are not
-mine to hammer), GitHub results 5 minutes (60 unauthenticated calls an hour, and a push should show soon), and a
-failed fetch 1 minute (an outage is not retried for every visitor). Visitors who arrive while a fetch is running
-share it (single flight), so a burst costs one upstream call. Each request times out after 5 seconds because the
-VM is small and a slow site must not hold a chat open."""
+Visitors who arrive while a fetch is running share it, so a burst costs one upstream call."""
 
 import asyncio
 import time

@@ -9,6 +9,10 @@ class NotPublic(Exception):
     pass
 
 
+class SwitchedOff(Exception):
+    """Only the jobs of enabled repos are ever run."""
+
+
 async def _refuse_private(full_name: str) -> None:
     """When GitHub cannot be asked the repo is accepted: the job checks again before it reads a file."""
     try:
@@ -37,6 +41,8 @@ async def queue_full(full_name: str) -> int | None:
         repo = await repos.get(conn, full_name)
         if repo is None:
             return None
+        if not repo["enabled"]:
+            raise SwitchedOff(full_name)
         return await jobs.enqueue_full_once(conn, repo["id"])
 
 

@@ -28,10 +28,8 @@ async def enqueue_full_once(conn: AsyncConnection, repo_id: int) -> int:
     return row["id"] if row else await enqueue(conn, repo_id, "full")
 
 
-async def has_open(conn: AsyncConnection, repo_id: int, statuses: tuple[str, ...]) -> bool:
-    cur = await conn.execute(
-        "select 1 from index_jobs where repo_id = %s and status = any(%s) limit 1", (repo_id, list(statuses))
-    )
+async def has_queued(conn: AsyncConnection, repo_id: int) -> bool:
+    cur = await conn.execute("select 1 from index_jobs where repo_id = %s and status = 'queued' limit 1", (repo_id,))
     return await cur.fetchone() is not None
 
 
@@ -153,7 +151,8 @@ async def list_jobs(conn: AsyncConnection, status: str | None, limit: int = 100)
 async def retry_failed(conn: AsyncConnection, job_id: int) -> bool:
     cur = await conn.execute(
         "update index_jobs set status = 'queued', attempts = 0, run_after = now(), error = null, "
-        "finished_at = null, locked_at = null where id = %s and status = 'failed' returning id",
+        "finished_at = null, locked_at = null where id = %s and status = 'failed' "
+        "and exists (select 1 from repos r where r.id = repo_id and r.enabled) returning id",
         (job_id,),
     )
     return await cur.fetchone() is not None

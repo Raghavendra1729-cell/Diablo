@@ -38,8 +38,6 @@ async def handle(event: str, delivery_id: str | None, raw_body: bytes, signature
     """Returns (http status, json body). A push is only a hint: the worker asks GitHub for the head."""
     if not signature_ok(raw_body, signature):
         return _result(401, {"detail": "Invalid signature"}, "rejected")
-    if event == "ping":
-        return _result(200, IGNORED, "ignored")
     if event != "push":
         return _result(200, IGNORED, "ignored")
     if not delivery_id:
@@ -57,7 +55,7 @@ async def handle(event: str, delivery_id: str | None, raw_body: bytes, signature
         repo = await repos.get(conn, full_name)
         if repo is None or not repo["enabled"] or payload.get("deleted") or ref != f"refs/heads/{default_branch}":
             return _result(200, IGNORED, "ignored")
-        if await jobs.has_open(conn, repo["id"], ("queued",)):
+        if await jobs.has_queued(conn, repo["id"]):
             return _result(200, {"queued": False, "reason": "already_queued"}, "already_queued")
         job_id = await jobs.enqueue(conn, repo["id"], "push")
     return _result(200, {"queued": True, "job_id": job_id}, "queued")
