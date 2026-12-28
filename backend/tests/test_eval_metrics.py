@@ -209,3 +209,16 @@ def test_every_golden_question_has_needs_and_split():
     assert all(q["split"] in ("tune", "holdout") for q in golden)
     assert all((q["needs"] == "refuse") == (not q["answerable"]) for q in golden)
     assert {q["needs"] for q in golden} == {"profile", "docs", "code", "refuse"}
+
+
+def test_golden_labels_for_his_own_notes_still_hold():
+    """The notes change. Three labels once expected ratings that had been taken out of the resume file."""
+    from eval.metrics import EVAL_DIR, load_golden
+
+    root = EVAL_DIR.parents[1]
+    for q in load_golden():
+        own = [e["path"] for e in q.get("expected") or [] if e["repo"].endswith("/Diablo") and e["path"]]
+        assert all((root / path).is_file() for path in own), q["id"]
+        if own and len(own) == len(q["expected"]):
+            text = " ".join(" ".join((root / path).read_text().split()) for path in own).lower()
+            assert all(fact.lower() in text for fact in q.get("facts") or []), q["id"]
