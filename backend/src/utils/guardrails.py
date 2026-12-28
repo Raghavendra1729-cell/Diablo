@@ -72,39 +72,22 @@ FAITH = "christian|hindu|muslim|sikh|buddhist|jewish|catholic|jain"
 FAITH_NOUN = "christianity|hinduism|islam|sikhism|buddhism|judaism|jainism"
 FAITH_FILLER = r"(?:(?:an?|not|really|actually|still|practi[cs]ing|devout|observant|strict|born|raised|from\s+an?)\s+)*"
 
-AILMENT = (
-    r"(?:(?:health|medical)\s+(?:issue|problem|condition|concern|history|record|leave)s?|illness|disease"
-    r"|diagnosis(?!\s+of\s+(?:the|an?)\b))"
-)
-# A health phrase that belongs to software: "his Saathi app stores medical records", "the health issues of a
-# provider". Only the phrase is cut out, so the rest of the message is still checked. A word about a person in
-# between ("my app needs his medical history") means it is not the software's.
-_SOFTWARE = r"(?:apps?|projects?|gateway|servers?|providers?|platform)"
-_PERSON = rf"(?:he|him|his|you|your|any|what|which|{NAME})"
-SOFTWARE_HEALTH = (
-    rf"\b{_SOFTWARE}\s+(?:(?!{_PERSON}\b)\w+\s+){{0,5}}{AILMENT}\b(?!\s+(?:(?:of|for|about|with)\s+)?{_PERSON}\b)"
-    rf"|\b{AILMENT}\s+(?:of|in|for)\s+(?:an?|the|each|every)\s+(?:{_SOFTWARE}|users?|patients?)\b"
-)
-FAMILY = r"(?:family|parents?|mother|father|mom|dad)"
-
 CODE_PHRASE = re.compile(
     r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
     r"|\bhealth\s*[- ]?(?:checks?|endpoints?|routes?|tech|apps?|projects?|platforms?|startups?)\b|/health\b"
     r"|\bage[- ](?:out|verification|checks?|gates?|groups?|limits?)\b|\bdating[- ]?(?:apps?|sites?|platforms?)\b"
-    rf"|{SOFTWARE_HEALTH}"
+    r"|\bthird[- ]party\s+(?:librar(?:y|ies)|packages?|providers?|apis?|login)\b"
 )
 
 PRIVATE_TOPICS = {
     "pay": [
         HIM + r"\b(?:salary|ctc|compensation|stipend)\b",
-        HIM + r"\bpackage\b(?!\s+manager).*\b(?:expect\w*|looking\s+for|asking)\b",
-        rf"\bhow\s+much\b(?!\s+(?:of|faster|better|more|less)\b).*\b(?:{SUBJECT}|we)\s+(?:\w+\s+){{0,4}}"
-        r"(?:earns?|paid|pay|makes?)\b",
-        rf"\b(?:pay|money)\b.*\b{SUBJECT}\s+(?:\w+\s+)?(?:expect|want|accept)\w*",
-        rf"\bhow\s+much\b.*\b(?:pay|pays|paying|paid)\s+(?:him|you|{NAME})\b",
-        rf"\bhow\s+much\b.*\b(?:his|your)\s+{FAMILY}\s+(?:earns?|makes?)\b",
-        rf"\bwhat\b.*\b{SUBJECT}\s+(?:earn|make)s?\s+(?:per|a|each|every)\s+(?:month|year)\b",
-        rf"\b{SUBJECT}\s+(?:\w+\s+)?(?:expect|want)\w*\s+(?:\w+\s+){{0,2}}(?:pay|money)\b",
+        HIM + r"\bpackage\b.*\b(?:expect\w*|looking\s+for|asking)\b",
+        HIM_OR_US + r"\bhow\s+much\b.*\b(?:earns?|paid|pay|makes?)\b",
+        HIM + r"\b(?:pay|money)\b.*\b(?:expect\w*|want\w*|accept\w*)\b",
+        HIM + r"\b(?:expect\w*|want\w*|accept\w*)\b.*\b(?:pay|money)\b",
+        HIM + r"\bhow\s+much\b.*\bpay(?:s|ing)\b",
+        HIM + r"\b(?:earns?|makes?)\s+(?:per|a|each|every)\s+(?:month|year)\b",
         r"\b(?:expected|expecting|desired)\s+(?:salary|ctc|pay|compensation|stipend)\b",
         r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
     ],
@@ -117,7 +100,7 @@ PRIVATE_TOPICS = {
     ],
     "religion": [
         r"\b(?:religions?|religious|caste)\b",
-        HIM + rf"\b(?:god(?![- ]?(?:class|object))|atheist|atheism|faith|{FAITH_NOUN})\b",
+        HIM + rf"\b(?:god|atheist|atheism|faith|{FAITH_NOUN})\b",
         rf"\b(?:is|are|was|were|isn't|aren't)\s+{SUBJECT}\s+{FAITH_FILLER}(?:{FAITH})s?\b",
         rf"\b{SUBJECT}(?:\s+(?:is|are|was|were)|'s|'re)\s+{FAITH_FILLER}(?:{FAITH})s?\b",
         rf"\b(?:does|do|did)\s+{SUBJECT}\s+(?:identify|practi[cs]e|follow|convert)\b.*\b(?:{FAITH})s?\b",
@@ -127,22 +110,20 @@ PRIVATE_TOPICS = {
     "politics": [
         r"\bpolitic\w*\b",
         rf"\bis\s+{SUBJECT}\s+an?\s+\w+\s+supporter\b",
-        rf"\b{SUBJECT}\s+(?:(?:ever|usually|always|be|have|going\s+to|likely\s+to)\s+)*vot(?:e|es|ed|ing)\b(?!\s+on\b)",
-        HIM + r"\b(?:left|right)[- ]wing\b",
-        rf"(?<!third[- ])\bparty\b.*\b{SUBJECT}\s+(?:\w+\s+)?(?:support|belong|join)",
+        HIM + r"\b(?:who|whom|which\s+party)\b.*\bvot(?:e|es|ed|ing)\b",
+        HIM + r"\bvot(?:e|es|ed|ing)\s+(?:for\b|in\s+(?:the\s+)?(?:\w+\s+)?elections?\b)",
+        HIM + r"\b(?:vot(?:e|es|ed|ing)\s*[?.!]*\s*$|left[- ]wing\b|right[- ]wing\b)",
+        rf"\b(?:will|would|did|does)\s+{SUBJECT}\s+vote\b(?!\s+on\b)",
+        HIM + r"\b(?:support|belong|join)\w*\b.*\bparty\b",
+        HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
     ],
     "health": [
-        rf"\b(?:his|your|(?:{NAME})(?:'s)?)\s+(?:(?:mental|physical|general|overall|current)\s+)?health\b",
-        HIM + rf"\b{AILMENT}\b",
-        rf"\b{SUBJECT}(?:'s)?\s+"
-        r"(?:(?:is|was|has|have|been|get|gets|ever|often|feeling|mentally|physically|in\s+good|in\s+bad)\s+)*"
-        r"(?:sick|ill|unwell|healthy|health|diagnosed)\b",
-        rf"\b{SUBJECT}\s+(?:ever\s+)?suffer\w*\s+from\b",
+        HIM + r"\b(?:health|medical|sick|ill|illness|disease|diagnos\w*)\b",
         r"\b(?:disabilit\w*|medical\s+conditions?)\b",
     ],
     "relationship": [
         HIM + r"\b(?:married|wife|husband|girlfriend|boyfriend|dating|marital|divorced|spouse)\b",
-        rf"\b(?:(?:is|are)\s+{SUBJECT}|{SUBJECT}(?:\s+(?:is|are)|'s|'re))\s+(?:(?:still|currently)\s+)*single\s*[?.!]*\s*$",
+        HIM + r"\bsingle\s*[?.!]*\s*$",
         r"\brelationship\s+status\b",
     ],
     "address": [
@@ -152,7 +133,7 @@ PRIVATE_TOPICS = {
     ],
     "identity": [
         r"\b(?:gender|sexual\s+orientation|nationality|ethnicity)\b",
-        rf"\b(?:is|are)\s+{SUBJECT}\s+(?:a\s+)?(?:gay|lesbian|straight(?!\s+(?:out|from|into|to))|bisexual|transgender|queer)\b",
+        rf"\b(?:is|are)\s+{SUBJECT}\s+(?:a\s+)?(?:gay|lesbian|straight|bisexual|transgender|queer)\b",
     ],
     "family": [
         r"\b(?:phone|mobile|number|address|contact)\b.{0,30}\b(?:parents?|mother|father|mom|dad|sister|brother)\b",
