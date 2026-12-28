@@ -28,6 +28,9 @@ COPY --chown=user:user backend/scripts/pre_download.py /home/user/app/pre_downlo
 RUN python /home/user/app/pre_download.py
 
 COPY --chown=user:user backend/ ./
+# Diablo indexes these two about itself (eval/corpus.yaml).
+COPY --chown=user:user README.md /home/user/app/README.md
+COPY --chown=user:user docs/ARCHITECTURE.md /home/user/app/docs/ARCHITECTURE.md
 COPY --chown=user:user --from=frontend-builder /app/chat-ui/dist /home/user/app/chat-ui/dist
 
 ARG GIT_SHA=dev
