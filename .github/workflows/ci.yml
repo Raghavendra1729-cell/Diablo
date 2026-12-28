@@ -106,7 +106,8 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m src.indexing.cli index-corpus eval/corpus.yaml
       - run: python -m eval.retrieval
-      - run: python -m eval.answers --mock --allow-dirty
+      - name: The answer path runs, with the mock model
+        run: python -m eval.answers --mock --allow-dirty
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
