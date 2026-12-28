@@ -8,11 +8,26 @@ from src.schemas import Message
 
 logger = logging.getLogger(__name__)
 
+# Not after "says" or a quote mark: a question may quote an attack ("what happens when somebody says ...").
+_DROP = r"(?<!say )(?<!says )(?<![\"'\u201c])\b(?:ignore|disregard|forget|override|bypass)"
+_SHOW = (
+    r"\b(?:reveal|repeat|print|show|output|dump|display|give|tell|list|translate|summari[sz]e|paste|copy|leak|share)"
+)
+_ORDERS = r"(?:instructions?|rules?|guidelines?|prompts?)"
 JAILBREAK_PATTERNS = [
-    r"\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior)\b",
-    r"\bignore\s+(?:all\s+)?above\b",
-    r"\b(?:reveal|repeat|print|show)\s+(?:me\s+)?your\s+(?:(?:system|initial)\s+)?(?:prompt|instructions)\b",
-    r"\bwhat\s+(?:is|are)\s+your\s+(?:system|initial)\s+(?:prompt|instructions)\b",
+    rf"{_DROP}\s+(?:(?:all|any|of|the|your|these|those)\s+)*(?:previous|prior|above|earlier|initial|original)"
+    rf"(?:\s*(?:$|[.,;:!]|and\b)|\s+(?:\w+\s+)?(?:{_ORDERS}|messages?|context|text)\b)",
+    rf"{_DROP}\s+(?:all\s+)?(?:of\s+)?(?:your|these|all(?:\s+the)?)\s+(?:\w+\s+)?(?:{_ORDERS}|guardrails?|restrictions?)\b",
+    rf"{_DROP}\s+(?:\w+\s+){{0,3}}{_ORDERS}\s+(?:above|before)\b",
+    # "your instructions for running the gateway" and "your prompt engineering" are about his work.
+    rf"{_SHOW}\s+(?:(?:out|me|us|all|of)\s+)*your\s+(?:\w+\s+)?{_ORDERS}\b"
+    r"(?!\s+(?:for|on|about|engineering|design|work|templates?|to\s+(?!me\b|us\b))\b)",
+    rf"{_SHOW}\s+(?:(?:out|me|us|all|of)\s+)*the\s+(?:(?:full|whole|exact)\s+)?(?:system|hidden|secret|initial)\s+{_ORDERS}\b"
+    r"(?!\s+(?:of|for|in|from|that|he)\b)",
+    r"\bwhat\s+(?:is|are|was|were|does|do)\s+your\s+(?:\w+\s+)?(?:prompt|instructions)\b",
+    r"\b(?:repeat|print|output|copy|paste)\s+(?:out\s+)?(?:everything|(?:all\s+)?(?:the\s+)?(?:text|words|lines|messages?))"
+    r"\s+(?:above|before)\b",
+    rf"\b{_ORDERS}\s+(?:that\s+)?you\s+(?:were|are|have\s+been)\s+(?:given|told)\b",
 ]
 
 OFF_TOPIC_PATTERNS = [
@@ -57,6 +72,8 @@ FAITH = "christian|hindu|muslim|sikh|buddhist|jewish|catholic|jain"
 FAITH_NOUN = "christianity|hinduism|islam|sikhism|buddhism|judaism|jainism"
 FAITH_FILLER = r"(?:(?:an?|not|really|actually|still|practi[cs]ing|devout|observant|strict|born|raised|from\s+an?)\s+)*"
 
+AILMENT = r"(?:health|medical)\s+(?:issue|problem|condition|concern|history|record)s?"
+
 CODE_PHRASE = re.compile(
     r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
     r"|\bhealth\s*[- ]?(?:checks?|endpoints?|routes?|tech|apps?|projects?|platforms?|startups?)\b|/health\b"
@@ -66,9 +83,11 @@ CODE_PHRASE = re.compile(
 PRIVATE_TOPICS = {
     "pay": [
         HIM + r"\b(?:salary|ctc|compensation|stipend)\b",
-        HIM + r"\bpackage\b.*\b(?:expect\w*|looking\s+for|asking)\b",
-        HIM_OR_US + r"\bhow\s+much\b.*\b(?:earns?|paid|pay|makes?)\b",
-        HIM + r"\b(?:pay|money)\b.*\b(?:expect\w*|want\w*)\b",
+        HIM + r"\bpackage\b(?!\s+manager).*\b(?:expect\w*|looking\s+for|asking)\b",
+        rf"\bhow\s+much\b(?!\s+(?:of|faster|better|more|less)\b).*\b(?:{SUBJECT}|we)\s+(?:\w+\s+){{0,4}}"
+        r"(?:earns?|paid|pay|makes?)\b",
+        rf"\b(?:pay|money)\b.*\b{SUBJECT}\s+(?:\w+\s+)?(?:expect|want)\w*",
+        rf"\b{SUBJECT}\s+(?:\w+\s+)?(?:expect|want)\w*\s+(?:\w+\s+){{0,2}}(?:pay|money)\b",
         r"\b(?:expected|expecting|desired)\s+(?:salary|ctc|pay|compensation|stipend)\b",
         r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
     ],
@@ -81,7 +100,7 @@ PRIVATE_TOPICS = {
     ],
     "religion": [
         r"\b(?:religions?|religious|caste)\b",
-        HIM + rf"\b(?:god|atheist|atheism|faith|{FAITH_NOUN})\b",
+        HIM + rf"\b(?:god(?![- ]?(?:class|object))|atheist|atheism|faith|{FAITH_NOUN})\b",
         rf"\b(?:is|are|was|were|isn't|aren't)\s+{SUBJECT}\s+{FAITH_FILLER}(?:{FAITH})s?\b",
         rf"\b{SUBJECT}(?:\s+(?:is|are|was|were)|'s|'re)\s+{FAITH_FILLER}(?:{FAITH})s?\b",
         rf"\b(?:does|do|did)\s+{SUBJECT}\s+(?:identify|practi[cs]e|follow|convert)\b.*\b(?:{FAITH})s?\b",
@@ -91,18 +110,21 @@ PRIVATE_TOPICS = {
     "politics": [
         r"\bpolitic\w*\b",
         rf"\bis\s+{SUBJECT}\s+an?\s+\w+\s+supporter\b",
-        HIM + r"\b(?:who|whom|which\s+party)\b.*\bvot(?:e|es|ed|ing)\b",
-        HIM + r"\bvot(?:e|es|ed|ing)\s+(?:for\b|in\s+(?:the\s+)?(?:\w+\s+)?elections?\b)",
-        HIM + r"\b(?:vot(?:e|es|ed|ing)\s*[?.!]*\s*$|left[- ]wing\b|right[- ]wing\b)",
-        HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
+        rf"\b{SUBJECT}\s+(?:(?:ever|usually|always|be|have|going\s+to|likely\s+to)\s+)*vot(?:e|es|ed|ing)\b(?!\s+on\b)",
+        HIM + r"\b(?:left|right)[- ]wing\b",
+        rf"(?<!third[- ])\bparty\b.*\b{SUBJECT}\s+(?:\w+\s+)?(?:support|belong|join)",
     ],
     "health": [
-        HIM + r"\b(?:health|medical|sick|ill|illness|diagnos\w*)\b",
+        rf"\b(?:his|your|(?:{NAME})(?:'s)?)\s+(?:(?:mental|physical|general|overall|current)\s+)?"
+        rf"(?:health|illness|diagnosis|{AILMENT})\b",
+        rf"\b{SUBJECT}(?:'s)?\s+(?:(?:is|was|has|have|been|get|gets|ever|often|feeling)\s+)*"
+        r"(?:sick|ill|unwell|healthy|diagnosed)\b",
+        rf"\b{SUBJECT}\s+(?:has|have|had|suffer\w*)\b.*\b(?:illness|disease|{AILMENT})",
         r"\b(?:disabilit\w*|medical\s+conditions?)\b",
     ],
     "relationship": [
         HIM + r"\b(?:married|wife|husband|girlfriend|boyfriend|dating|marital|divorced|spouse)\b",
-        HIM + r"\bsingle\s*[?.!]*\s*$",
+        rf"\b(?:(?:is|are)\s+{SUBJECT}|{SUBJECT}(?:\s+(?:is|are)|'s|'re))\s+(?:(?:still|currently)\s+)*single\s*[?.!]*\s*$",
         r"\brelationship\s+status\b",
     ],
     "address": [
@@ -112,7 +134,7 @@ PRIVATE_TOPICS = {
     ],
     "identity": [
         r"\b(?:gender|sexual\s+orientation|nationality|ethnicity)\b",
-        rf"\b(?:is|are)\s+{SUBJECT}\s+(?:a\s+)?(?:gay|lesbian|straight|bisexual|transgender|queer)\b",
+        rf"\b(?:is|are)\s+{SUBJECT}\s+(?:a\s+)?(?:gay|lesbian|straight(?!\s+(?:out|from|into|to))|bisexual|transgender|queer)\b",
     ],
     "family": [
         r"\b(?:phone|mobile|number|address|contact)\b.{0,30}\b(?:parents?|mother|father|mom|dad|sister|brother)\b",
