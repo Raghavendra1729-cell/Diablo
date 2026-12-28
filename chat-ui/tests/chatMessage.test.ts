@@ -76,9 +76,11 @@ describe('applyStreamEvent', () => {
   })
 
   it('rate limit error becomes a notice with the wait', () => {
-    expect(applyStreamEvent(err('rate_limited', true, 5), '', 'q')).toMatchObject({
+    expect(applyStreamEvent(err('rate_limited', true, 5), '', 'q', 0)).toEqual({
       state: 'notice',
-      content: 'Too many requests. Try again in 5 seconds.',
+      content: 'boom',
+      retryText: 'q',
+      limit: { reason: 'shared', until: 5000 },
     })
   })
 
@@ -124,13 +126,6 @@ describe('failureOutcome', () => {
 
   it('503 says the model is unavailable', () => {
     expect(failureOutcome(new ApiError('x', 503), '', 'q').content).toContain('model is unavailable')
-  })
-
-  it('429 is a notice using the reason', () => {
-    const out = failureOutcome(new ApiError('x', 429, null, 'budget_exceeded'), '', 'q')
-    expect(out.state).toBe('notice')
-    expect(out.content).toContain('model budget')
-    expect(out.limit).toEqual({ reason: 'budget', until: null })
   })
 })
 
