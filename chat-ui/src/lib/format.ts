@@ -32,9 +32,6 @@ export const fmtDuration = (ms: number) => (ms < 1 ? `<1${NBSP}ms` : ms < 1000 ?
 
 export const DASH = '—'
 
-export const fmtPercent = (v: number | null | undefined) =>
-  v === null || v === undefined ? NOT_MEASURED : `${Math.round(v * 100)}%`
-
 // "09:05" in the visitor's time zone, or "not measured yet" when the time is missing or not a date.
 export function fmtClock(iso: string | null | undefined): string {
   const d = iso ? new Date(iso) : null

@@ -3,7 +3,7 @@ import { readTab, writeTab } from '@/lib/tabStorage'
 
 const KEY = 'diablo.match'
 
-export interface SavedMatch {
+interface SavedMatch {
   text: string
   result: MatchResult | null
 }
