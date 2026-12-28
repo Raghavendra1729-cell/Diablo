@@ -59,7 +59,9 @@ def test_a_match_does_not_move_the_chat_metrics(client, model, monkeypatch):
 
     monkeypatch.setattr(match_service, "retrieve", lambda query, top_k: [CONTEXT_CHUNK])
     before = chats()
-    model.says('{"points": [{"point": "C++"}]}', '{"results": [{"point": 1, "verdict": "none"}]}', "", "")
+    points = '{"points": [{"point": "C++", "in_files": true}]}'
+    results = '{"results": [{"point": 1, "verdict": "none", "reason": "It is not there."}]}'
+    model.says(points, results, "", "")
     assert "event: done" in client.post("/v1/match/stream", json={"text": "C++"}).text
     assert "event: error" in client.post("/v1/match/stream", json={"text": "C++"}).text
     assert chats() == before

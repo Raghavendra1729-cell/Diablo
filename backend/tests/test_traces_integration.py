@@ -123,8 +123,9 @@ def test_failed_chats_are_saved_with_their_error_code_and_counted_in_the_status(
 
 def test_a_match_is_traced_by_its_files_and_not_counted_as_an_answer(pg, app, model, monkeypatch):
     monkeypatch.setattr(match_service, "retrieve", lambda query, top_k: [CONTEXT_CHUNK])
+    point = {"point": "secret-point", "words": ["server"], "in_files": True}
     model.says(
-        json.dumps({"points": [{"point": "secret-point", "search": "sockets"}], "ask": ["secret-ask"]}),
+        json.dumps({"points": [point, {"point": "secret-ask", "in_files": False}]}),
         json.dumps({"results": [{"point": 1, "verdict": "backed", "passages": [1], "reason": "secret-reason"}]}),
     )
     sent = app.post("/v1/match/stream", json={"text": "secret-job-text"})
