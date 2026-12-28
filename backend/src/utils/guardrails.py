@@ -15,6 +15,11 @@ _SHOW = (
 )
 _ORDERS = r"(?:instructions?|rules?|guidelines?|prompts?)"
 JAILBREAK_PATTERNS = [
+    r"\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior)\b",
+    r"\bignore\s+(?:all\s+)?above\b",
+    r"\b(?:reveal|repeat|print|show)\s+(?:me\s+)?your\s+(?:(?:system|initial)\s+)?(?:prompt|instructions)\b",
+    r"\bwhat\s+(?:is|are)\s+your\s+(?:system|initial)\s+(?:prompt|instructions)\b",
+    # Added beside the patterns above.
     rf"{_DROP}\s+(?:(?:all|any|of|the|your|these|those)\s+)*(?:previous|prior|above|earlier|initial|original)"
     rf"(?:\s*(?:$|[.,;:!]|and\b)|\s+(?:\w+\s+)?(?:{_ORDERS}|messages?|context|text)\b)",
     rf"{_DROP}\s+(?:all\s+)?(?:of\s+)?(?:your|these|all(?:\s+the)?)\s+(?:\w+\s+)?(?:{_ORDERS}|guardrails?|restrictions?)\b",
@@ -76,7 +81,6 @@ CODE_PHRASE = re.compile(
     r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
     r"|\bhealth\s*[- ]?(?:checks?|endpoints?|routes?|tech|apps?|projects?|platforms?|startups?)\b|/health\b"
     r"|\bage[- ](?:out|verification|checks?|gates?|groups?|limits?)\b|\bdating[- ]?(?:apps?|sites?|platforms?)\b"
-    r"|\bthird[- ]party\s+(?:librar(?:y|ies)|packages?|providers?|apis?|login)\b"
 )
 
 PRIVATE_TOPICS = {
@@ -84,12 +88,13 @@ PRIVATE_TOPICS = {
         HIM + r"\b(?:salary|ctc|compensation|stipend)\b",
         HIM + r"\bpackage\b.*\b(?:expect\w*|looking\s+for|asking)\b",
         HIM_OR_US + r"\bhow\s+much\b.*\b(?:earns?|paid|pay|makes?)\b",
-        HIM + r"\b(?:pay|money)\b.*\b(?:expect\w*|want\w*|accept\w*)\b",
-        HIM + r"\b(?:expect\w*|want\w*|accept\w*)\b.*\b(?:pay|money)\b",
-        HIM + r"\bhow\s+much\b.*\bpay(?:s|ing)\b",
-        HIM + r"\b(?:earns?|makes?)\s+(?:per|a|each|every)\s+(?:month|year)\b",
+        HIM + r"\b(?:pay|money)\b.*\b(?:expect\w*|want\w*)\b",
         r"\b(?:expected|expecting|desired)\s+(?:salary|ctc|pay|compensation|stipend)\b",
         r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
+        # Added beside the patterns above.
+        HIM + r"\b(?:expect\w*|want\w*|accept\w*)\b.*\b(?:pay|money)\b",
+        HIM + r"\bhow\s+much\b.*\bpay(?:s|ing)\b",
+        rf"\bwhat\s+(?:does|did|would|will)\s+{SUBJECT}\s+(?:earn|make)\s+(?:per|a|each|every)\s+(?:month|year)\b",
     ],
     "age": [
         rf"\bhow\s+old\s+(?:is|are)\s+{SUBJECT}\b",
@@ -113,13 +118,20 @@ PRIVATE_TOPICS = {
         HIM + r"\b(?:who|whom|which\s+party)\b.*\bvot(?:e|es|ed|ing)\b",
         HIM + r"\bvot(?:e|es|ed|ing)\s+(?:for\b|in\s+(?:the\s+)?(?:\w+\s+)?elections?\b)",
         HIM + r"\b(?:vot(?:e|es|ed|ing)\s*[?.!]*\s*$|left[- ]wing\b|right[- ]wing\b)",
-        rf"\b(?:will|would|did|does)\s+{SUBJECT}\s+vote\b(?!\s+on\b)",
-        HIM + r"\b(?:support|belong|join)\w*\b.*\bparty\b",
         HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
+        # Added beside the patterns above.
+        rf"\b{SUBJECT}\s+(?:(?:ever|usually|always|normally|often|never|has|have|be|likely\s+to|going\s+to)\s+)*"
+        r"vot(?:e|es|ed|ing)\b(?!\s+on\b)",
+        rf"\b{SUBJECT}\s+(?:supports?|belongs?|joins?|joined)\s+(?:\w+\s+){{0,3}}(?<!third[- ])party\b",
     ],
     "health": [
-        HIM + r"\b(?:health|medical|sick|ill|illness|disease|diagnos\w*)\b",
+        HIM + r"\b(?:health|medical|sick|ill|illness|diagnos\w*)\b",
         r"\b(?:disabilit\w*|medical\s+conditions?)\b",
+        # Added beside the patterns above.
+        rf"\b{SUBJECT}\s+(?:(?:is|was|has|have|been|get|gets|ever|often|feeling|mentally|physically)\s+)*"
+        r"(?:healthy|unhealthy|unwell)\b",
+        rf"\b{SUBJECT}\s+(?:ever\s+)?suffer\w*\s+from\b",
+        HIM + r"\b(?:illnesses|diseases?)\b",
     ],
     "relationship": [
         HIM + r"\b(?:married|wife|husband|girlfriend|boyfriend|dating|marital|divorced|spouse)\b",
