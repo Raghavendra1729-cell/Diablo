@@ -42,8 +42,8 @@ Every result carries its source and the time it was fetched, in IST.
 
 ## What the site shows
 
-- `GET /v1/live` returns the same cached data (profiles and the latest push) and makes no extra calls.
-- `GET /v1/status` is built once per 30 seconds. It has answer counts, tool calls and success rate for 7 days, the last tool-use eval if `eval/results/tool_use.json` exists, and the number of webhooks received.
+- `GET /v1/live` returns the profiles and the latest push. It goes through the same caches.
+- `GET /v1/status` is built once per 30 seconds. It has answer counts, tool calls and success rate for 7 days, the [answer test](TESTING.md#tools-and-answers-196-questions) from its result file, and the number of webhooks received.
 
 ## What is in the index
 
@@ -78,16 +78,16 @@ Two searches look at the same items in different ways, and an item that ranks we
 
 ```mermaid
 flowchart TD
-  Q["Search text: the question, or for<br/>a follow-up the repo and the<br/>last questions in front of it"]
-  Q --> D["Dense search<br/>(bge-small): best 12"]
-  Q --> B["BM25 search<br/>(words): best 12"]
-  D --> F["Rank fusion: 1 / (2 + rank)<br/>from each list, keep the top 6"]
+  Q["The question. In a<br/>follow-up, the repo<br/>and last questions<br/>go in front of it"]
+  Q --> D["Dense search<br/>(bge-small):<br/>best 12"]
+  Q --> B["BM25 search<br/>(words):<br/>best 12"]
+  D --> F["Rank fusion:<br/>1 / (2 + rank) from<br/>each list, keep<br/>the top 6"]
   B --> F
   F --> N{"One of my notes<br/>in the 6?"}
   N -->|"no"| P["My best note takes<br/>the last place"]
   N -->|"yes"| T{"Is the top item<br/>one of my notes?"}
   P --> T
-  T -->|"no"| C["First two file cards become<br/>80-line windows of the file"]
+  T -->|"no"| C["First two file cards<br/>become 80-line<br/>windows of the file"]
   T -->|"yes"| X["Context for<br/>the model"]
   C --> X
 ```
@@ -113,18 +113,19 @@ I can add any other repo by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-
 GitHub gets its answer as soon as the job is stored. Everything slow happens later in the worker.
 
 ```mermaid
+%%{init: {"sequence": {"width": 120, "actorMargin": 20}}}%%
 sequenceDiagram
   participant G as GitHub
   participant A as Webhook route
   participant P as Postgres
   participant W as Index worker
   participant Q as Qdrant
-  G->>A: POST /webhooks/github
-  A->>A: check the signature
-  A->>P: store the delivery id, queue a job
+  G->>A: POST<br/>/webhooks/github
+  Note over A: check the<br/>signature
+  A->>P: store delivery id,<br/>queue a job
   A-->>G: 200, queued true
-  W->>P: claim the oldest job that is due
-  W->>P: mark the repo's other queued jobs done
+  W->>P: claim the oldest<br/>job that is due
+  W->>P: other queued jobs<br/>of the repo: done
   W->>G: is the repo public, what is the head
   W->>G: compare the head with the last indexed commit
   G-->>W: changed files
@@ -132,8 +133,8 @@ sequenceDiagram
     W->>G: read the file at the head commit
     W->>Q: replace its items
   end
-  W->>Q: update the repo card
-  W->>P: job done, new indexed commit
+  W->>Q: update the<br/>repo card
+  W->>P: job done, new<br/>indexed commit
 ```
 
 1. **The webhook** reads at most 5 MB, checks `X-Hub-Signature-256`, stores the delivery id and queues a job in Postgres.
@@ -154,14 +155,13 @@ A job is a row in `index_jobs`, and these are the values of its `status`. A retr
 
 ```mermaid
 stateDiagram-v2
-  direction LR
   [*] --> queued: push, sweep or full
   queued --> running: worker claims it
+  queued --> done: merged or repo<br/>switched off
   running --> done: indexed to the head
-  running --> queued: error, stopped or stuck
   running --> failed: last attempt failed
-  queued --> done: merged or repo switched off
   failed --> queued: retried by hand
+  running --> queued: error or stop
 ```
 
 - **Retry.** After an error the wait is 30 s and doubles each time. After a GitHub rate limit it is the time the limit resets. The fifth failed attempt ends in `failed`.
