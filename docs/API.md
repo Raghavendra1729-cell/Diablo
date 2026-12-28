@@ -3,13 +3,14 @@
 All bodies are JSON, at most 1 MB (the GitHub webhook 5 MB). A larger body gets 413 before it is parsed.
 
 - **Validation.** Unknown fields are rejected with 422 (the voice endpoint ignores them instead). A 422 body is `{"detail": [{"loc", "msg", "type"}]}` with no copy of the input.
+- **Try it in the browser.** `/docs` lists all routes, the admin ones too. They still need the key.
 - **Request id.** Every response has an `X-Request-Id` header. The server makes the id (`req_` and 16 hex characters). An id sent by the caller is only written to the log as `client_request_id`.
 
 ## Chat
 
 ### `POST /v1/chat/stream`
 
-The web chat, as server-sent events. It is the only chat endpoint.
+The web chat, as server-sent events. It is the only chat endpoint, and the job match below uses the same kind of stream.
 
 Request:
 
@@ -100,6 +101,39 @@ Latency is measured on the server from the request. `first_token` is `null` when
 - `model_unavailable` also covers a request the gateway rejected, a direct fallback over its per-minute cap, and `GATEWAY_URL` and `HF_TOKEN` both empty.
 
 The branches that lead to each code are drawn in [DECISIONS.md](DECISIONS.md#model-calls-gateway-first-direct-fallback).
+
+## Job match
+
+### `POST /v1/match/stream`
+
+Checks a pasted job description against his files ([the steps](ARCHITECTURE.md#a-job-description-step-by-step)). The request is `{"text": "..."}` with 1 to 8000 characters, anything else is 422. The answer is a stream like the one of the chat, with the same comment line every 10 seconds.
+
+| event | data |
+|---|---|
+| `meta` | `{"request_id": "req_..."}` |
+| `status` | `{"stage": "reading"}`, then `{"stage": "searching"}` and `{"stage": "checking"}` when there is something to check |
+| `done` | `{message, points, ask, searched_repos, latency_ms}` |
+| `error` | As in the chat, with three more codes below |
+
+| Field of `done` | What it holds |
+|---|---|
+| `points` | Up to 8 of `{point, verdict, reason, sources}` |
+| `ask` | Up to 5 points that files cannot show, such as years of experience |
+| `message` | A sentence when nothing was checked, because the text does not read like a job description, else `null` |
+| `searched_repos` | How many repos the search looked in, or `null` when nothing was checked |
+| `latency_ms` | `{read, retrieve, check, total}`, without the steps that did not run |
+
+- `verdict` is `backed`, `partly` or `none`. The first two always come with at least one source.
+- `sources` has the rows that the chat has, best first. It is empty for `none`.
+- `reason` is one sentence of plain text, at most 160 characters.
+
+| Code | When |
+|---|---|
+| `timeout` | The match took more than 60 seconds |
+| `bad_reply` | The model did not send usable JSON, and neither did the one retry |
+| `search_unavailable` | Qdrant is down or the index is empty |
+
+All three are `retryable`. The limits of the gateway count here too, with the same `rate_limited` event.
 
 ## Voice
 
@@ -197,7 +231,7 @@ Public. Fields that have no data yet are `null`. The whole response is cached fo
 
 ```text
 {
-  "version": "<GIT_SHA or dev>",
+  "version": "<commit or dev>",
   "index": {"repos": <repos in Qdrant>, "last_indexed_at": null, "push_to_searchable_s": {"p50": null, "p95": null, "n": 0}},
   "eval": {"git_sha": "...", "git_dirty": false, "run_at": "...", "k": <top_k>, "holdout_n": <n>, "holdout_hit_rate": <0..1>, "holdout_mrr": <0..1>, "code_read_n": <n>, "code_read_hit_rate": <0..1>},
   "latency_ms": {"first_token": {"p50": null, "p95": null}, "total": {"p50": null, "p95": null}, "n": 0},
@@ -210,7 +244,8 @@ Public. Fields that have no data yet are `null`. The whole response is cached fo
   "usage": {"answers_24h": <n>, "answers_7d": <n>, "answers_total": <n>},
   "history": {"kept_days": 30, "answers_by_day": [{"day": "2026-12-26", "answers": <n>}], "answers_by_second": [<n>, ...]},
   "tools": {"calls_7d": <n>, "ok_7d": <n>, "success_rate_7d": <0..1>, "by_tool": [{"name": "get_cp_profiles", "calls": <n>, "ok": <n>}]},
-  "tool_eval": {"run_at": "...", "git_sha": "...", "n": <n>, "tool_selection_accuracy": <0..1>, "live_fact_rate": <0..1>, "latency_p50_ms": <ms>, "latency_p95_ms": <ms>},
+  "answer_eval": {"right": <n>, "n": <n>, "groups": {"right_tool": {"right": <n>, "n": <n>}, ...}, "lookup_only": <n>, "run_at": "...", "server_version": "..."},
+  "match_eval": null,
   "webhooks": {"enabled": false, "last_received_at": null, "received_7d": <n>}
 }
 ```
@@ -220,7 +255,7 @@ Public. Fields that have no data yet are `null`. The whole response is cached fo
   - `push_to_searchable_s` stays empty until a push job has run.
 - `eval` is read from `backend/eval/results/latest.json`, or `null` if that file is missing or has another shape.
 - `latency_ms` covers answers without an error in the last 24 hours; first token is web only.
-- `providers.gateway.state` is `up`, `down`, `unknown`, or `off` when `GATEWAY_URL` is set empty. It is read from the gateway's `/v1/status` at most every 15 seconds.
+- `providers.gateway.state` is `up`, `down`, `unknown`, or `off` when `GATEWAY_URL` is set empty. It is read from the gateway's `/v1/status` when the status is built.
   - `providers` is that endpoint's list of `name`, `healthy` and `last_seen`, or `null`.
   - `fallbacks_24h` counts answers that used the direct provider.
   - `errors_24h` counts failed chats in the last 24 hours by code.
@@ -233,7 +268,8 @@ Public. Fields that have no data yet are `null`. The whole response is cached fo
 - `features.live_metrics_url` appears only when `LIVE_METRICS_URL` is set.
 - There is no field for the visitor rate limit. The gateway enforces it and does not say its size in any reply: `X-RateLimit-Remaining-Requests` is what is left for the whole key.
 - `tools` counts tool calls from traces in the last 7 days, total and per tool (`by_tool`, ordered by calls descending). `success_rate_7d` is `null` when `calls_7d` is 0.
-- `tool_eval` is read from `backend/eval/results/tool_use.json`, or `null` if that file is missing or has another shape.
+- `answer_eval` is the [answer test on the live site](TESTING.md#tools-and-answers-196-questions), read from `backend/eval/results/cases_holdout.json`. `lookup_only` counts the misses whose answer was right, but which ran a live lookup that was not needed.
+- `match_eval` has the same shape and is the [test of the job match](TESTING.md#job-match), read from `backend/eval/results/match.json`. Either is `null` when its file is missing or has another shape.
 - `webhooks.enabled` is true when `GITHUB_WEBHOOK_SECRET` is set. `last_received_at` and `received_7d` come from stored webhook deliveries in Postgres.
 
 ### `GET /v1/live`
@@ -281,7 +317,7 @@ For each enabled repo `full_name, indexed_sha, indexed_at, status` from Postgres
 
 | Field | What it holds |
 |---|---|
-| `request_id`, `channel`, `created_at` | Which answer it is |
+| `request_id`, `channel`, `created_at` | Which answer it is. The channel is `web`, `voice` or `match` |
 | `stages` | Milliseconds of `guardrails`, `retrieve`, `model` and `tools` |
 | `parts` | Pieces of those stages, as `{name, ms, part_of}` |
 | `first_token_ms`, `total_ms` | Times from the request |
@@ -289,6 +325,7 @@ For each enabled repo `full_name, indexed_sha, indexed_at, status` from Postgres
 | `provider`, `fallback` | Who answered, and whether it was the direct fallback |
 | `tools` | Each tool call as `{name, ok, ms}` |
 
+- **A job match** has the stages `read`, `retrieve` and `check`, no first token, and in `chunks` the passages of all points.
 - **Parts of `retrieve`:** `search` and `read_code`.
 - **Parts of `model`:** `model_wait` runs from the first model call to the first piece of its stream, and `thinking` from there to its first text.
 - **Chunks** have `rank`, `score`, `kind` and `used`, which is true when the chunk is listed as a source under the answer. A trace from before 2026-12-27 holds only the listed ones and has no `kind` or `used`.
@@ -318,7 +355,7 @@ All under `/admin`, with the header `X-Admin-Key` (or `Authorization: Bearer <AD
 | Route | What it does |
 |---|---|
 | `POST /admin/repos` | Add or update a repo. Returns `{full_name, enabled, include_paths}` |
-| `POST /admin/reindex` | Queue a full index. Returns `{"job_id": 12}`, or 404 for an unknown repo |
+| `POST /admin/reindex` | Queue a full index. Returns `{"job_id": 12}`, 404 for an unknown repo, or 409 for one that is switched off |
 | `GET /admin/jobs?status=failed` | The last 100 jobs. The `status` filter is optional |
 | `POST /admin/jobs/{id}/retry` | Requeue a failed job. Returns `{"job_id", "status": "queued"}` |
 
@@ -336,4 +373,4 @@ All under `/admin`, with the header `X-Admin-Key` (or `Authorization: Bearer <AD
 
 **`GET /admin/jobs`** returns `id, repo, kind, status, attempts, error, created_at, finished_at` for each job. `kind` is `push`, `full` or `sweep`.
 
-**`POST /admin/jobs/{id}/retry`** answers 409 `Only a failed job can be retried` for any other job. The job indexes the current head, so it cannot wind the index back.
+**`POST /admin/jobs/{id}/retry`** answers 409 `Only a failed job of an enabled repo can be retried` for any other job. The job indexes the current head, so it cannot wind the index back.

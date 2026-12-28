@@ -91,7 +91,7 @@ The gateway repo adds the ones for the server and the containers, for old backup
 | `diablo_chat_requests_total` | counter | `outcome`, `kind` | Chat requests, web and voice |
 | `diablo_first_token_seconds` | histogram | none | Seconds from the request to the first streamed token, 0.25 to 30 s |
 | `diablo_answer_seconds` | histogram | none | Seconds from the request to the finished answer, 0.5 to 60 s |
-| `diablo_retrieval_seconds` | histogram | none | Seconds spent retrieving context, 0.05 to 5 s. Not recorded for a blocked question |
+| `diablo_retrieval_seconds` | histogram | none | Seconds spent retrieving context, 0.05 to 5 s. Not recorded for a blocked question, or for a calendar question the server answers alone |
 | `diablo_tool_calls_total` | counter | `tool`, `result` | Tool calls, whether the router or the model asked for them |
 | `diablo_llm_fallback_refused_total` | counter | none | Direct calls refused by the `FALLBACK_MAX_PER_MINUTE` cap |
 | `diablo_build_info` | gauge | `version` | Always 1; the label is the deployed version (the commit's first 7 characters, from `GIT_SHA`) |
@@ -205,7 +205,7 @@ Adding or enabling a repo queues one full index. Two commands for the app contai
 
 In `repos.yaml`, use `third_party_paths` for files that speak as or copy other people, and `own_work: true` for a fork that is my own project.
 
-Seven repos are in `repos.yaml` and not in the pinned eval corpus (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER, llm-gateway, sasta-ollama). `rebuild` and `index-repo` index them, `index-corpus` never does.
+Eight repos are in `repos.yaml` and not in the pinned eval corpus (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER, wisecow, llm-gateway, sasta-ollama). `rebuild` and `index-repo` index them, `index-corpus` never does.
 
 ### Rebuild the whole index
 
@@ -249,7 +249,7 @@ Diablo calls my LLM gateway on port 8100, which calls a hosted model or Sasta Ol
    ```
 4. Open http://localhost:8200, and `/status` for the metrics page.
 
-The index step uses the pinned corpus of the eval (my repos at fixed commits, plus the indexed files of this checkout). Until it finishes, `/ready` says not ready.
+The index step uses the pinned corpus of the eval (my repos at fixed commits, plus the indexed files of this checkout). `/ready` says not ready until the first file is in.
 
 ### API without Docker, and the UI dev server
 
@@ -258,7 +258,8 @@ docker compose up -d postgres qdrant mock-llm
 cd backend
 python3.13 -m venv .venv && .venv/bin/pip install -r requirements.txt -r requirements-dev.txt
 GATEWAY_URL=http://localhost:8300/v1 .venv/bin/uvicorn main:app --port 8200 --reload
-cd ../chat-ui && npm install && npm run dev    # http://localhost:5175, proxied to 8200
+# in a second terminal
+cd chat-ui && npm install && npm run dev    # http://localhost:5175, proxied to 8200
 ```
 
 For the real gateway use `GATEWAY_URL=http://localhost:8100/v1 GATEWAY_KEY=<diablo key>`. Add `QDRANT_COLLECTION=diablo_eval` to answer from the eval collection.

@@ -2,7 +2,7 @@
 
 What I chose, what I rejected, and why.
 
-## Code is read through a tool, not embedded
+## Code is read when a question needs it, not embedded
 
 - **Choice:** The index holds only prose: my notes, READMEs and docs, one card per file and one card per repo ([TOOLS_AND_INDEXING.md](TOOLS_AND_INDEXING.md#what-is-in-the-index)). Code is read when a question needs it, at the commit that is indexed.
 - **Rejected:**
@@ -95,7 +95,7 @@ What I chose, what I rejected, and why.
 
 ## Facts about me come from the index, not the prompt
 
-- **Choice:** The system prompts hold behaviour only: tone, the refusal rule, the tool format. Stable facts about me (CGPA, school, projects, location) live in a file under `backend/data/` or in a repo, and reach the model only if retrieval finds them; ratings, solved counts and recent GitHub activity come from the live tools. `tests/test_prompt_has_no_personal_facts.py` fails if a platform name, school, repo name, resume project title or a number from my resume shows up in a prompt.
+- **Choice:** The system prompts hold behaviour: tone, the refusal rule, the tool format. One line names my three main projects, so that a vague question such as "who is he?" starts with them. Stable facts about me (CGPA, school, projects, location) live in a file under `backend/data/` or in a repo, and reach the model only if retrieval finds them; ratings, solved counts and recent GitHub activity come from the live tools. `tests/test_prompt_has_no_personal_facts.py` fails if a platform name, school, repo name, resume project title or a number from my resume shows up anywhere else in a prompt.
 - **Why:** A fact in the prompt never shows a source and goes stale silently. If the index does not have it, Diablo should not say it.
 - **Knowledge files:** `resume.md` is the authority, and the prompt says so when sources disagree. Projects with no public repo are not in `backend/data/`. `highlights.md` is a short summary for vague questions, and I review it by hand against the resume.
 
@@ -143,9 +143,9 @@ What I chose, what I rejected, and why.
 
 ## Eval: a pinned corpus, a tune and holdout split, intervals
 
-- **Choice:** `eval/corpus.yaml` pins every repo to a commit, except this repo's own files, which are read from the checkout. The eval indexes that corpus into its own collection and scores hit rate and MRR at top 6 with Wilson 95% intervals, per group, on a `tune` and a `holdout` split ([TESTING.md](TESTING.md#retrieval-eval)).
+- **Choice:** `eval/corpus.yaml` pins every repo to a commit, except this repo's own files, which are read from the checkout. The eval indexes that corpus into its own collection and scores hit rate and MRR at top 6, per group, on a `tune` and a `holdout` split. The hit rate comes with a Wilson 95% interval ([TESTING.md](TESTING.md#retrieval-eval)).
 - **Rejected:** Running evals against the live index (it changes with every push, so numbers drift for reasons that are not the code), and tuning on the whole set.
-- **The gate:** `thresholds.yaml` holds the holdout numbers of the recorded run minus a margin of about three questions. It stops a change from quietly making retrieval worse.
+- **The gate:** CI fails when the holdout hit rate drops under 0.59 or the MRR under 0.41 ([the gate](TESTING.md#the-gate)).
 
 ## Groundedness is lexical
 
@@ -181,7 +181,7 @@ flowchart TD
 
 ## Web answers are capped at 2000 tokens, and a cut-off answer stays
 
-- **Choice:** Web `max_tokens` is 2000, voice 400. The hosted `main` model is a reasoning model and its reasoning tokens count against the cap, so 600 cut answers off or left no text at all. The prompt still asks for short answers, so the cap is only headroom. The gateway cap is 8192 and the local model context is 8192, so history gets 8192 less 2000 less the reserve. When the model stops on the token cap, the answer is kept as it streamed and `done` has `truncated: true`; the UI marks it as cut off.
+- **Choice:** Web `max_tokens` is 2000, voice 400. The hosted `main` model is a reasoning model and its reasoning tokens count against the cap, so 600 cut answers off or left no text at all. The prompt still asks for short answers, so the cap is only headroom. The gateway cap is 8192 and the local model context is 8192, so a recap gets the history up to 8192 less 2000 less the reserve. Any other question gets the last 8 messages. When the model stops on the token cap, the answer is kept as it streamed and `done` has `truncated: true`; the UI marks it as cut off.
 - **Rejected:** Retrying or repairing a cut-off answer. It usually runs into the same limit and doubles the wait. An overall deadline on the web path like the voice one: the token cap already bounds a turn.
 
 ## Rate limiting lives in the gateway, not in Diablo
@@ -194,6 +194,19 @@ flowchart TD
   - Cal.com routes. Slot lookups are cached for 60 seconds per day, and the cache is cleared after a booking.
   - Health, status, static files and the webhook never reach a model.
 - **Bounds that are not limiters:** request bodies are capped at 1 MB (the webhook at 5 MB) before they are parsed; a message is searched as at most six questions; concurrent requests for the status page or for one day's slots share one build or one Cal.com call instead of each starting their own.
+
+## Job match: a claim without a source is dropped
+
+- **Choice:** Two model calls with a search between them. The first lists what the job description asks for, the second gives a verdict and the numbers of the passages it used. The server keeps "backed" or "partly" only when a number belongs to a passage that was found for that point ([the steps](ARCHITECTURE.md#a-job-description-step-by-step)).
+- **Rejected:**
+  - One call with my resume in the prompt. It could claim anything, and there would be nothing to check it against.
+  - Links written by the model, because it can make up a path. The server makes them from the passages.
+  - A score in percent. I could not say what 73% means, but I can show 5 of 8 points and their files.
+  - One model call per point, which is eight calls for one visitor.
+- **A passage needs one of the words of the point.** The search always finds something, for Kafka too, and a model that gets a passage about something close is tempted to call it "partly".
+- **The pasted text is not trusted.** An order in it can become a point at most, and a point without a passage is never backed. The second call does not see the text at all.
+- **Small enough for the shared budget.** The gateway gives Diablo 20,000 tokens a minute and counts a request as its characters divided by 4 plus `max_tokens`. With the largest text and eight points a match counts about 9,800, so two fit into the same minute. A test in `test_match_api.py` keeps it that way. That is why a passage is cut to 500 characters and a point gets three.
+- **Not in the chat's numbers.** The counts and times on the metrics page are about chat answers, so a match only leaves a trace of its own.
 
 ## Voice: Vapi custom LLM, secret required
 
@@ -259,7 +272,7 @@ The choices about the server itself, the free resources, Caddy and the monitorin
   - exact home or street address
   - phone or address details of his family
 - **Why:** "what's his expected salary?" was answered "3000.00". Nothing in my notes says that. Retrieval had pulled the `salary` field of the Employee class from a school project (a `BigDecimal` with two decimals), and the small model read it as my pay. Other wordings happened to retrieve something else and were refused, so the prompt rule alone is not enough for a topic where a wrong answer is harmful.
-- **Who the question is about:** "he", "his", "him", "the candidate", "the student", "your" and "are/do/did you", or a word of his name. The name is read from the first line of `data/resume.md`, so it is not written into the code. Recruiters use his name and often talk to Diablo as if it were him; "what is Linga's salary?" and "what is your salary?" went to the model before.
+- **Who the question is about:** "he", "his", "him", "the candidate", "the student", "your" and "are/do/did you", or a word of his name. The name is read from the first line of `data/resume.md`. Recruiters use his name and often talk to Diablo as if it were him; "what is Linga's salary?" and "what is your salary?" went to the model before.
 - **The history too:** a private question in an earlier turn is left out of what the model sees, together with the replies after it, whatever those replies say. The history never gets the current message refused. An earlier version refused the whole request when the reply after such a turn was not the exact refusal sentence.
 - **Two filters:** Invisible format characters (zero-width spaces, soft hyphens, direction marks) are dropped before matching. The pattern list is the first filter, and the model's rule, to answer only from the sources and otherwise refuse, is the second.
 - **Kept narrow:** Text is lower-cased and its whitespace (including newlines) collapsed before matching.
@@ -278,11 +291,11 @@ The choices about the server itself, the free resources, Caddy and the monitorin
 - **Choice:** The chat UI is TypeScript with pages, components, hooks and one API client module. Streaming is a `fetch` with a ReadableStream SSE parser.
 - **Rejected:** `EventSource` (GET only, cannot send the chat body).
 
-## Chat UI: answers with receipts
+## Chat UI: the answer and its sources
 
 - **Choice:** The answer is serif prose (Source Serif 4) with no bubble, the question is a small box on the right, and under each answer is a list of the files it came from with repo, path, lines and the commit hash. Geist and Geist Mono for the rest, one ink blue accent (#1F3FE0), 1px borders, two radii. All colours and sizes are tokens in `index.css`, with a dark set that follows the system. Motion is kept to a few places, listed in the [UI README](../chat-ui/README.md#look).
 - **Rejected:** The earlier neo-brutalist theme (yellow, orange, black offset shadows). It made every element loud, so the answer was no louder than a badge, and it looked like a UI kit rather than something made for this app. Avatars, bouncing dots and a theme toggle were also cut.
-- **Why:** A recruiter reads the answer; an engineer checks the files. The source list is the part that proves the answer, so it is the one designed moment and everything around it is quiet. Geist and the blue accent are shared with my gateway dashboard and the Sasta playground, so the three projects look related.
+- **Why:** A recruiter reads the answer; an engineer checks the files. The source list is what an engineer looks at, so I kept the rest plain. Geist and the blue accent are shared with my gateway dashboard and the Sasta playground, so the three projects look related.
 
 ## Chat UI: small calls
 
@@ -292,7 +305,7 @@ The choices about the server itself, the free resources, Caddy and the monitorin
 
 ## The live index has repos the eval corpus does not
 
-- **Choice:** The live collection indexes seven repos that are not in the pinned `eval/corpus.yaml`: kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER, llm-gateway and sasta-ollama. They are listed in `repos.yaml`.
+- **Choice:** The live collection has repos that are not in the pinned `eval/corpus.yaml`: eight from `repos.yaml` (kyrosaga, Typeahead-System, Khaao, razor_pay-hackathon, CSES-BOOKMARKER, wisecow, llm-gateway and sasta-ollama) and the new public repos the worker finds by itself.
 - **Why:** I want recruiters to get answers about these from their READMEs, not only from a one-line GitHub description. I did not add them to the corpus because the eval numbers are only comparable while the corpus stays the same.
 
 ## A public host
