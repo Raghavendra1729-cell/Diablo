@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import { buildChatHistory } from '@/lib/chatHistory'
 import { useChatStream } from '@/hooks/useChatStream'
+import { ANSWER_CUT_OFF } from '@/lib/failures'
 import { frame, mockFetch, sseBody } from './helpers'
 
 afterEach(() => {
@@ -85,12 +86,15 @@ describe('useChatStream', () => {
     expect(result.current.messages[1]?.content).toContain('You are sending messages too fast.')
   })
 
-  it('flags a truncated reply as cut off', async () => {
+  it('sends a turn that hit the length limit with the next question, so "and the second one?" has a context', async () => {
     mockFetch(sseBody([frame('done', { ...doneData, truncated: true })]))
     const { result } = renderHook(() => useChatStream())
     await act(() => result.current.send('hello'))
-    expect(result.current.messages[1]).toMatchObject({ state: 'cutoff' })
-    expect(result.current.messages[0]).toMatchObject({ state: 'unanswered' })
+    expect(result.current.messages[1]?.note).toBe(ANSWER_CUT_OFF)
+    expect(buildChatHistory(result.current.messages)).toEqual([
+      { role: 'user', content: 'hello' },
+      { role: 'assistant', content: 'Final answer' },
+    ])
   })
 
   it('stop keeps the text received so far', async () => {
@@ -111,7 +115,7 @@ describe('useChatStream', () => {
     expect(result.current.streaming).toBe(false)
   })
 
-  it('stop before the first token removes the placeholder and the user turn leaves history', async () => {
+  it('stop before the first word keeps the question, which can be asked again', async () => {
     mockFetch(sseBody([], true))
     const { result } = renderHook(() => useChatStream())
     let pending: Promise<void> = Promise.resolve()
@@ -123,8 +127,10 @@ describe('useChatStream', () => {
       result.current.stop()
       await pending
     })
-    expect(result.current.messages).toHaveLength(1)
-    expect(result.current.messages[0]).toMatchObject({ role: 'user', state: 'unanswered' })
+    expect(result.current.messages).toMatchObject([
+      { role: 'user', state: 'unanswered' },
+      { role: 'assistant', content: '', state: 'stopped', retryText: 'hello' },
+    ])
     expect(buildChatHistory(result.current.messages)).toEqual([])
   })
 

@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { AssistantMessage } from '@/components/chat/AssistantMessage'
 import { applyStreamEvent, type ChatMessage } from '@/lib/chatMessage'
-import { ANSWER_CUT_OFF } from '@/lib/chatErrors'
+import { ANSWER_CUT_OFF } from '@/lib/failures'
 
 afterEach(cleanup)
 
@@ -86,6 +86,15 @@ describe('AssistantMessage', () => {
     const onRetry = vi.fn()
     show({ state: 'stopped', content: 'Partial', retryText: 'q' }, null, onRetry)
     expect(screen.getByText('Stopped. The answer above is incomplete.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
+    expect(onRetry).toHaveBeenCalledTimes(1)
+  })
+
+  it('says so when a question was stopped before the first word, and offers to ask it again', () => {
+    const onRetry = vi.fn()
+    show({ state: 'stopped', content: '', retryText: 'q' }, null, onRetry)
+    expect(screen.getByText('Stopped before the answer began.')).toBeTruthy()
+    expect(screen.queryByText('Copy')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
   })

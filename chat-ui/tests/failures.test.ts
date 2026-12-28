@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { rateLimitMessage, streamErrorMessage } from '@/lib/chatErrors'
+import { rateLimitMessage, reportedFailure } from '@/lib/failures'
 
 describe('rate limit message', () => {
   it('uses retry_after seconds', () => {
-    expect(
-      streamErrorMessage({ code: 'rate_limited', message: 'x', retryable: true, retry_after: 30 }),
-    ).toBe('Too many requests. Try again in 30 seconds.')
+    expect(reportedFailure({ code: 'rate_limited', message: 'x', retryable: true, retry_after: 30 }, 0)).toEqual({
+      text: 'Too many requests. Try again in 30 seconds.',
+      limit: { reason: 'shared', until: 30_000 },
+    })
   })
 
   it('rounds up and uses the singular', () => {
@@ -18,10 +19,9 @@ describe('rate limit message', () => {
   })
 
   it('maps model_unavailable and keeps the server message for internal errors', () => {
-    expect(streamErrorMessage({ code: 'model_unavailable', message: 'x', retryable: true, retry_after: null })).toMatch(
-      /model is unavailable/,
-    )
-    expect(streamErrorMessage({ code: 'internal', message: 'boom', retryable: false, retry_after: null })).toBe('boom')
+    const down = reportedFailure({ code: 'model_unavailable', message: 'x', retryable: true, retry_after: null })
+    expect(down.text).toMatch(/model is unavailable/)
+    expect(reportedFailure({ code: 'internal', message: 'boom', retryable: false, retry_after: null })).toEqual({ text: 'boom' })
   })
 })
 

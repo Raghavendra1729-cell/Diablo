@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '@/api/client'
-import { OFFLINE, UNREACHABLE } from '@/lib/chatErrors'
+import { ANSWER_CUT_OFF, GENERIC_FAILURE, OFFLINE, UNREACHABLE } from '@/lib/failures'
 import type { ChatMessage } from '@/lib/chatMessage'
 import type { ChatResult, StreamError, StreamEvent } from '@/api/types'
-import { announcementFor, applyStreamEvent, failureOutcome, isTooLongAnswer, newTurn } from '@/lib/chatMessage'
+import { announcementFor, applyStreamEvent, failureOutcome, newTurn } from '@/lib/chatMessage'
 
 const result: ChatResult = { response: 'Hi', kind: 'answer', ui: null, bookingConfirmed: false, bookingDetails: null, truncated: false, timing: { search: 90, firstToken: 900, total: 2100 }, tools: ['get_cp_profiles'], searchedRepos: 29 }
 const details = { booking_id: 'b1', date: 'd', time: 't', email: 'e', meet_url: null }
@@ -15,13 +15,6 @@ const err = (
 ): StreamEvent & { type: 'error' } => ({
   type: 'error',
   error: { code, message: 'boom', retryable, retry_after, reason },
-})
-
-describe('isTooLongAnswer', () => {
-  it('returns the truncated flag', () => {
-    expect(isTooLongAnswer({ ...result, truncated: true })).toBe(true)
-    expect(isTooLongAnswer(result)).toBe(false)
-  })
 })
 
 describe('applyStreamEvent', () => {
@@ -56,9 +49,9 @@ describe('applyStreamEvent', () => {
     })
   })
 
-  it('done with a truncated answer keeps the text and says it was cut off', () => {
+  it('an answer that hit the length limit is an answer, with a note that says so', () => {
     const patch = applyStreamEvent({ type: 'done', result: { ...result, truncated: true } }, '', 'q')
-    expect(patch.state).toBe('cutoff')
+    expect(patch).toMatchObject({ content: 'Hi', state: 'done', note: ANSWER_CUT_OFF })
   })
 
   it('model busy shows the server message as a notice with retry', () => {
@@ -105,12 +98,9 @@ describe('applyStreamEvent', () => {
 describe('failureOutcome', () => {
   const abort = new DOMException('stopped', 'AbortError')
 
-  it('abort with text is stopped', () => {
+  it('a stopped reply can be asked for again, with or without text', () => {
     expect(failureOutcome(abort, 'some', 'q')).toEqual({ state: 'stopped', retryText: 'q' })
-  })
-
-  it('abort without text removes the reply', () => {
-    expect(failureOutcome(abort, '', 'q')).toBeNull()
+    expect(failureOutcome(abort, '', 'q')).toEqual({ state: 'stopped', retryText: 'q' })
   })
 
   it('failure after text is cut off and retryable', () => {
@@ -120,7 +110,7 @@ describe('failureOutcome', () => {
   it('failure before text is an error with the generic message', () => {
     expect(failureOutcome(new Error('odd'), '', 'q')).toMatchObject({
       state: 'error',
-      content: 'Diablo could not complete that request. Your message was not lost.',
+      content: GENERIC_FAILURE,
       retryText: 'q',
     })
   })
@@ -133,14 +123,14 @@ describe('failureOutcome', () => {
   })
 
   it('503 says the model is unavailable', () => {
-    expect(failureOutcome(new ApiError('x', 503), '', 'q')?.content).toContain('model is unavailable')
+    expect(failureOutcome(new ApiError('x', 503), '', 'q').content).toContain('model is unavailable')
   })
 
   it('429 is a notice using the reason', () => {
     const out = failureOutcome(new ApiError('x', 429, null, 'budget_exceeded'), '', 'q')
-    expect(out?.state).toBe('notice')
-    expect(out?.content).toContain('model budget')
-    expect(out?.limit).toEqual({ reason: 'budget', until: null })
+    expect(out.state).toBe('notice')
+    expect(out.content).toContain('model budget')
+    expect(out.limit).toEqual({ reason: 'budget', until: null })
   })
 })
 

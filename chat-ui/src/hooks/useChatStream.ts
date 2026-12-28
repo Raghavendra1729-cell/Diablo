@@ -69,9 +69,7 @@ export function useChatStream() {
         if (!finished && alive()) throw new Error('The stream ended early.')
       } catch (err) {
         if (!alive()) return
-        const outcome = failureOutcome(err, streamed, message)
-        if (outcome) patch(replyId, outcome)
-        else update((prev) => prev.filter((m) => m.id !== replyId))
+        patch(replyId, failureOutcome(err, streamed, message))
       } finally {
         if (!answered && alive()) patch(userId, { state: 'unanswered' })
         if (controllerRef.current === controller) {
