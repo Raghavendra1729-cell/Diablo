@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import time
+from pathlib import Path
 
 import httpx
 
@@ -14,10 +15,11 @@ from src.vectordb import vector_store
 logger = logging.getLogger(__name__)
 
 EVAL_RESULT = BASE_DIR / "eval" / "results" / "latest.json"
+ANSWER_RESULT = BASE_DIR / "eval" / "results" / "cases_holdout.json"
+MATCH_RESULT = BASE_DIR / "eval" / "results" / "match.json"
 GATEWAY_CACHE_S = 15
 # The VM has two cores and the page polls: one build of the status per 30 s, however many visitors ask.
 STATUS_CACHE_S = 30
-TOOL_EVAL_RESULT = BASE_DIR / "eval" / "results" / "tool_use.json"
 _gateway_cache: tuple[float, dict] | None = None
 _status_cache: tuple[float, dict] | None = None
 _status_building: asyncio.Task | None = None
@@ -63,20 +65,14 @@ def _eval_result() -> dict | None:
         return None
 
 
-def _tool_eval() -> dict | None:
+def _live_run(path: Path) -> dict | None:
+    """How many cases of a run on the live site were right, with its date and the version that ran."""
     try:
-        data = json.loads(TOOL_EVAL_RESULT.read_text())
-        keys = (
-            "run_at",
-            "git_sha",
-            "n",
-            "tool_selection_accuracy",
-            "live_fact_rate",
-            "latency_p50_ms",
-            "latency_p95_ms",
-        )
-        return {k: data[k] for k in keys}
-    except (OSError, ValueError, KeyError):
+        data = json.loads(path.read_text())
+        passed = data["passed"]["all"]
+        run = {k: data[k] for k in ("run_at", "server_version")}
+        return {"right": passed["hits"], "n": passed["n"], **run}
+    except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
@@ -204,6 +200,8 @@ async def _build_status() -> dict:
         "version": settings.git_sha,
         "index": index,
         "eval": _eval_result(),
+        "answer_eval": _live_run(ANSWER_RESULT),
+        "match_eval": _live_run(MATCH_RESULT),
         "latency_ms": latency,
         "providers": {
             "gateway": {"url_configured": bool(settings.gateway_url), **await _gateway_state()},
@@ -214,6 +212,5 @@ async def _build_status() -> dict:
         "usage": usage,
         "history": history,
         "tools": tools,
-        "tool_eval": _tool_eval(),
         "webhooks": webhooks,
     }

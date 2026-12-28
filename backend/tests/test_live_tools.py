@@ -559,39 +559,17 @@ def test_repeated_live_requests_make_one_upstream_request(client, all_sites):
     assert repos.call_count == 1
 
 
-def test_status_has_usage_tools_and_tool_eval_as_nulls_without_a_database(client, http_mock, monkeypatch, tmp_path):
+def test_status_has_usage_and_tools_as_nulls_without_a_database(client, http_mock, monkeypatch):
     http_mock.get("http://localhost:8100/v1/status").respond(503)
-    monkeypatch.setattr(status_service, "TOOL_EVAL_RESULT", tmp_path / "missing.json")
     monkeypatch.setattr(status_service.vector_store, "repo_names", lambda: [])
     body = client.get("/v1/status").json()
     assert body["usage"] == {"answers_24h": None, "answers_7d": None, "answers_total": None}
     assert body["tools"] == {"calls_7d": None, "ok_7d": None, "success_rate_7d": None, "by_tool": []}
-    assert body["tool_eval"] is None
     assert body["webhooks"] == {
         "enabled": bool(settings.github_webhook_secret),
         "last_received_at": None,
         "received_7d": None,
     }
-
-
-def test_status_tool_eval_is_read_from_the_result_file(client, http_mock, monkeypatch, tmp_path):
-    http_mock.get("http://localhost:8100/v1/status").respond(503)
-    monkeypatch.setattr(status_service.vector_store, "repo_names", lambda: [])
-    result = {
-        "run_at": "2026-12-17T10:00:00+00:00",
-        "git_sha": "abc1234",
-        "n": 20,
-        "tool_selection_accuracy": 0.9,
-        "live_fact_rate": 0.85,
-        "latency_p50_ms": 3000,
-        "latency_p95_ms": 7000,
-        "cases": [{"question": "not exposed"}],
-    }
-    path = tmp_path / "tool_use.json"
-    path.write_text(json.dumps(result))
-    monkeypatch.setattr(status_service, "TOOL_EVAL_RESULT", path)
-    body = client.get("/v1/status").json()
-    assert body["tool_eval"] == {k: v for k, v in result.items() if k != "cases"}
 
 
 # repo discovery
