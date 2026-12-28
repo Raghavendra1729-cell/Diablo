@@ -8,7 +8,7 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 
 | User | What they want |
 |---|---|
-| Visitor on the website | Ask about my work, get a correct answer with proof, book a call |
+| Visitor on the website | Ask about my work or check a job description, get a correct answer with its sources, book a call |
 | Caller on the phone | The same, by voice (Vapi) |
 | Me as developer | Push code and have Diablo know it; ship changes safely |
 | Me as operator | See freshness, quality, speed and failures in one place |
@@ -28,7 +28,7 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 | F9 | Retry failed index jobs with a growing delay and show jobs that keep failing |
 | F10 | Keep a per-repo record of the indexed commit and time, find new public repos and catch repos that fell behind with an hourly sweep |
 | F11 | Run retrieval evals and an answer check from a question file |
-| F12 | Fail the build when holdout retrieval drops below the recorded run by more than a margin |
+| F12 | Fail the build when holdout retrieval drops under a fixed minimum |
 | F13 | Public status page: freshness, eval numbers, latency, gateway health |
 | F14 | Per-answer trace: stages, timings, sources, which provider answered |
 | F15 | Send model calls through the gateway, and directly to the hosted model if the gateway is down |
@@ -36,13 +36,14 @@ A recruiter or interviewer wants to know what I have built, and how well, withou
 | F17 | Admin actions: add, change or disable a repo, re-index a repo, list and retry jobs |
 | F18 | Read code at the indexed commit when a question needs it, without the model having to call a tool |
 | F19 | Never present other people's text (forks, cloned pages, persona prompts) as mine |
+| F20 | Check a pasted job description point by point, and show a point as backed only with a link to a file of mine |
 
 More detail on some of them:
 
 - **F2:** a source shows repo, file, lines, commit, kind and whether it is my own work. There are no sources on a refusal or on voice.
 - **F5:** it reports "booking unavailable" when no key is configured. Cancel and reschedule use the Cal.com confirmation email, not chat or voice.
 - **F7:** changed docs are split again, the cards of changed, added and removed files are updated, and the repo card is rebuilt.
-- **F11:** retrieval is hit rate and MRR at top 6 with intervals, on tune and holdout splits, plus a code read check. The answer check is groundedness and refusals.
+- **F11:** retrieval is hit rate (with intervals) and MRR at top 6, on tune and holdout splits, plus a code read check. The answer check is groundedness and refusals.
 
 ## Non-functional requirements (targets)
 
