@@ -1,6 +1,6 @@
 """Checks a pasted job description against his own files.
 
-1. The small model takes up to 8 points out of the text, each with the words to look for.
+1. The small model lists what the text asks for, and says what files can show. Up to 8 of these points are checked.
 2. The search finds passages for each point. Only his own files count, and only with one of the words in them.
 3. The main model says for each point what its passages show.
 The server throws away every claim that does not name a passage of its own point."""
@@ -21,7 +21,7 @@ from starlette.concurrency import run_in_threadpool
 
 from src.indexing.cards import NOT_HIS
 from src.llm.llm_client import CallContext, complete_chat
-from src.prompts.match_prompts import MAX_ASK, MAX_POINTS, ONLY_JSON, check_messages, read_messages
+from src.prompts.match_prompts import ONLY_JSON, check_messages, read_messages
 from src.retrieval.retriever import RetrievedChunk, repo_names, retrieve
 from src.utils.clock import Clock
 from src.utils.guardrails import detect_jailbreak
@@ -29,6 +29,8 @@ from src.utils.guardrails import detect_jailbreak
 logger = logging.getLogger(__name__)
 
 DEADLINE_S = 60
+MAX_POINTS = 8
+MAX_ASK = 5
 # With these limits two matches at the same time fit into the tokens a minute that the gateway gives Diablo.
 READ_MAX_TOKENS = 700
 CHECK_MAX_TOKENS = 3000
@@ -67,14 +69,14 @@ _Line = Annotated[str, AfterValidator(_one_line)]
 
 class _Point(BaseModel):
     point: _Line
-    words: list[str]
+    words: list[str] = []
+    in_files: bool
 
 
 class _Job(BaseModel):
     """The JSON of the first call."""
 
     points: list[_Point]
-    ask: list[_Line] = []
 
 
 class _Result(BaseModel):
@@ -138,14 +140,15 @@ def _json(text: str) -> dict:
     return found
 
 
-def _allowed(text: str) -> bool:
-    """False for a private matter, and for an order to the model that was hidden in the text."""
-    return not _PRIVATE & set(_WORD.findall(text.lower())) and not detect_jailbreak(text)
-
-
 def _stems(text: str) -> set[str]:
     """The words of the text without their endings, so "caching" and "cache" are the same."""
     return {_STEMMER.stem_word(word) for word in _WORD.findall(text.lower())}
+
+
+def _allowed(line: str) -> bool:
+    """False for a line without a word, a private matter, or an order to the model that was hidden in the text."""
+    words = set(_WORD.findall(line.lower()))
+    return bool(words) and not words & _PRIVATE and not detect_jailbreak(line)
 
 
 def _find_passages(point: CheckedPoint) -> list[RetrievedChunk]:
@@ -200,8 +203,9 @@ async def _match(text: str, ctx: CallContext, on_stage: StageCallback) -> MatchO
     t = time.perf_counter()
     job = await model.ask("small", read_messages(text), _Job.model_validate, READ_MAX_TOKENS)
     clock.add("read", t)
-    points = [CheckedPoint(p.point, p.words or [p.point]) for p in job.points if _allowed(p.point)][:MAX_POINTS]
-    ask = [line for line in job.ask if _allowed(line)][:MAX_ASK]
+    listed = [p for p in job.points if _allowed(p.point)]
+    points = [CheckedPoint(p.point, p.words or [p.point]) for p in listed if p.in_files][:MAX_POINTS]
+    ask = [p.point for p in listed if not p.in_files][:MAX_ASK]
 
     if points:
         await on_stage("searching")
