@@ -17,7 +17,16 @@ __ADDRESS__ {
 	# Only the built UI files. Chat answers are event streams and must never wait in a compressor.
 	encode /assets/* zstd gzip
 
+	# While a deploy replaces the container, Caddy keeps a request and tries to connect again for up to 15 seconds.
+	# It closes an idle connection after 1 second, before the app does it after 2: a request sent on a connection
+	# that is just being closed gets a 502. The gateway's Caddyfile has the same settings in a snippet. They are
+	# written out here because Caddy could not start with an older gateway version that has no such snippet.
 	reverse_proxy diablo:8200 {
+		lb_try_duration 15s
+		lb_try_interval 250ms
+		transport http {
+			keepalive 1s
+		}
 		flush_interval -1
 	}
 }
