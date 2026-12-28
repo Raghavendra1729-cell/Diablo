@@ -17,6 +17,7 @@ from src.schemas import ChatRequest
 from src.services import booking, chat_service
 from src.tools import calendar_tools
 from src.tools.calendar_tools import spoken_day
+from src.utils.clock import Clock
 from src.utils.guardrails import GUARDRAIL_RESPONSE, PRIVATE_RESPONSE, UNKNOWN_RESPONSE
 from tests.conftest import (
     CONTEXT_CHUNK,
@@ -870,7 +871,7 @@ def test_a_booking_in_progress_survives_the_visitor_going_away(monkeypatch):
     async def run():
         speaker = chat_service._Speaker(None)
         prep = chat_service._Prepared("yes", [], [], booking.ask_to_confirm(call, "v"))
-        task = asyncio.ensure_future(chat_service._book(call, prep, ctx, speaker, chat_service._Clock()))
+        task = asyncio.ensure_future(chat_service._book(call, prep, ctx, speaker, Clock()))
         await started.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
