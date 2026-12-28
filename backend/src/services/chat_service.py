@@ -28,6 +28,7 @@ from src.tools import live_router
 from src.tools.base import ToolResult
 from src.tools.calendar_tools import IST, today_ist
 from src.tools.tool_executor import LIVE_TOOLS, TOOLS, available_tools, execute_tool
+from src.utils.clock import Clock
 from src.utils.email_normalizer import extract_from_message, llm_fallback, wants_email_fix
 from src.utils.guardrails import check_guardrails, reply_kind, screen_history
 
@@ -91,18 +92,6 @@ class _Turn:
     tool: ToolCallSchema | None
     tool_text: str
     truncated: bool
-
-
-class _Clock:
-    def __init__(self):
-        self.start = time.perf_counter()
-        self.ms: dict[str, int] = {}
-
-    def add(self, stage: str, since: float) -> None:
-        self.ms[stage] = self.ms.get(stage, 0) + round((time.perf_counter() - since) * 1000)
-
-    def elapsed(self) -> int:
-        return round((time.perf_counter() - self.start) * 1000)
 
 
 class _Speaker:
@@ -223,7 +212,7 @@ async def _index_info(chunks: list[RetrievedChunk]) -> list[str]:
     return ["INDEX INFO: " + " ".join(lines)] if lines else []
 
 
-async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepared:
+async def _prepare(req: ChatRequest, ctx: CallContext, clock: Clock) -> _Prepared:
     question = req.message.strip()
     if req.channel == "voice" and wants_email_fix(question, req.history):
         question = await _fix_spoken_email(question, ctx)
@@ -258,7 +247,7 @@ async def _prepare(req: ChatRequest, ctx: CallContext, clock: _Clock) -> _Prepar
     return _Prepared(question, chunks, messages, previous, tools)
 
 
-def _time_the_wait(clock: _Clock, ctx: CallContext, asked_at: float) -> None:
+def _time_the_wait(clock: Clock, ctx: CallContext, asked_at: float) -> None:
     """Splits the time before the first model call wrote anything: waiting for the stream, then its thinking."""
     if ctx.first_piece_at is None or "model_wait" in clock.ms:
         return
@@ -266,7 +255,7 @@ def _time_the_wait(clock: _Clock, ctx: CallContext, asked_at: float) -> None:
     clock.add("thinking", ctx.first_piece_at)
 
 
-async def _model_turn(messages: list[dict], ctx: CallContext, speaker: _Speaker, clock: _Clock) -> _Turn:
+async def _model_turn(messages: list[dict], ctx: CallContext, speaker: _Speaker, clock: Clock) -> _Turn:
     voice = ctx.channel == "voice"
     gate = ReplyStream()
     t = time.perf_counter()
@@ -300,7 +289,7 @@ def _note_tool(tools: list[dict], call: ToolCallSchema, result: ToolResult, sinc
 
 
 async def _run_read_tool(
-    call: ToolCallSchema, channel: str, clock: _Clock, tools: list[dict]
+    call: ToolCallSchema, channel: str, clock: Clock, tools: list[dict]
 ) -> tuple[str, dict | None, RetrievedChunk | None]:
     t = time.perf_counter()
     result = await execute_tool(call)
@@ -314,7 +303,7 @@ async def _run_read_tool(
     return text, ui, chunk
 
 
-async def _make_booking(call: ToolCallSchema, channel: str, clock: _Clock, tools: list[dict]) -> ChatResponse:
+async def _make_booking(call: ToolCallSchema, channel: str, clock: Clock, tools: list[dict]) -> ChatResponse:
     t = time.perf_counter()
     result = await execute_tool(call)
     clock.add("tools", t)
@@ -323,7 +312,7 @@ async def _make_booking(call: ToolCallSchema, channel: str, clock: _Clock, tools
 
 
 async def _book(
-    call: ToolCallSchema, prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock: _Clock
+    call: ToolCallSchema, prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock: Clock
 ) -> ChatResponse:
     if booking.was_asked(call, prep.previous_reply, ctx.visitor_id) and booking.is_explicit_confirmation(prep.question):
         booking.forget(call, ctx.visitor_id)
@@ -348,7 +337,7 @@ def _fallback_reply(turn: _Turn, retried: bool) -> str:
     return BAD_TOOL_REPLY if turn.tool_text else EMPTY_REPLY
 
 
-async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock: _Clock) -> ChatResponse:
+async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock: Clock) -> ChatResponse:
     messages = prep.messages
     ui = None
     retried = False
@@ -395,7 +384,7 @@ async def _converse(prep: _Prepared, ctx: CallContext, speaker: _Speaker, clock:
 
 
 async def _answer_availability(
-    req: ChatRequest, day: str, speaker: _Speaker, clock: _Clock, on_stage: StageCallback | None
+    req: ChatRequest, day: str, speaker: _Speaker, clock: Clock, on_stage: StageCallback | None
 ) -> ChatOutcome:
     """The server looks the day up and answers, without the model: it copied "4 pm is free" from its last reply."""
     call = _TOOL_CALL.validate_python({"name": "check_availability", "arguments": {"date": day}})
@@ -418,7 +407,7 @@ async def answer(
     on_token: TokenCallback | None = None,
     on_stage: StageCallback | None = None,
 ) -> ChatOutcome:
-    clock = _Clock()
+    clock = Clock()
     speaker = _Speaker(on_token)
 
     t = time.perf_counter()
