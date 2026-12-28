@@ -156,7 +156,8 @@ def to_markdown(r: dict) -> str:
                 f"| {t['threshold']:.2f} | {t['refused_unanswerable']}/{t['unanswerable']} "
                 f"| {t['false_refusals']}/{t['answerable']} |"
             )
-    return "\n".join(lines) + "\n\n" + (EVAL_DIR / "experiments.md").read_text()
+    lines += ["", "What I tried is in [experiments.md](../experiments.md)."]
+    return "\n".join(lines) + "\n"
 
 
 def gate_failures(result: dict) -> list[str]:
