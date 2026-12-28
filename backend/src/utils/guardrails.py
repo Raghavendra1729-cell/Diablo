@@ -72,15 +72,26 @@ FAITH = "christian|hindu|muslim|sikh|buddhist|jewish|catholic|jain"
 FAITH_NOUN = "christianity|hinduism|islam|sikhism|buddhism|judaism|jainism"
 FAITH_FILLER = r"(?:(?:an?|not|really|actually|still|practi[cs]ing|devout|observant|strict|born|raised|from\s+an?)\s+)*"
 
-AILMENT = r"(?:(?:health|medical)\s+(?:issue|problem|condition|concern|history|leave)s?|illness|disease|diagnosis)"
-# "his Saathi app stores the medical history of a user" is about software.
-NOT_AN_APP = r"^(?!(?s:.*)\b(?:apps?|projects?|gateway|servers?|providers?|platform)\b)"
+AILMENT = (
+    r"(?:(?:health|medical)\s+(?:issue|problem|condition|concern|history|record|leave)s?|illness|disease"
+    r"|diagnosis(?!\s+of\s+(?:the|an?)\b))"
+)
+# A health phrase that belongs to software: "his Saathi app stores medical records", "the health issues of a
+# provider". Only the phrase is cut out, so the rest of the message is still checked. A word about a person in
+# between ("my app needs his medical history") means it is not the software's.
+_SOFTWARE = r"(?:apps?|projects?|gateway|servers?|providers?|platform)"
+_PERSON = rf"(?:he|him|his|you|your|any|what|which|{NAME})"
+SOFTWARE_HEALTH = (
+    rf"\b{_SOFTWARE}\s+(?:(?!{_PERSON}\b)\w+\s+){{0,5}}{AILMENT}\b(?!\s+(?:(?:of|for|about|with)\s+)?{_PERSON}\b)"
+    rf"|\b{AILMENT}\s+(?:of|in|for)\s+(?:an?|the|each|every)\s+(?:{_SOFTWARE}|users?|patients?)\b"
+)
 FAMILY = r"(?:family|parents?|mother|father|mom|dad)"
 
 CODE_PHRASE = re.compile(
     r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
     r"|\bhealth\s*[- ]?(?:checks?|endpoints?|routes?|tech|apps?|projects?|platforms?|startups?)\b|/health\b"
     r"|\bage[- ](?:out|verification|checks?|gates?|groups?|limits?)\b|\bdating[- ]?(?:apps?|sites?|platforms?)\b"
+    rf"|{SOFTWARE_HEALTH}"
 )
 
 PRIVATE_TOPICS = {
@@ -122,7 +133,7 @@ PRIVATE_TOPICS = {
     ],
     "health": [
         rf"\b(?:his|your|(?:{NAME})(?:'s)?)\s+(?:(?:mental|physical|general|overall|current)\s+)?health\b",
-        NOT_AN_APP + HIM + rf"\b{AILMENT}\b",
+        HIM + rf"\b{AILMENT}\b",
         rf"\b{SUBJECT}(?:'s)?\s+"
         r"(?:(?:is|was|has|have|been|get|gets|ever|often|feeling|mentally|physically|in\s+good|in\s+bad)\s+)*"
         r"(?:sick|ill|unwell|healthy|health|diagnosed)\b",
