@@ -94,9 +94,10 @@ jobs:
           EOF
           cat > "$RUNNER_TEMP/check" <<'EOF'
           #!/usr/bin/env bash
-          # Polls the public URL for about 2 minutes. EXPECT_VERSION empty = do not compare the version.
+          # Polls the public URL for up to 2 minutes. EXPECT_VERSION empty = do not compare the version.
           code() { curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$PUBLIC_URL$1" || true; }
-          for i in $(seq 1 24); do
+          deadline=$((SECONDS + 120))
+          while :; do
             problems=()
             [ "$(code /health)" = 200 ] || problems+=("/health is not 200")
             [ "$(code /ready)" = 200 ] || problems+=("/ready is not 200")
@@ -106,13 +107,13 @@ jobs:
               problems+=("/v1/status version is '${version}', expected '$EXPECT_VERSION'")
             fi
             if [ ${#problems[@]} -eq 0 ]; then
-              echo "ok after $i tries, version ${version:-unknown}"
+              echo "ok, version ${version:-unknown}"
               exit 0
             fi
-            echo "try $i: ${problems[*]}"
+            echo "not yet: ${problems[*]}"
+            [ "$SECONDS" -lt "$deadline" ] || exit 1
             sleep 5
           done
-          exit 1
           EOF
           chmod 700 "$RUNNER_TEMP/vm" "$RUNNER_TEMP/check"
 
