@@ -49,8 +49,8 @@ def _key_words(text: str) -> list[str]:
 def _job_points(job_text: str) -> str:
     """The lists in a job description: one point for each item. Without a list it is not a job description."""
     items = [line[2:].strip() for line in job_text.splitlines() if line[:2] in ("- ", "* ")]
-    points = [{"point": item, "words": _key_words(item)} for item in items if not _ASK.search(item)]
-    return json.dumps({"points": points[:8], "ask": [item for item in items if _ASK.search(item)][:5]})
+    points = [{"point": item, "words": _key_words(item), "in_files": not _ASK.search(item)} for item in items]
+    return json.dumps({"points": points})
 
 
 def _verdicts(points: str) -> str:

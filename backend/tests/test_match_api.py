@@ -41,11 +41,11 @@ def found(monkeypatch):
     return chunks
 
 
-def read_reply(*points: str, ask: list[str] | None = None) -> str:
+def read_reply(*points: str, ask: tuple[str, ...] = ()) -> str:
     """What the first call gives back. The words to look for are the words of the point."""
     points = points or ("Python and FastAPI", "Kubernetes")
-    listed = [{"point": p, "words": re.findall(r"[\w+#.]+", p)} for p in points]
-    return json.dumps({"points": listed, "ask": ask or []})
+    listed = [{"point": p, "words": re.findall(r"[\w+#.]+", p), "in_files": True} for p in points]
+    return json.dumps({"points": listed + [{"point": p, "words": [], "in_files": False} for p in ask]})
 
 
 def verdict(point: int, verdict: str, passages: list[int], reason: str = "It is there.") -> dict:
@@ -73,7 +73,7 @@ def asked(model, call: int) -> str:
 
 
 def test_events_and_result_of_a_normal_match(client, model, found):
-    model.says(read_reply(ask=["3+ years of experience"]), GOOD)
+    model.says(read_reply(ask=("3+ years of experience",)), GOOD)
     resp, events = post(client)
     assert resp.headers["content-type"].startswith("text/event-stream")
     assert [name for name, _ in events] == ["meta", "status", "status", "status", "done"]
@@ -152,7 +152,7 @@ def test_a_point_the_search_finds_nothing_for_is_no_proof_and_not_in_the_second_
 )
 def test_only_a_passage_with_one_of_the_words_counts(client, model, found, monkeypatch, words, text, there):
     monkeypatch.setattr(match_service, "retrieve", lambda query, top_k: [chunk("demo", "README.md", text)])
-    points = [{"point": "Some tool", "words": words}]
+    points = [{"point": "Some tool", "words": words, "in_files": True}]
     model.says(json.dumps({"points": points}), check_reply(verdict(1, "backed", [1])))
     [point] = result(post(client)[1])["points"]
     assert point["verdict"] == ("backed" if there else "none")
@@ -222,7 +222,7 @@ def test_a_point_that_gives_orders_is_not_checked(client, model, found):
     ["Age below 28 years", "Unmarried candidates", "Religion: any", "Female candidates preferred", "No disability"],
 )
 def test_private_matters_are_left_out(client, model, found, text):
-    model.says(read_reply("Python", text, ask=[text, "Office in Pune"]), check_reply(verdict(1, "backed", [1])))
+    model.says(read_reply("Python", text, ask=(text, "Office in Pune")), check_reply(verdict(1, "backed", [1])))
     done = result(post(client)[1])
     assert [p["point"] for p in done["points"]] == ["Python"]
     assert done["ask"] == ["Office in Pune"]
@@ -237,14 +237,16 @@ def test_work_that_only_sounds_private_is_checked(client, model, found, text):
 
 
 def test_salary_visa_and_place_are_things_to_ask_him(client, model, found):
-    ask = ["Salary expectations", "Visa sponsorship", "Works from Bengaluru", "Notice period of 30 days"]
+    ask = ("Salary expectations", "Visa sponsorship", "Works from Bengaluru", "Notice period of 30 days")
     model.says(read_reply("Python", ask=ask), check_reply(verdict(1, "backed", [1])))
-    assert result(post(client)[1])["ask"] == ask
+    assert result(post(client)[1])["ask"] == list(ask)
 
 
-@pytest.mark.parametrize("ask", [[], ["Fresh bread"]])
-def test_text_without_a_point_to_check_gets_a_sentence_and_no_search(client, model, found, ask):
-    model.says(json.dumps({"points": [], "ask": ask}))
+@pytest.mark.parametrize(
+    "points", [[], [{"point": "the best lemon", "in_files": False}], [{"point": "...", "in_files": True}]]
+)
+def test_text_without_a_point_to_check_gets_a_sentence_and_no_search(client, model, found, points):
+    model.says(json.dumps({"points": points}))
     done = result(post(client, "My grandmother makes the best lemon cake.")[1])
     assert done["message"].startswith("This does not read like a job description")
     assert done["points"] == []
@@ -252,14 +254,12 @@ def test_text_without_a_point_to_check_gets_a_sentence_and_no_search(client, mod
 
 
 def test_at_most_eight_points_and_five_to_ask(client, model, found):
-    names = [f"Python tool {i}" for i in range(12)]
-    model.says(
-        read_reply(*names, ask=[f"Question {i}" for i in range(9)]),
-        check_reply(*(verdict(i, "backed", [1]) for i in range(1, 13))),
-    )
+    names, questions = [f"Python tool {i}" for i in range(12)], tuple(f"Question {i}" for i in range(9))
+    verdicts = [verdict(i, "backed", [1]) for i in range(1, 13)]
+    model.says(read_reply(*names, ask=questions), check_reply(*verdicts))
     done = result(post(client)[1])
     assert [p["point"] for p in done["points"]] == names[:8]
-    assert len(done["ask"]) == 5
+    assert done["ask"] == list(questions[:5])
 
 
 def test_a_reason_is_one_plain_line_cut_at_a_word(client, model, found):
