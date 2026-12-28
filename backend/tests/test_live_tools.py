@@ -311,7 +311,7 @@ def test_repo_activity_of_a_repo_that_is_not_his_is_refused_without_a_call(gh):
 
 
 def test_repo_activity_takes_the_words_a_visitor_uses_for_a_repo(http_mock):
-    names = ("llm-gateway", "Multithreaded-Http-Server", "sasta-ollama", "Portfolio", "Old-Portfolio")
+    names = ("llm-gateway", "Multithreaded-Http-Server", "sasta-ollama", "Portfolio", "Old-Portfolio", "Saathi-App", "Menu-App")
     listed = {"repos": [{"name": n} for n in names]}
     for asked, name in {
         "gateway": "llm-gateway",
@@ -321,7 +321,7 @@ def test_repo_activity_takes_the_words_a_visitor_uses_for_a_repo(http_mock):
         "portfolio": "Portfolio",
     }.items():
         assert github_tools._known_repo(listed, asked)["name"] == name
-    for asked in ("server gateway", "o", "", "-", "someone/llm-gateway"):
+    for asked in ("app", "server gateway", "o", "", "-", "someone/llm-gateway"):
         assert github_tools._known_repo(listed, asked) is None
 
 
