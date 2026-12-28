@@ -186,7 +186,7 @@ When a container reaches its limit, the kernel kills a process inside it, and Do
 
 ## Disk and pruning
 
-`deploy.sh` keeps the newest three images of the Diablo repository (and of the old local `diablo-app` name) plus the ones a rollback would use, then runs `docker image prune -f`. Dumps are pruned by `backup.sh`. Container logs are capped as above. When the disk fills anyway: `df -h`, `docker system df`, `docker images`, and remove what is old.
+`deploy.sh` keeps the newest three images of the Diablo repository plus the ones a rollback would use, then runs `docker image prune -f`. Dumps are pruned by `backup.sh`. Container logs are capped as above. When the disk fills anyway: `df -h`, `docker system df`, `docker images`, and remove what is old.
 
 ## Index, repos and voice
 
