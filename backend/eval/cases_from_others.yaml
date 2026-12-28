@@ -1,0 +1,18 @@
+# Questions written by other people. Empty until somebody has written some: only questions that a person other than
+# the owner really asked belong here, in that person's own words, typos included.
+#
+# asked_by is a role (recruiter, engineer, student, friend), never a name. The rest is as in cases_tune.yaml:
+# expected_tool and one of fact or contains are enough. Example:
+#
+# - question: "whats he working on rn"
+#   asked_by: student
+#   expected_tool: list_my_repos
+#   fact: latest_repo
+# - question: "Has he used Docker for anything real?"
+#   asked_by: recruiter
+#   expected_tool: none
+#   contains: ["gateway", "diablo"]
+#
+# Run: python -m eval.tool_use --base-url https://... --cases eval/cases_from_others.yaml
+# The results have one line per role. Fix the labels before the first run, not after it.
+[]

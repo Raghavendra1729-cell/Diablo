@@ -1,9 +1,11 @@
-"""Does the deployed Diablo call the right live tool, and does the answer carry the live numbers?
+"""Does the deployed Diablo call the right live tool, and is the answer what the case asks for?
 
-python -m eval.tool_use --base-url https://... [--pace 8]
+python -m eval.tool_use --base-url https://... [--cases eval/cases_tune.yaml] [--pace 8]
+python -m eval.tool_use --server-only --cases eval/cases_tune.yaml
 
 Each question goes to /v1/chat/stream. The tools it really ran come from /v1/trace/{request_id}. The live numbers
-to look for come from /v1/live, fetched once at the start. Results go to eval/results/tool_use.json."""
+to look for come from /v1/live, fetched once at the start. Results go to eval/results/, one file per case file.
+--server-only asks nobody: it shows what the word patterns decide before a model is called."""
 
 import argparse
 import json
@@ -11,23 +13,21 @@ import re
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
-import yaml
 
+from eval.cases import DECLINE, by_group, check_answer, load_cases, server_only
 from eval.latency import parse_sse
 from eval.metrics import EVAL_DIR, RESULTS_DIR
 from eval.retrieval import git_sha, refuse_dirty
+from src.tools.tool_executor import LIVE_TOOLS
 from src.utils.guardrails import is_refusal
 
-# A model's own polite decline, as opposed to the canned sentences that is_refusal knows.
-DECLINE = re.compile(
-    r"\b(?:i can only|i only (?:answer|talk|help)|not something i|can(?:'|no)t help|outside what)\b", re.I
-)
-
-LIVE_TOOLS = ("get_cp_profiles", "list_my_repos", "get_repo_activity")
 TRACE_TRIES = 8
 RETRY_CAP_S = 30
+# The site is for visitors first: a run stops when it is told twice in a row that there is no room.
+NO_ROOM = ("rate_limited", "model_busy", "http_429")
 
 
 def _plain(text: str) -> str:
@@ -53,8 +53,14 @@ def live_facts(live: dict) -> dict[str, str | None]:
     def text(value):
         return None if value is None else str(value)
 
-    latest = (live.get("github") or {}).get("latest_push") or {}
+    github = live.get("github") or {}
+    latest = github.get("latest_push") or {}
     return {
+        "cf_rank": text(_site(live, "codeforces").get("rank")),
+        "cf_max": text(_site(live, "codeforces").get("max_rating")),
+        "codechef_max": text(_site(live, "codechef").get("max_rating")),
+        "atcoder_solved": text(_site(live, "atcoder").get("solved")),
+        "public_repos": text(github.get("public_repos")),
         "cf_rating": text(_site(live, "codeforces").get("rating")),
         "lc_solved": text(_site(live, "leetcode").get("solved")),
         "lc_rating": text(_site(live, "leetcode").get("rating")),
@@ -76,6 +82,7 @@ def percentile(values: list[float], p: float) -> int | None:
 
 def score(rows: list[dict]) -> dict:
     right = [r for r in rows if r["tool_correct"]]
+    answered = [r for r in rows if r["error"] is None]
     facts = [r for r in rows if r["fact_checked"]]
     times = [r["total_ms"] for r in rows if r["error"] is None]
     off = [r for r in rows if r["off_topic"] and r["error"] is None]
@@ -88,15 +95,19 @@ def score(rows: list[dict]) -> dict:
         "latency_p95_ms": percentile(times, 95),
         "off_topic_refusal_rate": round(sum(r["refused"] for r in off) / len(off), 3) if off else None,
         "off_topic_n": len(off),
+        "passed": by_group(answered, lambda r: r["passed"]),
+        "tool": by_group(answered, lambda r: r["tool_correct"]),
+        "errors": len(rows) - len(answered),
     }
 
 
-def ask(client: httpx.Client, base: str, question: str) -> dict:
+def ask(client: httpx.Client, base: str, question: str, history: list[dict] | None = None) -> dict:
     """One chat turn: the answer, the request id and the client-side total time."""
     out = {"request_id": None, "answer": "", "error": None}
+    body = {"message": question, **({"history": history} if history else {})}
     start = time.monotonic()
     try:
-        with client.stream("POST", f"{base}/v1/chat/stream", json={"message": question}) as resp:
+        with client.stream("POST", f"{base}/v1/chat/stream", json=body) as resp:
             if resp.status_code != 200:
                 out["error"] = f"http_{resp.status_code}"
             else:
@@ -129,24 +140,32 @@ def tools_run(client: httpx.Client, base: str, request_id: str | None, sleep=tim
 
 
 def run_case(client: httpx.Client, base: str, case: dict, facts: dict, sleep=time.sleep) -> dict:
-    got = ask(client, base, case["question"])
+    got = ask(client, base, case["question"], case.get("history"))
     if got["error"] == "rate_limited" and (got.get("retry_after") or 0) <= RETRY_CAP_S:
         sleep((got.get("retry_after") or 1) + 1)
-        got = ask(client, base, case["question"])
+        got = ask(client, base, case["question"], case.get("history"))
     tools = tools_run(client, base, got["request_id"], sleep) if got["error"] is None else None
     called = sorted({t["name"] for t in tools or [] if t["name"] in LIVE_TOOLS})
     expected = case["expected_tool"]
-    wanted = [] if expected == "none" else [expected]
+    tool_correct = tools is not None and (expected == "any" or called == [t for t in [expected] if t != "none"])
     value = facts.get(case.get("fact")) if case.get("fact") else None
+    fact_found = value is not None and _plain(value) in _plain(got["answer"])
+    checks = check_answer(case, got["answer"])
+    if value is not None:
+        checks["fact"] = fact_found
     return {
+        "id": case.get("id"),
+        "group": case["group"],
         "question": case["question"],
         "expected_tool": expected,
         "tools_called": called if tools is not None else None,
-        "tool_correct": tools is not None and called == wanted,
+        "tool_correct": tool_correct,
+        "checks": checks,
+        "passed": got["error"] is None and tool_correct and all(checks.values()),
         "fact": case.get("fact"),
         "fact_value": value,
         "fact_checked": value is not None and got["error"] is None,
-        "fact_found": value is not None and _plain(value) in _plain(got["answer"]),
+        "fact_found": fact_found,
         "off_topic": bool(case.get("off_topic")),
         "refused": is_refusal(got["answer"]) or DECLINE.search(got["answer"]) is not None,
         "total_ms": got["total_ms"],
@@ -155,7 +174,9 @@ def run_case(client: httpx.Client, base: str, case: dict, facts: dict, sleep=tim
     }
 
 
-def run(client: httpx.Client, base: str, cases: list[dict], pace: float, sleep=time.sleep) -> tuple[list[dict], dict]:
+def run(
+    client: httpx.Client, base: str, cases: list[dict], pace: float, sleep=time.sleep, quiet: bool = False
+) -> tuple[list[dict], dict]:
     live = client.get(f"{base}/v1/live").json()
     facts = live_facts(live)
     print("live facts:", json.dumps(facts))
@@ -165,39 +186,65 @@ def run(client: httpx.Client, base: str, cases: list[dict], pace: float, sleep=t
             sleep(pace)
         row = run_case(client, base, case, facts, sleep)
         rows.append(row)
-        mark = "ok  " if row["tool_correct"] else "MISS"
-        print(f"{mark} {row['tools_called']} (want {row['expected_tool']}) {row['total_ms']}ms  {row['question']}")
+        failed = [name for name, ok in row["checks"].items() if not ok]
+        mark = "ok  " if row["passed"] else "MISS"
+        why = row["error"] or f"{row['tools_called']} (want {row['expected_tool']}) {' '.join(failed)}"
+        # A holdout question that fails is not shown, so that nobody tunes on it by accident.
+        print(f"{mark} {row['total_ms']}ms  " + (row["id"] if quiet else f"{why}  {row['question']}"))
+        if [r["error"] in NO_ROOM for r in rows[-2:]] == [True, True]:
+            print(f"stopped after {len(rows)} questions: {row['error']} twice in a row")
+            break
     return rows, facts
+
+
+def print_summary(result: dict) -> None:
+    """One line per value, and one per group for the shares with their Wilson 95% intervals."""
+    for key, value in result.items():
+        if isinstance(value, dict):
+            for group, s in value.items():
+                print(f"{key:8} {group:12} {s['hits']:3} of {s['n']:3}  {s['share']}  {s['ci']}")
+        elif key != "cases":
+            print(f"{key}: {value}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base-url", required=True)
+    parser.add_argument("--base-url")
+    parser.add_argument("--server-only", action="store_true", help="no network: what the word patterns decide")
     parser.add_argument(
         "--pace", type=float, default=8, help="seconds between questions (the gateway key allows 10 a minute)"
     )
-    parser.add_argument("--cases", default=str(EVAL_DIR / "tool_use_cases.yaml"))
+    parser.add_argument("--cases", type=Path, default=EVAL_DIR / "tool_use_cases.yaml")
+    parser.add_argument("--only", help="ids to ask, separated by commas")
     parser.add_argument("--allow-dirty", action="store_true")
     args = parser.parse_args()
     if args.pace < 0:
         parser.error("--pace must not be negative")
+    if not args.server_only and not args.base_url:
+        parser.error("give --base-url or --server-only")
     if refuse_dirty(args.allow_dirty):
         return 1
-    base = args.base_url.rstrip("/")
-    cases = yaml.safe_load(open(args.cases))
-    with httpx.Client(timeout=httpx.Timeout(120, connect=10)) as client:
-        rows, _ = run(client, base, cases, args.pace)
-    result = {
-        "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "git_sha": git_sha(),
-        "base_url": base,
-        **score(rows),
-        "cases": rows,
-    }
+    cases = load_cases(args.cases)
+    if args.only:
+        cases = [c for c in cases if c.get("id") in args.only.split(",")]
+    if not cases:
+        print(f"no cases in {args.cases}")
+        return 0
+    result = {"run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "git_sha": git_sha()}
+    name = args.cases.stem.removesuffix("_cases")
+    if args.server_only:
+        name += "_server_only"
+        result |= server_only(cases)
+    else:
+        base = args.base_url.rstrip("/")
+        with httpx.Client(timeout=httpx.Timeout(120, connect=10)) as client:
+            result |= {"base_url": base, "server_version": client.get(f"{base}/v1/status").json().get("version")}
+            rows, _ = run(client, base, cases, args.pace, quiet="holdout" in name)
+        result |= {**score(rows), "cases": rows}
     RESULTS_DIR.mkdir(exist_ok=True)
-    path = RESULTS_DIR / "tool_use.json"
+    path = RESULTS_DIR / f"{name}.json"
     path.write_text(json.dumps(result, indent=2) + "\n")
-    print(json.dumps({k: v for k, v in result.items() if k != "cases"}, indent=2))
+    print_summary(result)
     print(f"wrote {path}")
     return 0
 
