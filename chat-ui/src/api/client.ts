@@ -2,15 +2,11 @@ import type { StreamError } from './types'
 
 export class ApiError extends Error {
   status: number
-  retryAfter: number | null
-  reason?: string
 
-  constructor(message: string, status: number, retryAfter: number | null = null, reason?: string) {
+  constructor(message: string, status: number) {
     super(message)
     this.name = 'ApiError'
     this.status = status
-    this.retryAfter = retryAfter
-    this.reason = reason
   }
 }
 
@@ -34,19 +30,14 @@ export class StreamStalled extends Error {
 }
 
 export async function toApiError(res: Response): Promise<ApiError> {
-  const header = Number(res.headers.get('Retry-After'))
-  const retryAfter = Number.isFinite(header) && header > 0 ? header : null
   let message = `Request failed with status ${res.status}.`
-  let reason: string | undefined
   try {
-    const body: unknown = await res.json()
-    const { detail, reason: bodyReason } = (body ?? {}) as { detail?: unknown; reason?: unknown }
+    const { detail } = ((await res.json()) ?? {}) as { detail?: unknown }
     if (typeof detail === 'string') message = detail
-    if (typeof bodyReason === 'string') reason = bodyReason
   } catch {
     // body was not JSON, keep the default message
   }
-  return new ApiError(message, res.status, retryAfter, reason)
+  return new ApiError(message, res.status)
 }
 
 export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {

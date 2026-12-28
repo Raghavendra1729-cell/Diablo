@@ -123,21 +123,11 @@ describe('streamChat', () => {
     await expect(collect()).rejects.toThrow(/invalid chat response/)
   })
 
-  it('throws an ApiError with status and Retry-After for a 429 response', async () => {
-    mockFetch(sseBody([]), { status: 429, headers: { 'Retry-After': '12' } })
+  it('throws an ApiError with the status when the request itself is refused', async () => {
+    mockFetch(sseBody([]), { status: 422 })
     const err = await collect().catch((e: unknown) => e)
     expect(err).toBeInstanceOf(ApiError)
-    expect(err).toMatchObject({ status: 429, retryAfter: 12 })
-  })
-
-  it('keeps a string reason from a 429 body', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ reason: 'user_rate_limit_exceeded' }), { status: 429 })),
-    )
-    const err = await collect().catch((e: unknown) => e)
-    expect(err).toBeInstanceOf(ApiError)
-    expect(err).toMatchObject({ status: 429, reason: 'user_rate_limit_exceeded' })
+    expect(err).toMatchObject({ status: 422 })
   })
 
   it('stops with an AbortError when the signal aborts mid-stream', async () => {

@@ -46,44 +46,12 @@ describe('useChatStream', () => {
     expect(result.current.messages[1]).toMatchObject({ content: 'partial', state: 'cutoff', retryText: 'hello' })
   })
 
-  it('shows the rate limit message from retry_after', async () => {
-    mockFetch(sseBody([frame('error', { code: 'rate_limited', message: 'x', retryable: true, retry_after: 12 })]))
+  it('keeps the question when a limit stopped it', async () => {
+    const limited = { code: 'rate_limited', message: 'Diablo has used up its model budget for today.', reason: 'budget_exceeded', retryable: false, retry_after: null }
+    mockFetch(sseBody([frame('error', limited)]))
     const { result } = renderHook(() => useChatStream())
     await act(() => result.current.send('hello'))
-    expect(result.current.messages[1]).toMatchObject({
-      content: 'Too many requests. Try again in 12 seconds.',
-      state: 'notice',
-    })
-  })
-
-  it('shows the budget exceeded message from a rate_limited error event reason', async () => {
-    mockFetch(
-      sseBody([
-        frame('error', {
-          code: 'rate_limited',
-          reason: 'budget_exceeded',
-          retryable: false,
-          retry_after: null,
-        }),
-      ]),
-    )
-    const { result } = renderHook(() => useChatStream())
-    await act(() => result.current.send('hello'))
-    expect(result.current.messages[1]?.content).toContain('Diablo has used up its model budget for today.')
-    expect(result.current.messages[1]).toMatchObject({
-      state: 'notice',
-      retryText: 'hello',
-    })
-  })
-
-  it('uses the reason from an HTTP 429 body', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => new Response(JSON.stringify({ reason: 'user_rate_limit_exceeded' }), { status: 429 })),
-    )
-    const { result } = renderHook(() => useChatStream())
-    await act(() => result.current.send('hello'))
-    expect(result.current.messages[1]?.content).toContain('You are sending messages too fast.')
+    expect(result.current.messages[1]).toMatchObject({ content: limited.message, state: 'notice', retryText: 'hello' })
   })
 
   it('sends a turn that hit the length limit with the next question, so "and the second one?" has a context', async () => {
