@@ -1,4 +1,5 @@
 import asyncio
+from pathlib import Path
 
 import pytest
 import yaml
@@ -149,3 +150,14 @@ def test_record_indexed_adds_rows_only_for_indexed_repos_without_one(pg, tmp_pat
         ("a/new", "s9", "ok"),
     ]
     assert pg.query("select count(*) as n from index_jobs")[0]["n"] == 0
+
+
+def test_the_image_holds_every_file_that_index_corpus_reads_from_disk():
+    """In the image a missing one stops the command with "refusing to delete ... from the index"."""
+    repo = Path(cli.__file__).parents[3]
+    corpus = yaml.safe_load((repo / "backend/eval/corpus.yaml").read_text())
+    [local] = [entry for entry in corpus["repos"] if entry.get("local")]
+    outside_backend = [path for path in local["include_paths"] if not path.startswith("backend/")]
+    assert outside_backend
+    for path in outside_backend:
+        assert f" {path} /home/user/app/{path}\n" in (repo / "Dockerfile").read_text()
