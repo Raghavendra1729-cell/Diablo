@@ -331,7 +331,7 @@ async def _book(
         _bookings.add(task)
         task.add_done_callback(_bookings.discard)
         reply = await asyncio.shield(task)
-    else:
+    elif not (reply := booking.cannot_book(call, ctx.channel)):
         ui = {"type": "confirm"} if ctx.channel == "web" else None
         reply = ChatResponse(response=booking.ask_to_confirm(call, ctx.visitor_id), ui=ui)
     speaker.next_turn()

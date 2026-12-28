@@ -7,7 +7,13 @@ from src.config import settings
 from src.llm.schemas import BookMeetingCall
 from src.schemas import BookingUI, ChatResponse
 from src.tools.base import ToolResult
-from src.tools.calendar_tools import BOOKING_WINDOW_DAYS, check_availability, spoken_day, today_ist
+from src.tools.calendar_tools import (
+    BOOKING_WINDOW_DAYS,
+    check_availability,
+    day_can_be_booked,
+    spoken_day,
+    today_ist,
+)
 
 _YES = (
     r"yes|yeah|yep|yup|sure|ok(?:ay)?|please(?:\s+do)?|do\s+it|book\s+it|go\s+ahead|confirm(?:ed)?"
@@ -18,6 +24,12 @@ _CONFIRMATION = re.compile(rf"\s*(?:{_YES})(?:[\s,.!]+(?:{_YES}))*[\s,.!]*", re.
 _BOOKING_INTENT = re.compile(
     r"\b(?:book|schedule|arrange|set\s+up)\b.*\b(?:call|meeting|interview|slot|time|chat)\b"
     r"|\b(?:his|your)\s+(?:availability|calendar)\b|\b(?:call|meeting|interview)\s+(?:slots?|availability)\b",
+    re.IGNORECASE,
+)
+# "How does HostelHub let a student book a slot?" asks about an app. "How do I book a slot?" does not.
+_ABOUT_AN_APP = re.compile(
+    r"\W*(?:how|which|what|where|why|does|did|is|explain|describe|tell\s+me)\b"
+    r"(?!.*\b(?:i|we|us|with\s+(?:him|you)|(?:his|your)\s+(?:availability|calendar))\b)",
     re.IGNORECASE,
 )
 # The whole message, so that a time, a day or a second question in it still reaches the model.
@@ -111,6 +123,18 @@ def ask_to_confirm(call: BookMeetingCall, visitor_id: str) -> str:
     return confirmation_message(call)
 
 
+def cannot_book(call: BookMeetingCall, channel: str) -> ChatResponse | None:
+    """The reply for a day that is past, too far ahead or not in the calendar at all, so that nobody is asked to
+    confirm it. None when the day is fine."""
+    if day_can_be_booked(call.arguments.date):
+        return None
+    pick = "Pick a day below," if channel == "web" else "Pick a day"
+    return ChatResponse(
+        response=f"I cannot book {_named_day(call.arguments.date)}. {pick} from today up to {BOOKING_WINDOW_DAYS} days ahead.",
+        ui={"type": "calendar"} if channel == "web" else None,
+    )
+
+
 def was_asked(call: BookMeetingCall, previous_reply: str | None, visitor_id: str) -> bool:
     asked_at = _asked.get(_key(call, visitor_id))
     return (
@@ -130,6 +154,7 @@ def needs_calendar_ui(user_message: str, channel: str) -> bool:
         settings.booking_enabled
         and channel == "web"
         and bool(_BOOKING_INTENT.search(user_message))
+        and not _ABOUT_AN_APP.match(user_message)
         and not bool(_ISO_DATE.search(user_message))
     )
 
