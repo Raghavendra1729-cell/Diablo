@@ -32,6 +32,7 @@ def setup_logging(level: str = "INFO") -> None:
     root.handlers = [handler]
     root.setLevel(level.upper())
     logging.getLogger("uvicorn.access").disabled = True
-    # Our own lines already carry the request id and the times of the calls we make.
-    for name in ("httpx", "httpcore"):
+    # Our own lines already carry the request id and the times of the calls we make, and at DEBUG the openai client
+    # writes whole conversations.
+    for name in ("httpx", "httpcore", "openai"):
         logging.getLogger(name).setLevel(logging.WARNING)
