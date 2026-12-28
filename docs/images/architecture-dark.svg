@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 830 478" width="830" height="478" role="img" aria-labelledby="title desc">
+  <title id="title">How Diablo answers one question</title>
+  <desc id="desc">A visitor asks a question, and one FastAPI process answers it in five steps. 1, Check: a private or off-topic question gets a fixed reply. 2, Live data: coding sites, GitHub or Cal.com, only when the question needs it. 3, Search: notes and docs in Qdrant, then the code. 4, Model: the LLM Gateway passes the call on to Hugging Face. 5, Answer: streamed to the visitor with its sources, and a trace is saved in Postgres. In the background, a push to GitHub starts an index job. The index worker, in the same process, reads what changed and updates Qdrant.</desc>
+
+  <style>
+    /* Colours: architecture.svg is this file with only these lines changed. */
+    text { fill: #9198a1 }
+    .title { fill: #f0f6fc }
+    .number { fill: #0d1117 }
+    .frame { fill: #151b23; stroke: #3d444d }
+    .box { fill: #0d1117; stroke: #656c76 }
+    .call { stroke: #7d8590 }
+    .call-tip { fill: #7d8590 }
+    .request { stroke: #8ea4ff }
+    .request-tip, .stop { fill: #8ea4ff }
+
+    /* Shapes and text */
+    text { font: 400 15px -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif }
+    .title { font-size: 20px; font-weight: 600 }
+    .frame-title { font-size: 15px }
+    .number { font-size: 14px; font-weight: 600; text-anchor: middle }
+    .frame, .box { stroke-width: 1.25 }
+    .call { fill: none; stroke-width: 1.5 }
+    .request { fill: none; stroke-width: 2.5 }
+  </style>
+
+  <defs>
+    <marker id="call-tip" viewBox="0 0 8 8" refX="5" refY="4" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto">
+      <path class="call-tip" d="M0 0.5 8 4 0 7.5z"/>
+    </marker>
+    <marker id="request-tip" viewBox="0 0 12 12" refX="8" refY="6" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto">
+      <path class="request-tip" d="M0 1 12 6 0 11z"/>
+    </marker>
+  </defs>
+
+  <g id="diablo" transform="translate(34 88)">
+    <rect class="frame" width="762" height="180" rx="10"/>
+    <text x="18" y="28"><tspan class="title frame-title">Diablo</tspan>, one FastAPI process</text>
+  </g>
+
+  <g id="calls">
+    <path class="call" d="M213 230V312" marker-end="url(#call-tip)"/>
+    <path class="call" d="M361 230V312" marker-end="url(#call-tip)"/>
+    <path class="call" d="M657 230V312" marker-end="url(#call-tip)"/>
+  </g>
+  <g id="index-update">
+    <path class="call" d="M250 446H300" marker-end="url(#call-tip)"/>
+    <path class="call" d="M361 416V380" marker-end="url(#call-tip)"/>
+  </g>
+
+  <g id="request">
+    <path class="request" d="M15 61V218Q15 230 27 230H803Q815 230 815 218V43Q815 31 803 31H255" marker-end="url(#request-tip)"/>
+    <path class="request" d="M509 230V311" marker-end="url(#request-tip)"/>
+  </g>
+
+  <g id="step-1-check" transform="translate(52 158)">
+    <text class="title">Check</text>
+    <text y="23">private, off topic:</text>
+    <text y="42">a fixed reply</text>
+    <circle class="stop" cx="13" cy="72" r="14"/>
+    <text class="number" x="13" y="77">1</text>
+  </g>
+  <g id="step-2-live-data" transform="translate(200 158)">
+    <text class="title">Live data</text>
+    <text y="23">only when the</text>
+    <text y="42">question needs it</text>
+    <circle class="stop" cx="13" cy="72" r="14"/>
+    <text class="number" x="13" y="77">2</text>
+  </g>
+  <g id="step-3-search" transform="translate(348 158)">
+    <text class="title">Search</text>
+    <text y="23">notes and docs,</text>
+    <text y="42">then the code</text>
+    <circle class="stop" cx="13" cy="72" r="14"/>
+    <text class="number" x="13" y="77">3</text>
+  </g>
+  <g id="step-4-model" transform="translate(496 158)">
+    <text class="title">Model</text>
+    <text y="23">answers from</text>
+    <text y="42">what was found</text>
+    <circle class="stop" cx="13" cy="72" r="14"/>
+    <text class="number" x="13" y="77">4</text>
+  </g>
+  <g id="step-5-answer" transform="translate(644 158)">
+    <text class="title">Answer</text>
+    <text y="23">streamed, with</text>
+    <text y="42">its sources</text>
+    <circle class="stop" cx="13" cy="72" r="14"/>
+    <text class="number" x="13" y="77">5</text>
+  </g>
+
+  <g id="visitor" transform="translate(1 1)">
+    <rect class="box" width="248" height="60" rx="8"/>
+    <text class="title" x="18" y="27">Visitor</text>
+    <text x="18" y="48">asks about me or my work</text>
+  </g>
+  <g id="live-sources" transform="translate(34 316)">
+    <rect class="box" width="254" height="60" rx="8"/>
+    <text class="title" x="18" y="27">Live sources</text>
+    <text x="18" y="48">coding sites, GitHub, Cal.com</text>
+  </g>
+  <g id="qdrant" transform="translate(304 316)">
+    <rect class="box" width="114" height="60" rx="8"/>
+    <text class="title" x="18" y="27">Qdrant</text>
+    <text x="18" y="48">the index</text>
+  </g>
+  <g id="llm-gateway" transform="translate(434 316)">
+    <rect class="box" width="184" height="60" rx="8"/>
+    <text class="title" x="18" y="27">LLM Gateway</text>
+    <text x="18" y="48">then Hugging Face</text>
+  </g>
+  <g id="postgres" transform="translate(634 316)">
+    <rect class="box" width="162" height="60" rx="8"/>
+    <text class="title" x="18" y="27">Postgres</text>
+    <text x="18" y="48">traces, jobs</text>
+  </g>
+
+  <g id="push" transform="translate(34 416)">
+    <rect class="box" width="216" height="60" rx="8"/>
+    <text class="title" x="18" y="27">Push to GitHub</text>
+    <text x="18" y="48">starts an index job</text>
+  </g>
+  <g id="index-worker" transform="translate(304 416)">
+    <rect class="frame" width="314" height="60" rx="8"/>
+    <text class="title" x="18" y="27">Index worker</text>
+    <text x="18" y="48">same process, reads what changed</text>
+  </g>
+</svg>
