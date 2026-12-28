@@ -144,7 +144,7 @@ sequenceDiagram
   V->>D: a slot, a name and an email
   D->>M: message and context
   M-->>D: TOOL line, book_meeting
-  Note over D: store a record of the question<br/>for 15 minutes, book nothing
+  Note over D: keep a hash of the question<br/>for 15 minutes, book nothing
   D-->>V: Please confirm these details
   V->>D: Yes, book it
   D->>M: message and context
@@ -163,7 +163,7 @@ sequenceDiagram
 - **A day that cannot be booked.** A day that is past, more than 60 days ahead or not in the calendar gets a request to pick another day, and no question to confirm.
 - **An unclear answer from Cal.com.** Without a booking id in it, the visitor is told that the booking may or may not exist.
 - **A faked history.** A confirmation written into the history by the client is asked again instead.
-- **After a restart.** The record is kept in memory, so the visitor is asked once more.
+- **What is kept.** Only a hash of the visitor id and the details, in memory. After a restart the visitor is asked once more.
 - **Changes.** Cancelling or moving a booking is not done in chat or voice. The visitor uses the links in the Cal.com confirmation email.
 
 ## Push to index

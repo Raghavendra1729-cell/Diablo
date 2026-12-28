@@ -1,4 +1,5 @@
 import datetime
+import hashlib
 import re
 import time
 from collections import OrderedDict
@@ -87,7 +88,8 @@ ASKED_TTL_S = 900
 MAX_SHORT_MESSAGE = 120
 MAX_ASKED = 1000
 
-_asked: OrderedDict[tuple, float] = OrderedDict()
+# When each confirmation was asked for, the oldest first, under a hash of who was asked and what.
+_asked: OrderedDict[str, float] = OrderedDict()
 
 
 def format_voice_booking_msg(date: str, time_str: str, email: str, name: str) -> str:
@@ -108,13 +110,20 @@ def is_explicit_confirmation(user_message: str) -> bool:
     return bool(_CONFIRMATION.fullmatch(user_message))
 
 
-def _key(call: BookMeetingCall, visitor_id: str) -> tuple:
+def _key(call: BookMeetingCall, visitor_id: str) -> str:
     a = call.arguments
-    return (visitor_id, a.date, a.time, a.email.lower(), a.name)
+    return hashlib.sha256(repr((visitor_id, a.date, a.time, a.email.lower(), a.name)).encode()).hexdigest()
+
+
+def _drop_old() -> None:
+    oldest_kept = time.monotonic() - ASKED_TTL_S
+    while _asked and next(iter(_asked.values())) <= oldest_kept:
+        _asked.popitem(last=False)
 
 
 def ask_to_confirm(call: BookMeetingCall, visitor_id: str) -> str:
     """The server remembers what it asked, because the history a client sends back can say anything."""
+    _drop_old()
     key = _key(call, visitor_id)
     _asked[key] = time.monotonic()
     _asked.move_to_end(key)
@@ -136,10 +145,9 @@ def cannot_book(call: BookMeetingCall, channel: str) -> ChatResponse | None:
 
 
 def was_asked(call: BookMeetingCall, previous_reply: str | None, visitor_id: str) -> bool:
-    asked_at = _asked.get(_key(call, visitor_id))
+    _drop_old()
     return (
-        asked_at is not None
-        and time.monotonic() - asked_at < ASKED_TTL_S
+        _key(call, visitor_id) in _asked
         and previous_reply is not None
         and previous_reply.strip().endswith(confirmation_message(call))
     )
