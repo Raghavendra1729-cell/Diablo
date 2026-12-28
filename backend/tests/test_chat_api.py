@@ -3,6 +3,7 @@
 import asyncio
 import json
 import re
+import time
 
 import httpx
 import pytest
@@ -798,6 +799,27 @@ def test_a_confirmation_asked_of_another_visitor_does_not_book(client, model, ca
     _, events = stream_events(client, "yes", DETAILS_HISTORY)
     assert done_event(events)["booking_confirmed"] is False
     assert cal_bookings.call_count == 0
+
+
+def test_a_yes_after_fifteen_minutes_is_asked_for_again(client, model, cal_bookings, asked, monkeypatch):
+    late = time.monotonic() + booking.ASKED_TTL_S + 1
+    monkeypatch.setattr(booking.time, "monotonic", lambda: late)
+    model.says(tool_reply(BOOK_CALL))
+    _, events = stream_events(client, "yes", DETAILS_HISTORY)
+    assert done_event(events)["response"].startswith("Please confirm these interview details")
+    assert cal_bookings.call_count == 0
+
+
+def test_a_confirmation_nobody_answered_is_dropped_after_fifteen_minutes(asked, monkeypatch):
+    late = time.monotonic() + booking.ASKED_TTL_S + 1
+    monkeypatch.setattr(booking.time, "monotonic", lambda: late)
+    booking.ask_to_confirm(BookMeetingCall.model_validate(BOOK_CALL), "another visitor")
+    assert len(booking._asked) == 1
+
+
+def test_the_record_of_a_confirmation_holds_no_name_and_no_address(asked):
+    assert len(booking._asked) == 1
+    assert "asha" not in repr(booking._asked).lower()
 
 
 def test_a_yes_books_after_prose_came_before_the_tool_line(client, model, cal_bookings):
