@@ -18,7 +18,7 @@ On the server every command below runs in `/srv/diablo`, and `.env` there has `C
 
 | Symptom | Check | Fix |
 |---|---|---|
-| Site does not load | `curl -i https://diablo-raghav.duckdns.org/health`; `docker compose ps`; `docker compose logs --tail 100 diablo` | If the app is restarting, read the log. If Caddy lacks the site, `scripts/caddy-site.sh` |
+| Site does not load, or shows a 502 after 15 seconds | `curl -i https://diablo-raghav.duckdns.org/health`; `docker compose ps`; `docker compose logs --tail 100 diablo` | A 502 comes from Caddy: it waited 15 s for the app. If the app is restarting, read the log. If Caddy lacks the site, `scripts/caddy-site.sh` |
 | A deploy run is red | The run's log; `ssh ... status`; `/srv/deploy/deploys.log` | It depends on the exit code, see [below](#a-red-deploy-run) |
 | App container fails after a deploy and the log shows a migration error | `docker compose logs diablo` | In production a failed migration stops the app. `deploy.sh` rolls back; the pre-deploy dump is in `/srv/backups/diablo` if the data needs restoring |
 | `/ready` is 503 | The `checks` in its body | Qdrant empty: run `scripts/first-index.sh` (or `rebuild --now`). Postgres down: `docker compose up -d postgres` |
@@ -182,7 +182,7 @@ Each container has a `mem_limit` in `docker-compose.prod.yml`. The peaks are the
 
 The limits are far above the peaks on purpose, so normal work does not reach them and a leak ends in its own container. Diablo has the most room because the index worker and the embedding model run inside it.
 
-When a container reaches its limit, the kernel kills a process inside it, and Docker starts the container again (`restart: unless-stopped`) if its main process was the one killed. For Diablo that is a few seconds of failed requests, and an index job that was running has to run again. The other containers keep running. Two alert rules in the gateway repo cover this for every container: `ContainerMemoryNearLimit` (above 90% of the limit for 10 minutes) and `ContainerOutOfMemory`.
+When a container reaches its limit, the kernel kills a process inside it, and Docker starts the container again (`restart: unless-stopped`) if its main process was the one killed. For Diablo that means that an answer that was running is lost, new requests wait in Caddy for a few seconds, and an index job that was running has to run again. The other containers keep running. Two alert rules in the gateway repo cover this for every container: `ContainerMemoryNearLimit` (above 90% of the limit for 10 minutes) and `ContainerOutOfMemory`.
 
 ## Disk and pruning
 

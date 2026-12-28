@@ -67,7 +67,22 @@ flowchart TD
 | 3 | refused, nothing was touched |
 | 4 | the new version runs and is healthy, but its Caddy site or the `--check-proxy` test failed. No rollback. Fix what the output says and run `scripts/caddy-site.sh` |
 
-While a deploy replaces the container, a request can fail for a few seconds. A probe that asked the site once a second during two deploys in December 2026 counted 1 failed check of 269 and 1 of 281.
+### What a visitor notices
+
+While a deploy replaces the container, nothing answers on its port for about 2 seconds, and then the new version needs a few more seconds to load. Caddy keeps the requests that come in that time and tries again until the new version answers, for up to 15 seconds. So a visitor waits and does not see an error.
+
+I measured it on 29 December 2026 on my laptop, in a copy of the server: the same images, Caddy files and deploy script, and about 10 requests a second (the page, `/health`, a small POST) for 20 to 50 seconds around each deploy.
+
+| Three deploys each | Failed before | Failed now | Longest wait now |
+|---|---|---|---|
+| Nobody is getting an answer | 51 of 808 | 0 of 770 | 9.7 s |
+| An answer is running | 290 of 1,275 | 0 of 731 | 7.6 s |
+
+On the live site a probe that asked once a second during two deploys had counted 1 failed check of 269 and 1 of 281 before the change.
+
+- **An answer that is running** is finished by the old version, for up to 30 seconds. New requests wait in Caddy until then, so a visitor can still get a 502 when an answer runs for more than 15 seconds after the deploy started.
+- **A question is sent once.** Caddy tries again only while it cannot connect. Once the app has the question, it is not sent again.
+- **When the app is really down,** a visitor waits 15 seconds and then gets a 502.
 
 ## Credentials
 
