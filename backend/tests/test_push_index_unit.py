@@ -17,11 +17,6 @@ OK_BODY = {
 }
 
 
-@pytest.fixture(autouse=True)
-def fresh_gateway_cache(monkeypatch):
-    monkeypatch.setattr(status_service, "_gateway_cache", None)
-
-
 def test_webhook_is_401_when_no_secret_is_configured(client, monkeypatch):
     monkeypatch.setattr(settings, "github_webhook_secret", "")
     body = b"{}"
@@ -138,7 +133,7 @@ def test_gateway_state_comes_from_its_status_endpoint(client, http_mock, answer,
     assert client.get("/v1/status").json()["providers"]["gateway"]["state"] == state
 
 
-def test_gateway_state_is_cached_for_a_few_seconds(client, http_mock):
+def test_two_status_requests_in_a_row_ask_the_gateway_once(client, http_mock):
     route = http_mock.get("http://localhost:8100/v1/status").mock(return_value=httpx.Response(200, json=OK_BODY))
     client.get("/v1/status")
     client.get("/v1/status")

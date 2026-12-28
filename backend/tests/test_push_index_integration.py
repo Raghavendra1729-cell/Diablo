@@ -109,7 +109,6 @@ def app(pg, monkeypatch):
     monkeypatch.setattr(embedder, "get_embedder", lambda: None)
     monkeypatch.setattr(embedder, "get_sparse_embedder", lambda: None)
     monkeypatch.setattr(status_service, "EVAL_RESULT", Path(pgdb.__file__).with_name("no-such-eval.json"))
-    monkeypatch.setattr(status_service, "_gateway_cache", None)
     with TestClient(main.app) as client:
         yield client
 
@@ -1055,6 +1054,16 @@ def test_admin_reindex_queues_a_full_job(app):
     job = app.post("/admin/reindex", json={"repo": "me/demo"}, headers=ADMIN).json()["job_id"]
     row = pgdb.query("select * from index_jobs where id = %s", (job,))[0]
     assert (row["kind"], row["head_sha"], row["status"]) == ("full", None, "queued")
+
+
+def test_admin_queues_nothing_for_a_repo_that_is_switched_off(app):
+    """Only jobs of enabled repos run, so such a job would wait for ever and show as queued on the status page."""
+    repo = pgdb.add_repo(enabled=False)
+    assert app.post("/admin/reindex", json={"repo": "me/demo"}, headers=ADMIN).status_code == 409
+    failed = pgdb.add_job(repo)
+    pgdb.query("update index_jobs set status = 'failed' where id = %s", (failed,))
+    assert app.post(f"/admin/jobs/{failed}/retry", headers=ADMIN).status_code == 409
+    assert [j["status"] for j in pgdb.query("select status from index_jobs")] == ["failed"]
 
 
 def test_admin_lists_failed_jobs_and_retries_them(app):

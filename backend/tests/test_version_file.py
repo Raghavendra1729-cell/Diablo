@@ -1,18 +1,9 @@
 from src import config
 
 
-def test_git_sha_env_wins_over_version_file(monkeypatch, tmp_path):
-    (tmp_path / "VERSION").write_text("fromfile\n")
-    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
+def test_git_sha_comes_from_the_environment(monkeypatch):
     monkeypatch.setenv("GIT_SHA", "fromenv")
     assert config.Settings.__dataclass_fields__["git_sha"].default_factory() == "fromenv"
-
-
-def test_git_sha_falls_back_to_version_file(monkeypatch, tmp_path):
-    (tmp_path / "VERSION").write_text("abc1234\n")
-    monkeypatch.setattr(config, "BASE_DIR", tmp_path)
-    monkeypatch.delenv("GIT_SHA", raising=False)
-    assert config.Settings.__dataclass_fields__["git_sha"].default_factory() == "abc1234"
 
 
 def test_git_sha_falls_back_to_git(monkeypatch, tmp_path):

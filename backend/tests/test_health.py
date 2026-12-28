@@ -162,9 +162,6 @@ def test_booking_is_off_everywhere_without_a_numeric_event_type(client, monkeypa
 
 
 def test_status_shows_the_gateway_off_when_its_url_is_empty(client, monkeypatch):
-    from src.services import status_service
-
-    monkeypatch.setattr(status_service, "_gateway_cache", None)
     monkeypatch.setattr(settings, "gateway_url", "")
     gateway = client.get("/v1/status").json()["providers"]["gateway"]
     assert gateway == {"url_configured": False, "state": "off", "providers": None}

@@ -20,7 +20,10 @@ async def upsert_repo(body: RepoUpsert):
 
 @router.post("/reindex")
 async def reindex(body: ReindexRequest):
-    job_id = await admin_service.queue_full(body.repo)
+    try:
+        job_id = await admin_service.queue_full(body.repo)
+    except admin_service.SwitchedOff:
+        raise HTTPException(409, "This repo is switched off")
     if job_id is None:
         raise HTTPException(404, "Unknown repo")
     return {"job_id": job_id}
@@ -34,5 +37,5 @@ async def list_jobs(status: str | None = None):
 @router.post("/jobs/{job_id}/retry")
 async def retry_job(job_id: int):
     if not await admin_service.retry_job(job_id):
-        raise HTTPException(409, "Only a failed job can be retried")
+        raise HTTPException(409, "Only a failed job of an enabled repo can be retried")
     return {"job_id": job_id, "status": "queued"}

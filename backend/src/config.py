@@ -23,9 +23,6 @@ def _env(name: str, default: str = "") -> str:
 def _version() -> str:
     if sha := os.getenv("GIT_SHA"):
         return sha
-    version_file = BASE_DIR / "VERSION"
-    if version_file.exists():
-        return version_file.read_text().strip()
     try:
         out = subprocess.run(
             ["git", "rev-parse", "--short", "HEAD"], cwd=BASE_DIR, capture_output=True, text=True, timeout=5
@@ -119,6 +116,8 @@ class Settings:
     worker_poll_s: float = field(default_factory=lambda: float(_env("WORKER_POLL_S", "5")))
     index_max_attempts: int = field(default_factory=lambda: int(_env("INDEX_MAX_ATTEMPTS", "5")))
     git_sha: str = field(default_factory=_version)
+    # docker-compose.prod.yml sets it. A laptop and the tests leave it unset.
+    production: bool = field(default_factory=lambda: _env("DIABLO_ENV").strip().lower() == "production")
     log_level: str = field(default_factory=lambda: _env("LOG_LEVEL", "INFO"))
     allowed_origins: list[str] = field(default_factory=lambda: _origins(_env("ALLOWED_ORIGINS")))
 

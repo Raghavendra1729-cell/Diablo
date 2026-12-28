@@ -2,8 +2,8 @@
 # The first fill of the index, run once after the first deploy (scripts/deploy.sh <sha> --allow-empty-index):
 #   scripts/first-index.sh [--without-token]
 # It runs `python -m src.indexing.cli rebuild --now` inside the app container: every repo in
-# repos.yaml at its head, rows recorded in Postgres. This can take a long time and the time is not
-# measured, so run it where a dropped ssh session does not kill it:
+# repos.yaml at its head, rows recorded in Postgres. It took a few minutes for 27 repos. Run it where a
+# dropped ssh session does not kill it:
 #   nohup scripts/first-index.sh > first-index.log 2>&1 &
 # GITHUB_TOKEN must be set in .env: without one GitHub allows 60 requests an hour and the run stops.
 # --without-token runs anyway. Safe to run again: files whose blob sha is already stored are skipped.

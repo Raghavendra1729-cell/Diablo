@@ -25,11 +25,6 @@ API_PATHS = ("health", "ready", "metrics")
 MAX_BODY_BYTES = 1024 * 1024
 
 
-def is_production() -> bool:
-    """docker-compose.prod.yml sets DIABLO_ENV=production. A laptop and the tests leave it unset."""
-    return os.getenv("DIABLO_ENV", "").strip().lower() == "production"
-
-
 async def apply_migrations(pool) -> None:
     """In production a failed migration stops the app (the container exits, deploy.sh sees it and rolls back),
     because running new code on an old schema is worse than not running. Elsewhere it is a warning, so the
@@ -39,7 +34,7 @@ async def apply_migrations(pool) -> None:
     try:
         await run_migrations(pool)
     except Exception as e:
-        if is_production():
+        if settings.production:
             logger.error("migrations failed, refusing to start: %s", e)
             raise
         logger.warning("could not run migrations, is Postgres up? %s", e)

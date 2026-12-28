@@ -206,9 +206,8 @@ async def reconcile(pool: AsyncConnectionPool) -> int:
     behind = 0
     async with pool.connection() as conn:
         for repo in enabled:
-            if _is_behind(repo, known.get(repo["full_name"].lower())) and not await jobs.has_open(
-                conn, repo["id"], ("queued",)
-            ):
+            behind_head = _is_behind(repo, known.get(repo["full_name"].lower()))
+            if behind_head and not await jobs.has_queued(conn, repo["id"]):
                 await jobs.enqueue(conn, repo["id"], "sweep")
                 behind += 1
     logger.info("reconcile: %d repos were behind", behind)

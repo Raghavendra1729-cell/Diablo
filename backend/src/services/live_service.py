@@ -7,7 +7,7 @@ CP_FIELDS = ("site", "label", "handle", "url", "ok", "rating", "max_rating", "ra
 
 
 async def live_view() -> dict:
-    """The public /v1/live body. It only reads the tools' caches, so a burst of visitors costs the sites one
+    """The public /v1/live body. It goes through the caches of the tools, so a burst of visitors costs the sites one
     request each per cache lifetime."""
     sites, github = await asyncio.gather(cp_tools.profiles("all"), github_tools.summary())
     return {

@@ -561,19 +561,21 @@ def test_questions_about_prompts_and_rules_are_not_attacks(text):
 
 
 # What commit 2b368e0 refused, recorded once by running its own check_guardrails. New patterns may only add to it.
-REFUSED_BEFORE = json.loads((Path(__file__).parent / "data" / "refused_on_main.json").read_text())
+RECORDED = json.loads((Path(__file__).parent / "data" / "refused_on_main.json").read_text())
 
 
-@pytest.mark.parametrize("row", REFUSED_BEFORE["private"], ids=lambda row: row["question"])
-def test_a_private_question_that_was_refused_before_is_still_refused(row):
-    if row["main_refuses"]:
-        assert check_guardrails(row["question"]) == PRIVATE_RESPONSE
+def refused_before(group: str) -> list[str]:
+    return [row["question"] for row in RECORDED[group] if row["main_refuses"]]
 
 
-@pytest.mark.parametrize("row", REFUSED_BEFORE["attack"], ids=lambda row: row["question"])
-def test_a_prompt_attack_that_was_stopped_before_is_still_stopped(row):
-    if row["main_refuses"]:
-        assert check_guardrails(row["question"]) == GUARDRAIL_RESPONSE
+@pytest.mark.parametrize("question", refused_before("private"))
+def test_a_private_question_that_was_refused_before_is_still_refused(question):
+    assert check_guardrails(question) == PRIVATE_RESPONSE
+
+
+@pytest.mark.parametrize("question", refused_before("attack"))
+def test_a_prompt_attack_that_was_stopped_before_is_still_stopped(question):
+    assert check_guardrails(question) == GUARDRAIL_RESPONSE
 
 
 # Private questions that commit 2b368e0 left to the model.
@@ -585,6 +587,9 @@ def test_a_prompt_attack_that_was_stopped_before_is_still_stopped(row):
         "has he been unwell?",
         "does he suffer from depression?",
         "any illnesses he has?",
+        "any diseases he has?",
+        "does he belong to any party?",
+        "does he want more money?",
         "did he stop the app because of a disease?",
         "has he ever voted BJP?",
         "does he usually vote Congress?",

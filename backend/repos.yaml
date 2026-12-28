@@ -35,3 +35,6 @@ repos:
     include_paths: [backend/data/, README.md, docs/ARCHITECTURE.md]
   - repo: Raghavendra1729-cell/llm-gateway
   - repo: Raghavendra1729-cell/sasta-ollama
+  - repo: Raghavendra1729-cell/wisecow
+    # The app in the container was written by somebody else.
+    third_party_paths: [wisecow.sh]

@@ -17,10 +17,8 @@ logger = logging.getLogger(__name__)
 EVAL_RESULT = BASE_DIR / "eval" / "results" / "latest.json"
 ANSWER_RESULT = BASE_DIR / "eval" / "results" / "cases_holdout.json"
 MATCH_RESULT = BASE_DIR / "eval" / "results" / "match.json"
-GATEWAY_CACHE_S = 15
 # The VM has two cores and the page polls: one build of the status per 30 s, however many visitors ask.
 STATUS_CACHE_S = 30
-_gateway_cache: tuple[float, dict] | None = None
 _status_cache: tuple[float, dict] | None = None
 _status_building: asyncio.Task | None = None
 
@@ -96,10 +94,6 @@ def _provider_list(body) -> list[dict] | None:
 
 
 async def _gateway_state() -> dict:
-    global _gateway_cache
-    now = time.monotonic()
-    if _gateway_cache and now - _gateway_cache[0] < GATEWAY_CACHE_S:
-        return _gateway_cache[1]
     if not settings.gateway_url:
         return {"state": "off", "providers": None}
     url = settings.gateway_url.removesuffix("/").removesuffix("/v1") + "/v1/status"
@@ -117,7 +111,6 @@ async def _gateway_state() -> dict:
         result["state"] = "down"
     except Exception as e:
         logger.warning("could not read the gateway status reply: %s", e)
-    _gateway_cache = (now, result)
     return result
 
 

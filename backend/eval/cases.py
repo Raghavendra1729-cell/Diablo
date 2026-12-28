@@ -105,7 +105,8 @@ def by_group(rows: list[dict], hit) -> dict[str, dict]:
     """The share of rows for which hit(row) is true: all of them, then each group."""
     groups = {"all": rows}
     for row in rows:
-        groups.setdefault(row["group"], []).append(row) if row["group"] != "all" else None
+        if row["group"] != "all":
+            groups.setdefault(row["group"], []).append(row)
     return {name: share(sum(map(bool, map(hit, mine))), len(mine)) for name, mine in groups.items()}
 
 
