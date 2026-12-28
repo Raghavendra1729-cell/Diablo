@@ -8,6 +8,7 @@ import App from '@/App'
 vi.mock('@/components/trace/TraceDrawer', () => Promise.reject(new TypeError('gone')))
 vi.mock('@/components/chat/Markdown', () => Promise.reject(new TypeError('gone')))
 vi.mock('@/pages/StatusPage', () => Promise.reject(new TypeError('gone')))
+vi.mock('@/pages/MatchPage', () => Promise.reject(new TypeError('gone')))
 
 afterEach(() => {
   cleanup()
@@ -32,8 +33,11 @@ it('keeps the chat when the files of the old build are gone', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close' }))
   expect(screen.queryByRole('dialog')).toBeNull()
 
-  fireEvent.click(screen.getByRole('link', { name: 'Metrics' }))
-  await screen.findByText('This part could not be loaded.')
+  for (const page of ['Job match', 'Metrics']) {
+    fireEvent.click(screen.getByRole('link', { name: page }))
+    await screen.findByRole('link', { name: page, current: 'page' })
+    await screen.findByText('This part could not be loaded.')
+  }
   expect(screen.getByRole('link', { name: 'Chat' })).toBeTruthy()
   expect(JSON.parse(sessionStorage.getItem('diablo.chat')!)).toHaveLength(2)
 })

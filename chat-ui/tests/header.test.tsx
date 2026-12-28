@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { Header } from '@/components/Header'
 
@@ -64,6 +64,22 @@ describe('Header', () => {
         <Header />
       </MemoryRouter>,
     )
-    expect(await screen.findByRole('link', { name: 'Diablo cannot be reached right now' })).toBeTruthy()
+    expect(await screen.findByRole('link', { name: 'Offline, Diablo cannot be reached right now' })).toBeTruthy()
+  })
+
+  it('has the three pages in order and marks the open one', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    render(
+      <MemoryRouter initialEntries={['/match']}>
+        <Header />
+      </MemoryRouter>,
+    )
+    const links = within(screen.getByRole('navigation', { name: 'Pages' })).getAllByRole('link')
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([
+      ['Chat', '/'],
+      ['Job match', '/match'],
+      ['Metrics', '/status'],
+    ])
+    expect(links.map((l) => l.getAttribute('aria-current'))).toEqual([null, 'page', null])
   })
 })

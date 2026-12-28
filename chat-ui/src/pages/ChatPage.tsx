@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router'
 import { Composer, COMPOSER_ID } from '@/components/chat/Composer'
 import { EmptyState } from '@/components/chat/EmptyState'
 import { AssistantMessage } from '@/components/chat/AssistantMessage'
 import { preloadMarkdown } from '@/components/chat/LazyMarkdown'
 import { UserMessage } from '@/components/chat/UserMessage'
 import { Sheet } from '@/components/Sheet'
-import { usePanel } from '@/components/panel/PanelContext'
 import { SidePanel } from '@/components/panel/SidePanel'
 import { LazyTraceDrawer } from '@/components/trace/LazyTraceDrawer'
 import { useChatStream } from '@/hooks/useChatStream'
@@ -18,16 +18,19 @@ import { announcementFor } from '@/lib/chatMessage'
 import { suggestionsFor } from '@/lib/suggestions'
 import { chatTitle } from '@/lib/titles'
 
-const footerButton = 'min-h-8 cursor-pointer rounded-control px-2 text-xs text-muted hover:text-ink first:-ml-2'
+const footerButton = 'min-h-8 cursor-pointer rounded-control px-2 text-xs text-muted hover:text-ink'
 
 export default function ChatPage() {
   const { messages, streaming, stage, send, retry, stop, reset } = useChatStream()
   const readiness = useReadiness()
   const status = useStatusReport()
-  const { open: panelOpen, setOpen: setPanelOpen } = usePanel()
+  const navigate = useNavigate()
+  const { state: routeState } = useLocation()
+  const carried = (routeState as { ask?: string } | null)?.ask
+  const [panelOpen, setPanelOpen] = useState(false)
   const [traceId, setTraceId] = useState<string | null>(null)
   const [away, setAway] = useState(false)
-  const scroller = useRef<HTMLElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
   const content = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const lastTop = useRef(0)
@@ -87,6 +90,16 @@ export default function ChatPage() {
     [send],
   )
 
+  // A question that another page brought along. The timer is for development, where React runs each effect twice.
+  useEffect(() => {
+    if (!carried) return
+    const timer = setTimeout(() => {
+      void navigate('/', { replace: true })
+      onSend(carried)
+    })
+    return () => clearTimeout(timer)
+  }, [carried, navigate, onSend])
+
   const onRetry = useCallback(() => {
     pinned.current = true
     void retry()
@@ -101,7 +114,7 @@ export default function ChatPage() {
   const asked = useMemo(() => messages.filter((m) => m.role === 'user').map((m) => m.content), [messages])
   const suggestions = useMemo(() => suggestionsFor({ booking: readiness.booking }), [readiness.booking])
   const nextQuestions = useMemo(
-    () => suggestionsFor({ booking: readiness.booking, asked }).slice(0, 3),
+    () => suggestionsFor({ booking: readiness.booking, asked }).filter((s) => !s.to).slice(0, 3),
     [readiness.booking, asked],
   )
   useDocumentTitle(chatTitle(asked[0]))
@@ -125,14 +138,14 @@ export default function ChatPage() {
   return (
     <>
       <div className="flex min-h-0 w-full flex-1">
-        <div className="relative flex min-w-0 flex-1 flex-col">
-          <main ref={scroller} onScroll={onScroll} className="relative flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
-            <h1 className="sr-only">Chat with Diablo</h1>
-            <div aria-live="polite" className="sr-only">
-              {announcement}
-            </div>
+        <main className="relative flex min-w-0 flex-1 flex-col">
+          <h1 className="sr-only">Chat with Diablo</h1>
+          <div aria-live="polite" className="sr-only">
+            {announcement}
+          </div>
+          <div ref={scroller} onScroll={onScroll} className="relative flex flex-1 flex-col overflow-y-auto overscroll-contain px-4 py-6 sm:px-6">
             {empty ? (
-              <EmptyState suggestions={wide ? undefined : suggestions} onAsk={onSend} repos={status.data?.index.repos} />
+              <EmptyState suggestions={wide ? [] : suggestions} onAsk={onSend} status={status.data} />
             ) : (
               <div ref={content} className="mx-auto w-full max-w-[720px] space-y-7 pb-4">
                 {messages.map((msg, i) =>
@@ -154,7 +167,7 @@ export default function ChatPage() {
                 )}
               </div>
             )}
-          </main>
+          </div>
           {away && !empty && (
             <button
               type="button"
@@ -171,8 +184,17 @@ export default function ChatPage() {
             unreachable={readiness.state === 'unreachable'}
             onSend={onSend}
             onStop={stop}
+            onJobText={(text) => void navigate('/match', { state: { text } })}
             actions={
               <>
+                <button
+                  type="button"
+                  onClick={() => setPanelOpen(true)}
+                  aria-label="Guide: what Diablo can do and example questions"
+                  className={`${footerButton} lg:hidden`}
+                >
+                  Guide
+                </button>
                 {!empty && (
                   <button type="button" onClick={newChat} className={footerButton}>
                     New chat
@@ -181,7 +203,7 @@ export default function ChatPage() {
               </>
             }
           />
-        </div>
+        </main>
 
         <aside aria-label="What Diablo can do" className="relative hidden lg:block lg:w-80 lg:shrink-0 lg:overflow-y-auto lg:border-l lg:border-line lg:bg-surface lg:p-5">
           {panel(true)}

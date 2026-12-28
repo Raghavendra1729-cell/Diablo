@@ -3,6 +3,9 @@ import type { SseFrame } from '@/lib/sse'
 import { frameData, postForEvents, toStreamError } from './stream'
 import type { HistoryItem, StreamEvent } from './types'
 
+// The server refuses a longer question (backend/src/schemas.py).
+export const MAX_QUESTION_CHARS = 2000
+
 function toStreamEvent(frame: SseFrame): StreamEvent | null {
   switch (frame.event) {
     case 'meta': {
