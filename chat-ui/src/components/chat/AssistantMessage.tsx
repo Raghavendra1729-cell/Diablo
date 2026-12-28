@@ -119,6 +119,14 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
     )
   }
 
+  if (state === 'stopped' && !msg.content) {
+    return (
+      <EndNote action={canRetry ? <RetryButton onRetry={onRetry} disabled={disabled} label="Ask again" /> : undefined}>
+        Stopped before the answer began.
+      </EndNote>
+    )
+  }
+
   const finished = state === 'done' || state === 'cutoff' || state === 'stopped'
   const booking = msg.ui?.type === 'booking' ? msg.ui : null
   const nonAnswer = isNonAnswer(msg)
@@ -137,6 +145,7 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
           <LazyMarkdown text={msg.content} />
         </div>
       )}
+      {state === 'done' && msg.note && <EndNote>{msg.note}</EndNote>}
       {state === 'cutoff' && (
         <EndNote action={canRetry ? <RetryButton onRetry={onRetry} disabled={disabled} /> : undefined}>
           {msg.note ?? 'The answer was cut off here.'}

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { STALL_MS, streamChat } from '@/api/chat'
+import { streamChat } from '@/api/chat'
 import { ApiError, StreamStalled } from '@/api/client'
+import { STALL_MS } from '@/api/stream'
 import type { StreamEvent } from '@/api/types'
 import { enc, frame, mockFetch, sseBody } from './helpers'
 

@@ -21,23 +21,13 @@ function isMessage(x: unknown): x is ChatMessage {
   )
 }
 
-// A reply that was still streaming when the page went away cannot be resumed.
-// Keep what arrived as a stopped answer, or drop an empty one and mark its question unanswered.
+// A reply that was still streaming when the page went away cannot be resumed. It comes back as stopped, with
+// whatever had arrived, so its question can be asked again.
 export function settle(messages: ChatMessage[]): ChatMessage[] {
-  const out: ChatMessage[] = []
-  for (const m of messages) {
-    if (m.state !== 'streaming') {
-      out.push(m)
-      continue
-    }
-    if (m.content) {
-      out.push({ ...m, state: 'stopped' })
-      continue
-    }
-    const prev = out[out.length - 1]
-    if (prev?.role === 'user') out[out.length - 1] = { ...prev, state: 'unanswered' }
-  }
-  return out
+  return messages.map((m, i) => {
+    if (m.state === 'streaming') return { ...m, state: 'stopped', retryText: messages[i - 1]?.content }
+    return messages[i + 1]?.state === 'streaming' ? { ...m, state: 'unanswered' } : m
+  })
 }
 
 export function loadChat(): ChatMessage[] {

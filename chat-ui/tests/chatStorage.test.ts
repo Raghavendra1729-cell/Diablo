@@ -25,8 +25,12 @@ describe('chatStorage', () => {
     expect(loadChat()).toEqual([])
   })
 
-  it('turns a reply cut short by a reload into a stopped answer, or drops an empty one', () => {
-    expect(settle([user(1), reply(2, 'half', 'streaming')])[1]?.state).toBe('stopped')
-    expect(settle([user(1), reply(2, '', 'streaming')])).toEqual([{ ...user(1), state: 'unanswered' }])
+  it.each(['half', ''])('turns a reply cut short by a reload into a stopped one that can be asked again (%j)', (text) => {
+    const chat = [user(1, 'first'), reply(2, 'a', 'done'), user(3, 'second'), reply(4, text, 'streaming')]
+    expect(settle(chat)).toEqual([
+      ...chat.slice(0, 2),
+      { ...user(3, 'second'), state: 'unanswered' },
+      { ...reply(4, text, 'stopped'), retryText: 'second' },
+    ])
   })
 })
