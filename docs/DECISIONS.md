@@ -249,7 +249,7 @@ The choices about the server itself, the free resources, Caddy and the monitorin
 ## Private matters are refused before the model
 
 - **Choice:** `check_guardrails` also refuses private matters before the model is called, with "That's not something I discuss about him." and a line on what Diablo can talk about.
-- **Rejected:** Exceptions for technical questions with a private word in them ("the health of a provider"). Every version also let some private questions through. Only a phrase like "third-party library" is left out of the check, because it has no word about a person in it.
+- **Rejected:** Exceptions for technical questions with a private word in them ("the health of a provider"). Every version also let some private questions through. So new patterns may only refuse more, and the prompt names the private matters too, for a question that no pattern catches.
 - **Which topics:** The patterns are word-boundary based, one named topic each in `PRIVATE_TOPICS`. Most need a reference to him (he, his, him, the candidate) anywhere in the message, in either order.
   - pay (salary, CTC, compensation, stipend, expected package, "how much does he earn / is he paid / should we pay him")
   - age and date of birth

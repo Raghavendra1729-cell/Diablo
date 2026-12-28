@@ -203,7 +203,7 @@ Five of the six misses were a live lookup that was wrong or not needed; in four 
 | Wrong | 3 | 1 | 3 | 2 |
 | Left to the model | 24 | 15 | 17 | 11 |
 
-The intervals before and after overlap. One of the two wrong holdout cases was new: "who committed last to ..." had lost its route. I fixed that afterwards, changed the private patterns once more (below) and measured both halves a second time. Tune stayed the same and the holdout has 66 right and 1 wrong. The extra one is that case, which I had seen by then, so 65 is the fairer number. The committed files are from the second measurement. The fixes have not been measured with the real model.
+The intervals before and after overlap. One of the two wrong holdout cases was new: "who committed last to ..." had lost its route. I fixed that afterwards, changed the private patterns twice more (below) and measured both halves again each time. Tune stayed the same and the holdout has 66 right and 1 wrong. The extra one is that case, which I had seen by then, so 65 is the fairer number. The committed files are from the last measurement. The fixes have not been measured with the real model.
 
 What these questions and a search for weak spots in the code found:
 
@@ -212,11 +212,10 @@ What these questions and a search for weak spots in the code found:
 - A booking that Cal.com confirmed without a meeting link was made, but the visitor got an error.
 - The visitor was asked to confirm a day that does not exist or is in the past.
 - "How does HostelHub let a student book a slot?" opened my calendar.
-- "Does he use any third-party library to support streaming?" was refused as a question about politics.
 
-**Known limit: some technical questions are refused as private.** A private word together with "he" or "his" is enough. Examples are "How does his gateway know the health of a provider?", "How did he diagnose the slow requests?", "How much faster does batching make his server?" and "ill be interviewing him tomorrow". The same questions without "he" or "his" are answered. I tried looser patterns, and they also let private questions through, such as "did he take medical leave in the project?". I took them back, because a refused technical question is the smaller mistake. `test_guardrails.py` keeps those private sentences.
+**Known limit: some technical questions are refused as private.** A private word together with "he" or "his" is enough. Examples are "How does his gateway know the health of a provider?", "How did he diagnose the slow requests?", "How much faster does batching make his server?", "Does he use any third-party library to support streaming?" and "ill be interviewing him tomorrow". The same questions without "he" or "his" are answered. I tried looser patterns, and they also let private questions through, such as "did he take medical leave in the project?". I took them back, because a refused technical question is the smaller mistake. The patterns from before are back word for word, and new ones are only added beside them. `tests/data/refused_on_main.json` holds 102 private questions and 22 prompt attacks with what version `2b368e0` did with each, and a test fails when one it refused gets through.
 
-When no pattern catches a private question, the model gets it. I asked the live site six of those on 28 December 2026 (allergies, hospital, stress, pay at Scaler, party, dating). Five got "I don't have that detail" and one got the off-topic reply.
+When no pattern catches a private question, the model gets it. I asked the live site six of those on 28 December 2026 (allergies, hospital, stress, pay at Scaler, party, dating). Five got "I don't have that detail" and one got the off-topic reply. After that I added a line to the prompt that says which matters are private; its effect on the real model is not measured.
 
 ### Questions from other people
 
