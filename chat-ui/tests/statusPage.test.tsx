@@ -3,13 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import StatusPage from '@/pages/StatusPage'
+import { AnswersSection } from '@/components/status/AnswersSection'
 import { ColumnChart } from '@/components/status/ColumnChart'
 import { FreshnessSection } from '@/components/status/FreshnessSection'
 import { Headline } from '@/components/status/Headline'
 import { HowItFits } from '@/components/status/HowItFits'
 import { LiveSection } from '@/components/status/LiveSection'
 import { ProvidersSection } from '@/components/status/ProvidersSection'
-import { QualitySection } from '@/components/status/QualitySection'
+import { SearchSection } from '@/components/status/SearchSection'
 import { secondColumns, SpeedSection } from '@/components/status/SpeedSection'
 import { ToolsSection } from '@/components/status/ToolsSection'
 import { dayColumns, UsageSection } from '@/components/status/UsageSection'
@@ -48,7 +49,15 @@ const full: ServiceStatus = {
   usage: { answers_24h: 22, answers_7d: 25, answers_total: 144 },
   history: { kept_days: 30, answers_by_day: days, answers_by_second: [4, 2, 5, 6, 1, 1, 0, 0, 1, 0, 2] },
   tools: { calls_7d: 11, ok_7d: 10, success_rate_7d: 0.909, by_tool: [{ name: 'check_availability', calls: 10, ok: 9 }, { name: 'list_my_repos', calls: 1, ok: 1 }] },
-  tool_eval: { run_at: '2026-12-16T19:24:32Z', git_sha: '721ac29', n: 26, tool_selection_accuracy: 1, live_fact_rate: 0.9, latency_p50_ms: 1611, latency_p95_ms: 2820 },
+  answer_eval: {
+    right: 72,
+    n: 78,
+    groups: { right_tool: { right: 12, n: 12 }, no_tool: { right: 8, n: 10 }, new_group: { right: 1, n: 2 } },
+    lookup_only: 4,
+    run_at: '2026-12-28T09:30:28Z',
+    server_version: '2b368e0',
+  },
+  match_eval: null,
   webhooks: { enabled: true, last_received_at: hoursAgo(2), received_7d: 34 },
 }
 
@@ -57,8 +66,8 @@ const figures = (container: HTMLElement) => [...container.querySelectorAll('dd.o
 describe('headline numbers', () => {
   it('shows the four numbers with what they are measured on', () => {
     const { container } = render(<Headline status={full} />)
-    expect(figures(container)).toEqual(['1.9 s', '144', '6.0 s', '0.72'])
-    for (const note of ['22 answers in 24 h', "last 30 days, Linga's own tests included", '33 pushes', '32 test questions, 15 Dec 2026']) {
+    expect(figures(container)).toEqual(['72 of 78', '1.9 s', '6.0 s', '144'])
+    for (const note of ["Linga's own questions, on the live site, 28 Dec 2026", '22 answers in 24 h', '33 pushes', "last 30 days, Linga's own tests included"]) {
       expect(container.textContent).toContain(note)
     }
   })
@@ -125,15 +134,40 @@ describe('sections', () => {
     expect(screen.queryByRole('list')).toBeNull()
   })
 
-  it('gives every test score with its sample size and date', () => {
-    const { container } = render(<QualitySection status={full} />)
+  it('leads the answer test with its result, and says when it ran, on what, and what right means', () => {
+    const { container } = render(<AnswersSection status={full} />)
+    expect(screen.getByText('72 of 78 test questions were answered right on the live site.')).toBeTruthy()
+    expect(container.textContent).toContain('One run on 28 Dec 2026, version 2b368e0.')
+    expect(container.textContent).toContain('None come from visitors.')
+    expect(container.textContent).toContain('Nobody graded how good the text is.')
+    expect(container.textContent).toContain('In 4 of the 6 misses the answer was right')
+    const href = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href')
+    expect(href(/How this is measured/)).toMatch(/docs\/TESTING\.md$/)
+    expect(href(/Every question/)).toMatch(/results\/cases_holdout\.json$/)
+  })
+
+  it('lists the answer test by kind of question, in the order of the file', () => {
+    const { container } = render(<AnswersSection status={full} />)
+    const rows = [...container.querySelectorAll('dl > div')].map((row) => row.textContent)
+    expect(rows).toEqual(['Needs a live lookup, such as his latest pushes12 of 12', 'Needs no live lookup8 of 10', 'new_group1 of 2'])
+  })
+
+  it('shows the job match test only when it was run', () => {
+    const { container, rerender } = render(<AnswersSection status={full} />)
+    expect(container.textContent).not.toContain('Job match')
+    rerender(<AnswersSection status={{ ...full, match_eval: { right: 30, n: 35, groups: {}, lookup_only: 0, run_at: '2026-12-29T09:00:00Z', server_version: 'abc1234' } }} />)
+    expect(screen.getByText('30 of 35')).toBeTruthy()
+    expect(container.textContent).toContain('One run on 29 Dec 2026, version abc1234.')
+  })
+
+  it('gives every search score with its sample size and date', () => {
+    const { container } = render(<SearchSection status={full} />)
     expect(screen.getByText('For 23 of 32 test questions, search finds a right source. Code is harder: 9 of 20.')).toBeTruthy()
     expect(screen.getByText('0.72')).toBeTruthy()
     expect(screen.getByText('0.45')).toBeTruthy()
     expect(container.textContent).toContain('32 questions, never used for tuning, 15 Dec 2026')
     expect(container.textContent).toContain('20 questions about code, 15 Dec 2026')
-    expect(container.textContent).toContain('26 questions, 16 Dec 2026')
-    expect(screen.getByRole('link', { name: /How these are measured/ }).getAttribute('href')).toMatch(/docs\/TESTING\.md$/)
+    expect(screen.getByRole('link', { name: /How this is measured/ }).getAttribute('href')).toMatch(/docs\/TESTING\.md$/)
   })
 
   it('names the providers and says which ones only serve the demo', () => {
@@ -150,13 +184,14 @@ describe('sections', () => {
         <SpeedSection status={bare} />
         <UsageSection status={bare} />
         <ToolsSection status={bare} />
-        <QualitySection status={bare} />
+        <AnswersSection status={bare} />
+        <SearchSection status={bare} />
         <FreshnessSection status={bare} index={null} />
         <ProvidersSection status={bare} />
       </>,
     )
     expect(screen.getAllByText(NOT_MEASURED).length).toBeGreaterThan(10)
-    expect(screen.getByText('No test run is stored yet.')).toBeTruthy()
+    expect(screen.getAllByText('No test run is stored yet.')).toHaveLength(2)
   })
 
   it('lists every repository, a failed one first and then the newest', () => {
@@ -235,6 +270,7 @@ describe('StatusPage', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'How it fits together',
+      'Answer quality',
       'Speed',
       'Usage and limits',
       'Live lookups',

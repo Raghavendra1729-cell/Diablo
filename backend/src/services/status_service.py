@@ -66,13 +66,15 @@ def _eval_result() -> dict | None:
 
 
 def _live_run(path: Path) -> dict | None:
-    """How many cases of a run on the live site were right, with its date and the version that ran."""
+    """How many cases of a run on the live site were right, in all and by group, with its date and its version."""
     try:
         data = json.loads(path.read_text())
-        passed = data["passed"]["all"]
+        counts = {name: {"right": group["hits"], "n": group["n"]} for name, group in data["passed"].items()}
+        # Misses of the answer test whose answer was right: they only ran a live lookup that was not needed.
+        lookup_only = sum(not c["passed"] and all(c["checks"].values()) for c in data.get("cases", []))
         run = {k: data[k] for k in ("run_at", "server_version")}
-        return {"right": passed["hits"], "n": passed["n"], **run}
-    except (OSError, ValueError, KeyError, TypeError):
+        return {**counts.pop("all"), "groups": counts, "lookup_only": lookup_only, **run}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
 

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { ExternalLink } from '@/components/ExternalLink'
+import { AnswersSection } from '@/components/status/AnswersSection'
 import { FreshnessSection } from '@/components/status/FreshnessSection'
 import { Headline } from '@/components/status/Headline'
 import { HowItFits } from '@/components/status/HowItFits'
 import { LiveSection } from '@/components/status/LiveSection'
 import { ProvidersSection } from '@/components/status/ProvidersSection'
-import { QualitySection } from '@/components/status/QualitySection'
+import { SearchSection } from '@/components/status/SearchSection'
 import { SpeedSection } from '@/components/status/SpeedSection'
 import { ToolsSection } from '@/components/status/ToolsSection'
 import { UsageSection } from '@/components/status/UsageSection'
@@ -45,7 +46,7 @@ export default function StatusPage() {
       <div className="mx-auto max-w-[960px] px-4 py-8 sm:px-6 sm:py-12">
         <h1 className="text-display font-bold tracking-[-0.04em] text-balance text-ink">
           How Diablo is doing.
-          <span className="block text-muted">Measured, not typed in.</span>
+          <span className="block text-muted">Refreshed every minute.</span>
         </h1>
         <p className="mt-4 max-w-[72ch] text-base text-pretty text-muted">Diablo is a chat and voice agent that answers questions about Linga's work, with sources.</p>
         <p className="mt-2 flex min-h-8 flex-wrap items-center gap-x-4 text-sm text-muted">
@@ -68,10 +69,11 @@ export default function StatusPage() {
         <HowItFits status={status.data} />
         {status.data && (
           <>
+            <AnswersSection status={status.data} />
             <SpeedSection status={status.data} />
             <UsageSection status={status.data} />
             <ToolsSection status={status.data} />
-            <QualitySection status={status.data} />
+            <SearchSection status={status.data} />
             <FreshnessSection status={status.data} index={index.data} />
             <ProvidersSection status={status.data} />
           </>

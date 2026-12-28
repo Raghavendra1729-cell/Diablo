@@ -160,15 +160,22 @@ export interface ServiceStatus {
     by_tool: { name: string; calls: number; ok: number }[]
   } | null
   webhooks?: { enabled: boolean; last_received_at: string | null; received_7d: number | null } | null
-  tool_eval?: null | {
-    run_at: string
-    git_sha: string
-    n: number
-    tool_selection_accuracy: number | null
-    live_fact_rate: number | null
-    latency_p50_ms: number | null
-    latency_p95_ms: number | null
-  }
+  // Test runs on the live site. Null while there is no result.
+  answer_eval?: LiveRun | null
+  match_eval?: LiveRun | null
+}
+
+interface Score {
+  right: number
+  n: number
+}
+
+export interface LiveRun extends Score {
+  groups: Record<string, Score>
+  // Misses whose answer was right, with a live lookup too many.
+  lookup_only: number
+  run_at: string
+  server_version: string
 }
 
 export interface LiveProfile {
