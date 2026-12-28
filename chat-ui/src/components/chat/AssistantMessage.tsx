@@ -3,15 +3,14 @@ import { Compass, Lock, SearchX, type LucideIcon } from 'lucide-react'
 import type { ReplyKind, Stage } from '@/api/types'
 import { isNonAnswer, stageText, type ChatMessage } from '@/lib/chatMessage'
 import type { Suggestion } from '@/lib/suggestions'
+import { FailureNotice } from '../notices/FailureNotice'
+import { RetryButton } from '../notices/RetryButton'
 import { BookingForm } from '../widgets/BookingForm'
 import { BookingReceipt } from '../widgets/BookingReceipt'
 import { ConfirmBooking } from '../widgets/ConfirmBooking'
 import { AnswerFacts } from './AnswerFacts'
-import { DirectLinks } from './DirectLinks'
 import { LazyMarkdown } from './LazyMarkdown'
-import { LimitNotice } from './LimitNotice'
 import { MessageActions } from './MessageActions'
-import { RetryButton } from './RetryButton'
 import { SourceList } from './SourceList'
 
 const NON_ANSWER: Record<Exclude<ReplyKind, 'answer'>, { label: string; icon: LucideIcon; note: string }> = {
@@ -104,19 +103,8 @@ export const AssistantMessage = memo(function AssistantMessage({ msg, stage, dis
   const { state } = msg
   const canRetry = latest && Boolean(msg.retryText)
 
-  if (state === 'notice' && msg.limit) {
-    return <LimitNotice limit={msg.limit} canRetry={canRetry} disabled={disabled} onRetry={onRetry} />
-  }
-
   if (state === 'notice' || state === 'error') {
-    const colours = state === 'notice' ? 'border-warn bg-warn-bg text-warn' : 'border-danger bg-danger-bg text-danger'
-    return (
-      <div className={`flex animate-receipt-in flex-col items-start gap-3 rounded-r-box border-l-[3px] px-4 py-3 text-sm ${colours}`}>
-        <p className="font-medium">{msg.content}</p>
-        {canRetry && <RetryButton onRetry={onRetry} disabled={disabled} />}
-        <DirectLinks />
-      </div>
-    )
+    return <FailureNotice failure={{ text: msg.content, limit: msg.limit }} canRetry={canRetry} disabled={disabled} onRetry={onRetry} />
   }
 
   if (state === 'stopped' && !msg.content) {

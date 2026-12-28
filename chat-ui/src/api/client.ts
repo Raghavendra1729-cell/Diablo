@@ -1,3 +1,5 @@
+import type { StreamError } from './types'
+
 export class ApiError extends Error {
   status: number
   retryAfter: number | null
@@ -9,6 +11,17 @@ export class ApiError extends Error {
     this.status = status
     this.retryAfter = retryAfter
     this.reason = reason
+  }
+}
+
+// The server ended a stream with an error event.
+export class StreamFailed extends Error {
+  error: StreamError
+
+  constructor(error: StreamError) {
+    super(error.message)
+    this.name = 'StreamFailed'
+    this.error = error
   }
 }
 

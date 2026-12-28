@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { rateLimitMessage, reportedFailure } from '@/lib/failures'
+import { StreamFailed } from '@/api/client'
+import { rateLimitMessage, reportedFailure, requestFailure } from '@/lib/failures'
 
 describe('rate limit message', () => {
   it('uses retry_after seconds', () => {
@@ -38,5 +39,14 @@ describe('gateway limit reasons', () => {
 
   it('speaks in minutes for long waits', () => {
     expect(rateLimitMessage(600, 'rate_limit_exceeded')).toBe('Too many requests. Try again in about 10 minutes.')
+  })
+})
+
+describe('a request that failed', () => {
+  it('uses what the server said in its error event', () => {
+    const error = { code: 'internal' as const, message: 'This took too long.', retryable: true, retry_after: null }
+    expect(requestFailure(new StreamFailed(error))).toEqual({ text: 'This took too long.' })
+    const busy = { ...error, code: 'model_busy' as const, retry_after: 20 }
+    expect(requestFailure(new StreamFailed(busy), 0).limit).toEqual({ reason: 'busy', until: 20_000 })
   })
 })

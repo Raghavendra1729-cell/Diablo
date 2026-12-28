@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { LimitNotice } from '@/components/chat/LimitNotice'
+import { LimitNotice } from '@/components/notices/LimitNotice'
 import { fmtWait, LIMIT_TEXT, LIMITS_NOTE, toLimit, type Limit } from '@/lib/limits'
 
 const NOW = Date.parse('2026-12-27T10:00:00Z')
@@ -19,38 +19,38 @@ afterEach(() => {
 const show = (limit: Limit, more: { canRetry?: boolean; onRetry?: () => void } = {}) =>
   render(<LimitNotice limit={limit} canRetry={more.canRetry ?? true} disabled={false} onRetry={more.onRetry ?? (() => {})} />)
 
-const askAgain = () => screen.getByRole('button', { name: 'Ask again' }) as HTMLButtonElement
+const tryAgain = () => screen.getByRole('button', { name: 'Try again' }) as HTMLButtonElement
 
 describe('LimitNotice', () => {
   it('counts down and lets the question be sent again only at the end', () => {
     const onRetry = vi.fn()
     const { container } = show({ reason: 'visitor', until: NOW + 5000 }, { onRetry })
-    expect(container.textContent).toContain('Ask again in 5 s')
-    expect(container.textContent).toContain('Your question above is kept.')
-    expect(askAgain().disabled).toBe(true)
+    expect(container.textContent).toContain('Try again in 5 s')
+    expect(container.textContent).toContain('Your text is kept.')
+    expect(tryAgain().disabled).toBe(true)
     act(() => void vi.advanceTimersByTime(3000))
-    expect(container.textContent).toContain('Ask again in 2 s')
+    expect(container.textContent).toContain('Try again in 2 s')
     act(() => void vi.advanceTimersByTime(2000))
-    expect(container.textContent).toContain('You can ask again now.')
-    fireEvent.click(askAgain())
+    expect(container.textContent).toContain('You can try again now.')
+    fireEvent.click(tryAgain())
     expect(onRetry).toHaveBeenCalledTimes(1)
     expect(vi.getTimerCount()).toBe(0)
   })
 
   it('is right after a reload or a sleeping tab, because it reads the clock', () => {
     show({ reason: 'visitor', until: NOW - 1000 })
-    expect(askAgain().disabled).toBe(false)
+    expect(tryAgain().disabled).toBe(false)
   })
 
   it('gives the hour for a long wait', () => {
     const { container } = show({ reason: 'budget', until: NOW + 14 * 3600_000 })
-    expect(container.textContent).toMatch(/Ask again in 14 h 0 min, at \d\d:\d\d your time/)
+    expect(container.textContent).toMatch(/Try again in 14 h 0 min, at \d\d:\d\d your time/)
   })
 
   it('names no time when the server gave none, and offers no button on an older reply', () => {
     const { container } = show({ reason: 'shared', until: null })
     expect(container.textContent).toContain('Wait a moment')
-    expect(askAgain().disabled).toBe(false)
+    expect(tryAgain().disabled).toBe(false)
     cleanup()
     show({ reason: 'shared', until: NOW + 5000 }, { canRetry: false })
     expect(screen.queryByRole('button')).toBeNull()

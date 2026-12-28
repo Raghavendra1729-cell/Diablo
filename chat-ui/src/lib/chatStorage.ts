@@ -1,14 +1,7 @@
 import type { ChatMessage } from '@/lib/chatMessage'
+import { readTab, writeTab } from '@/lib/tabStorage'
 
 const KEY = 'diablo.chat'
-
-function storage(): Storage | null {
-  try {
-    return window.sessionStorage
-  } catch {
-    return null
-  }
-}
 
 function isMessage(x: unknown): x is ChatMessage {
   if (x === null || typeof x !== 'object') return false
@@ -31,23 +24,10 @@ export function settle(messages: ChatMessage[]): ChatMessage[] {
 }
 
 export function loadChat(): ChatMessage[] {
-  const raw = storage()?.getItem(KEY)
-  if (!raw) return []
-  try {
-    const parsed: unknown = JSON.parse(raw)
-    return Array.isArray(parsed) && parsed.every(isMessage) ? settle(parsed) : []
-  } catch {
-    return []
-  }
+  const saved = readTab(KEY)
+  return Array.isArray(saved) && saved.every(isMessage) ? settle(saved) : []
 }
 
 export function saveChat(messages: ChatMessage[]): void {
-  const store = storage()
-  if (!store) return
-  try {
-    if (messages.length === 0) store.removeItem(KEY)
-    else store.setItem(KEY, JSON.stringify(messages))
-  } catch {
-    // Storage full or blocked: the chat still works, it just will not survive a reload.
-  }
+  writeTab(KEY, messages.length > 0 ? messages : null)
 }
