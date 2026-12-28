@@ -71,8 +71,9 @@ _RECENT = r"(?:latest|recent|recently|newest|new|last|lately)"
 _REPO_WORDS = r"(?:repos?|repositor(?:y|ies)|projects?|commit(?:s|ted)?|pushes|pushed|github)"
 _LATEST_REPOS = re.compile(rf"\b{_RECENT}\b.*\b{_REPO_WORDS}\b|\b{_REPO_WORDS}\b.*\b{_RECENT}\b", re.IGNORECASE)
 _ACTIVITY = re.compile(
-    r"\b(?:latest|recent|recently|newest|lately|commits?|activity|updated|updates?|changed|changes|pushed|"
-    r"work(?:ing|ed)\s+on|maintained|abandoned|last\b.*\b(?:push|update|change|touch|work|edit)(?:e?d)?)\b",
+    r"\b(?:latest|recent|recently|newest|lately|commit(?:s|ted)?|activity|updated|updates?|changed|changes|pushed|"
+    r"work(?:ing|ed)\s+on|maintained|abandoned|last\b.*\b(?:push|update|change|touch|work|edit)(?:e?d)?|"
+    r"(?:push|update|change|touch|work|edit)\s+last)\b",
     re.IGNORECASE,
 )
 # "How does it push updates?" asks about the code, not about what happened lately.

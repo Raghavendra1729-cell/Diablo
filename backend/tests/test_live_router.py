@@ -146,6 +146,8 @@ def test_a_question_about_how_an_app_works_is_not_live(question):
         ("ippudu em chestunnadu", "list_my_repos", {}),
         ("When was the gateway last updated?", "get_repo_activity", {"repo": "llm-gateway"}),
         ("What changed in the gateway lately?", "get_repo_activity", {"repo": "llm-gateway"}),
+        ("Who committed to Khaao last?", "get_repo_activity", {"repo": "Khaao"}),
+        ("What did he change last in Khaao?", "get_repo_activity", {"repo": "Khaao"}),
         ("Is Khaao still maintained?", "get_repo_activity", {"repo": "Khaao"}),
         ("when did he last touch sasta ollama", "get_repo_activity", {"repo": "sasta-ollama"}),
     ],
