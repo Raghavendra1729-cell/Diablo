@@ -39,7 +39,10 @@ def _joined(messages):
 
 
 def _texts():
-    out = {"match-read": _joined(read_messages("Hello")), "match-check": _joined(check_messages({"Hello": {1: "Hi"}}))}
+    out = {
+        "match-read": _joined(read_messages("Hello")),
+        "match-check": _joined(check_messages([("Hello", {1: "Hi"})])),
+    }
     for channel in ("web", "voice"):
         out[channel] = build_system_prompt(channel)
         out[f"{channel}-messages"] = _joined(build_messages(channel, [], "Hello", [], date(2026, 1, 2)))
