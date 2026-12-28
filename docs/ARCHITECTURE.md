@@ -4,38 +4,28 @@ How the app works, and where it runs. How a commit gets there is in [DEPLOYMENT.
 
 ## Picture
 
-Answering a question. The routes are thin: they call a service, and the service calls the part that knows how to talk to each outside system.
+Answering a question. The routes are thin: they call a service, and the service calls the part that knows how to talk to each outside system. The names on the arrows are these parts.
 
 ```mermaid
 flowchart LR
-  V["Visitor"] -->|"POST<br/>/v1/chat/stream"| S
-  C["Caller,<br/>via Vapi"] -->|"POST<br/>/chat/completions"| S
-  subgraph API["FastAPI container"]
-    S["routes and<br/>services"]
-    S --> RET["retriever and<br/>code reader"]
-    S --> LT["live router and<br/>live tools"]
-    S --> CAL["calendar tools"]
-    S --> LLM["llm client"]
-  end
-  RET --> Q[("Qdrant")]
-  LT -->|"cached"| CP["coding sites<br/>and GitHub"]
-  CAL -->|"cached"| CC["Cal.com"]
-  LLM --> GW["LLM gateway"]
-  LLM -.->|"gateway down and<br/>HF_TOKEN set"| HF["Hugging Face<br/>router"]
-  S -->|"traces"| PG[("Postgres")]
+  V["Visitor:<br/>/v1/chat/stream<br/>/v1/match/stream"] --> S
+  C["Caller, via Vapi:<br/>/chat/completions"] --> S
+  S["Diablo: routes<br/>and services"]
+  S -->|"retriever, code reader"| Q[("Qdrant")]
+  S -->|"live tools, cached"| CP["coding sites<br/>and GitHub"]
+  S -->|"calendar tools, cached"| CC["Cal.com"]
+  S -->|"traces, index dates"| PG[("Postgres")]
+  S -->|"llm client"| GW["LLM gateway"]
+  S -.->|"gateway down and<br/>HF_TOKEN set"| HF["Hugging Face<br/>router"]
 ```
 
 Keeping the index current. The webhook only queues a job, and the worker does the slow part in the same container.
 
 ```mermaid
-flowchart LR
-  GH["GitHub"] -->|"signed push<br/>webhook"| WH
-  subgraph API["FastAPI container"]
-    WH["webhook route"]
-    W["index worker<br/>loop"]
-  end
+flowchart TB
+  GH["GitHub"] -->|"signed push<br/>webhook"| WH["webhook route"]
   WH -->|"queue a job"| PG[("Postgres")]
-  PG -->|"claim a job"| W
+  PG -->|"claim a job"| W["index worker<br/>loop"]
   GH -->|"head, changes,<br/>files, repo list"| W
   W -->|"items"| Q[("Qdrant")]
 ```
@@ -44,8 +34,8 @@ flowchart LR
 
 | Part | Responsibility |
 |---|---|
-| `src/api/` | Routes: parse the request (Pydantic models), call a service, shape the response. Messages the visitor sees are in `errors.py` |
-| `src/services/` | The logic: `chat_service` (one question from start to end), `booking`, and one service each for webhook, admin, status, live and trace |
+| `src/api/` | Routes: parse the request (Pydantic models), call a service, shape the response. The error messages the visitor sees are in `errors.py` |
+| `src/services/` | The logic: `chat_service` (one question from start to end), `match_service` (one job description), `booking`, and one service each for webhook, admin, status, live and trace |
 | `src/retrieval/` | `retriever` (search and fusion), `query` (follow-ups), `code_reader` (which file and which lines), `citations` (which sources to list) |
 | `src/tools/` | `live_router` (spots live questions), the coding-site, GitHub and calendar tools, `tool_executor` |
 | `src/llm/` | `llm_client` (gateway first, direct fallback), `reply_stream` (holds back tool lines), `output_parser` |
@@ -74,37 +64,38 @@ flowchart TD
 For a question that does reach the model, this is the order of the calls and of the events the browser gets. The live tool and the search do not wait for each other, and saving the trace does not hold up the answer.
 
 ```mermaid
+%%{init: {"sequence": {"width": 120, "actorMargin": 20}}}%%
 sequenceDiagram
   participant B as Browser
   participant D as Diablo
   participant L as Live tool
   participant Q as Qdrant
   participant G as LLM gateway
-  participant P as Postgres
   B->>D: POST /v1/chat/stream
   D-->>B: meta, status retrieving
-  Note over D: guardrails, calendar check
-  par if the question needs live data
+  Note over D: guardrails,<br/>calendar check
+  par live data, if needed
     D->>L: run the tool
     L-->>D: LIVE DATA
-  and
+  and the search
     D->>Q: dense and BM25 search
-    Q-->>D: top 6
-    D->>Q: text of up to two files
-    Q-->>D: their text, cut to 80 lines
+    Q-->>D: best 12 of each
+    Note over D: fuse the lists,<br/>keep the top 6
+    D->>Q: read up to two files
+    Q-->>D: their text
   end
-  D->>P: when were these repos indexed
+  Note over D: index dates<br/>from Postgres
   D-->>B: status writing
   D->>G: context and question
   G-->>D: text
   D-->>B: token, many times
   opt the model wrote a TOOL line
-    D->>D: check it, run the tool
+    Note over D: check it,<br/>run the tool
     D->>G: tool result, last call
     G-->>D: text
     D-->>B: token, many times
   end
-  D-)P: trace, in the background
+  Note over D: save the trace,<br/>do not wait
   D-->>B: sources, then done
 ```
 
@@ -141,6 +132,19 @@ sequenceDiagram
 10. **Sources and done.** `sources` lists the chunks of the repos and files that the answer or the question names, not everything the model was given. `done` carries the final text, what kind of reply it was and the timings ([API.md](API.md#chat)).
 11. **Trace.** Timings, sources and tool calls are saved in the background, without any message text.
 
+## A job description, step by step
+
+`POST /v1/match/stream` checks a pasted job description against my files. It uses the search, the model client and the event stream of the chat.
+
+1. **Read.** The `small` model lists what the text asks for. For each point it gives one to three words to look for, and says whether files can show it. Up to 8 points are checked. Up to 5 others, such as years of experience or the place, are listed as things to ask me.
+2. **Search.** Each point goes through the same search as a question. The search always finds something, so a passage stays only when it is from my own files and has one of the words of the point in it. A point keeps up to 3 passages, and every passage gets a number.
+3. **Check.** The `main` model gets the points with their passages. It answers with a verdict, one reason and the numbers of the passages it used.
+4. **Keep what has a source.** The server drops every number that does not belong to the point. "Backed" or "partly" with no passage left becomes "No proof found", and so does a point the search found nothing for.
+
+That is two model calls, and one more when a reply is not the JSON it should be. The whole match has 60 seconds. When the visitor leaves, the model call stops.
+
+A match does not count as a chat answer. Its trace has the times and the files that were found, and nothing of the pasted text.
+
 ## Voice
 
 The phone line is experimental. It uses Vapi's custom LLM format.
@@ -167,7 +171,7 @@ The phone line is experimental. It uses Vapi's custom LLM format.
 |---|---|
 | Gateway | A direct call to the Hugging Face router, or an error with a clear reason (below) |
 | Postgres | Chat still answers, without traces. The webhook returns 500, status fields are null, `/ready` fails |
-| Qdrant | Answers go on without retrieved context, so live and calendar questions still work. `/ready` fails |
+| Qdrant | Answers go on without retrieved context, so live and calendar questions still work. The job match stops with an error, because without passages it would say that I have done nothing. `/ready` fails |
 | GitHub | Index jobs retry with growing pauses, and a rate limit waits until its reset time. Code questions use the text kept in the index |
 | A coding site | That site shows as unavailable, the others still answer, and the reply says it could not be fetched |
 | Cal.com | The calendar routes return 502 and the error body stays in the log. Without a key, 503 "Booking is unavailable right now." |
@@ -185,23 +189,23 @@ One free Oracle Cloud VM (arm64, 2 cores, 12 GB) runs both of my services with D
 - The Diablo project (`/srv/diablo`) has the app, Postgres and Qdrant.
 
 ```mermaid
-flowchart LR
-  U["Visitors"] -->|"HTTPS 443"| C
-  subgraph VM["Oracle Cloud VM, Docker Compose"]
-    subgraph G["gateway project"]
-      C["Caddy"] -->|"gateway host, and caddy:8081<br/>for Diablo"| GW["gateway"]
-      GW --> S1[("Postgres, Redis")]
-      M["Prometheus, Grafana,<br/>Loki, Alloy"]
-    end
-    subgraph D["diablo project"]
-      DB["diablo app"] --> PG2[("Postgres")]
-      DB --> Q[("Qdrant")]
-    end
-    C -->|"diablo host"| DB
-    DB -->|"model calls to caddy:8081"| C
-    M -.->|"metrics and logs"| DB
+flowchart TB
+  U["Visitors"] -->|"HTTPS"| C
+  subgraph D["diablo project"]
+    DB["diablo app"]
+    DB --> PG2[("Postgres")]
+    DB --> QD[("Qdrant")]
   end
-  GW -->|"HTTPS"| HF["Hugging Face router"]
+  subgraph G["gateway project"]
+    C["Caddy"]
+    C -->|"gateway host"| GW["gateway"]
+    C -->|"/grafana,<br/>one dashboard"| M["Monitoring stack"]
+    GW --> PG1[("Postgres")]
+    GW --> R[("Redis")]
+  end
+  C -->|"diablo host"| DB
+  DB -->|"model calls,<br/>through caddy:8081"| GW
+  GW -->|"HTTPS"| HF["Hugging Face<br/>router"]
 ```
 
 - **Request path.** Visitor, Caddy, Diablo, `caddy:8081`, gateway, Hugging Face router. Diablo reaches the gateway through a second Caddy listener that publishes no host port. That way the gateway only sees an `X-Forwarded-For` header that Caddy wrote, not one a container made up.

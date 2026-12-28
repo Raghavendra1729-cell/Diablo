@@ -24,24 +24,24 @@ The picture is in [ARCHITECTURE.md](ARCHITECTURE.md#where-it-runs). Backups, log
 
 ```mermaid
 flowchart TD
-  A["git push to main"] --> B["CI: tests, integration tests, retrieval eval,<br/>UI, config checks, Trivy scan of the repo"]
-  B -->|"anything fails"| X1["Nothing is pushed or deployed"]
-  B --> C["Image job on an arm64 runner:<br/>build once, Trivy scan of that image"]
+  A["git push to main"] --> B["CI: tests, search<br/>eval, UI, config<br/>checks, repo scan"]
+  B -->|"anything fails"| X1["Nothing is pushed<br/>or deployed"]
+  B --> C["Image job, arm64:<br/>build once, scan<br/>that image"]
   C -->|"build error or finding"| X1
-  C --> D["Push to ghcr.io, hand on the digest"]
-  D --> F["deploy.yml: ssh with the deploy key"]
-  F --> G["On the server: vm-deploy, then scripts/deploy.sh"]
-  G -->|"pull fails, or wrong or older commit"| X3["Refused, the running version is untouched"]
-  G --> H["Replace the app container, wait for health,<br/>check /ready and the version from inside"]
-  H -->|"fails"| R1["deploy.sh puts the old version back, the run is red"]
-  H --> I["The workflow checks the public URL for up to 2 minutes"]
-  I -->|"fails"| R2["The workflow rolls back over ssh, the run is red"]
+  C --> D["Push to ghcr.io,<br/>hand on the digest"]
+  D --> F["deploy.yml: ssh<br/>with the deploy key"]
+  F --> G["On the server:<br/>vm-deploy, then<br/>scripts/deploy.sh"]
+  G -->|"pull or dump fails,<br/>wrong or older commit"| X3["Refused, running<br/>version untouched"]
+  G --> H["Replace the app,<br/>wait for health,<br/>check the version"]
+  H -->|"fails"| R1["deploy.sh puts the<br/>old version back,<br/>the run is red"]
+  H --> I["The workflow asks<br/>the public URL for<br/>up to 2 minutes"]
+  I -->|"fails"| R2["The workflow rolls<br/>back over ssh,<br/>the run is red"]
   I --> J["Live"]
 ```
 
 1. **Checks**, in parallel (`.github/workflows/ci.yml`, also on pull requests).
    - `backend`: ruff and the unit tests. `integration`: tests with a real Postgres and Qdrant.
-   - `eval-gate`: indexes the pinned corpus and fails when search gets worse than the recorded run ([TESTING.md](TESTING.md#the-gate)).
+   - `eval-gate`: indexes the pinned corpus and fails when the search drops under its minimums ([TESTING.md](TESTING.md#the-gate)). It also runs the answer path once with the mock model.
    - `frontend`: lint, type check, tests and build of the chat UI.
    - `checks`: shellcheck, the tests of the deploy scripts, `docker compose config`, `promtool` on the alert rules, `caddy validate` on the site block, actionlint.
    - `trivy-repo`: dependencies, secrets and the Dockerfile.
@@ -73,7 +73,7 @@ While a deploy replaces the container, a request can fail for a few seconds. A p
 
 - **GitHub, `production` environment** (only for `main`): secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS` (the line from `ssh-keyscan -t ed25519 <host>`; compare its fingerprint with the Oracle console before saving), and the variable `PUBLIC_URL` (`https://diablo-raghav.duckdns.org`, no trailing slash). `DEPLOY_ENABLED` is a repository variable.
 - **On the server, `~/.ssh/authorized_keys`:** `restrict,command="/usr/local/bin/vm-deploy diablo" ssh-ed25519 ... gh-deploy-diablo`. `restrict` turns off port forwarding, a terminal and agent forwarding. The app name comes from this line, so the Diablo key cannot deploy the gateway.
-- **`/srv/diablo/.env`, mode 600,** has every application secret. `deploy.sh` stops if the mode is not 600 and never prints a value. No secret is in git or in the image: `.env.example` has empty values, and Trivy scans the repo for secrets on every push.
+- **`/srv/diablo/.env`, mode 600,** has every application secret. `deploy.sh` stops if the mode is not 600 and never prints a value. No secret is in git or in the image: `.env.example` has empty values, and Trivy scans the repo for secrets in every CI run.
 
 ## Settings
 
@@ -122,8 +122,9 @@ All the settings the app itself reads are in `backend/src/config.py`; `backend/.
 | `RETRIEVAL_TOP_K` | Chunks retrieved per question, 1 to 20 | 6 |
 | `DATABASE_URL` | Postgres | The Postgres container |
 | `ALLOWED_ORIGINS` | Other sites whose pages may call the API from a browser | Empty on the VM. Never `*` |
-| `GIT_SHA` | Version on the status page and in `diablo_build_info` | Baked into the image; `dev` otherwise |
-| `PORT`, `LOG_LEVEL` | Server port and log level | 8200 and INFO |
+| `GIT_SHA` | Version on the status page and in `diablo_build_info` | Baked into the image. `dev` in an image built without it, and the git commit when the app runs without Docker |
+| `LOG_LEVEL` | Log level | INFO |
+| `PORT` | Only for `python main.py`. The image always listens on 8200 | 8200 |
 | `WORKER_ENABLED`, `WORKER_POLL_S`, `INDEX_MAX_ATTEMPTS` | Index worker | true, 5 s, 5 |
 
 With `GATEWAY_URL` set empty, every model call goes to the direct provider, under the cap of `FALLBACK_MAX_PER_MINUTE`.
