@@ -17,18 +17,18 @@ export function Headline({ status }: { status: ServiceStatus | null }) {
   const answers = status?.usage?.answers_total ?? null
   const kept = status?.history?.kept_days
   const push = status?.index.push_to_searchable_s
-  const quality = status?.eval
+  const test = status?.answer_eval
   return (
     <dl className="mt-8 grid grid-cols-2 gap-x-5 gap-y-7 lg:grid-cols-4">
+      <Figure
+        value={test ? `${test.right} of ${test.n}` : DASH}
+        label="test questions right"
+        note={!status ? '' : test ? `Linga's own questions, on the live site, ${fmtDay(test.run_at)}` : 'not measured yet'}
+      />
       <Figure
         value={first === null ? DASH : fmtDuration(first)}
         label="to the first word"
         note={!status ? '' : first === null ? 'no answers in the last 24 h' : `median, ${plural(status.latency_ms.n, 'answer')} in 24 h`}
-      />
-      <Figure
-        value={answers === null ? DASH : String(answers)}
-        label="answers given"
-        note={!status ? '' : `${kept ? `last ${kept} days` : 'in the request log'}, Linga's own tests included`}
       />
       <Figure
         value={push?.p50 == null ? DASH : fmtSeconds(push.p50)}
@@ -36,9 +36,9 @@ export function Headline({ status }: { status: ServiceStatus | null }) {
         note={!push ? '' : push.p50 === null ? 'no pushes measured yet' : `median, ${plural(push.n, 'push', 'pushes')}`}
       />
       <Figure
-        value={quality ? quality.holdout_hit_rate.toFixed(2) : DASH}
-        label="search hit rate"
-        note={!status ? '' : quality ? `${quality.holdout_n} test questions, ${fmtDay(quality.run_at)}` : 'not measured yet'}
+        value={answers === null ? DASH : String(answers)}
+        label="answers given"
+        note={!status ? '' : `${kept ? `last ${kept} days` : 'in the request log'}, Linga's own tests included`}
       />
     </dl>
   )

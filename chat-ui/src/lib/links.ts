@@ -9,4 +9,5 @@ export const LINKS = {
   gatewayCode: `${GITHUB}/llm-gateway`,
   sastaCode: `${GITHUB}/sasta-ollama`,
   testingDoc: `${GITHUB}/Diablo/blob/main/docs/TESTING.md`,
+  answerResults: `${GITHUB}/Diablo/blob/main/backend/eval/results/cases_holdout.json`,
 } as const
