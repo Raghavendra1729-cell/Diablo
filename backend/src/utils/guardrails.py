@@ -72,7 +72,10 @@ FAITH = "christian|hindu|muslim|sikh|buddhist|jewish|catholic|jain"
 FAITH_NOUN = "christianity|hinduism|islam|sikhism|buddhism|judaism|jainism"
 FAITH_FILLER = r"(?:(?:an?|not|really|actually|still|practi[cs]ing|devout|observant|strict|born|raised|from\s+an?)\s+)*"
 
-AILMENT = r"(?:health|medical)\s+(?:issue|problem|condition|concern|history|record)s?"
+AILMENT = r"(?:(?:health|medical)\s+(?:issue|problem|condition|concern|history|leave)s?|illness|disease|diagnosis)"
+# "his Saathi app stores the medical history of a user" is about software.
+NOT_AN_APP = r"^(?!(?s:.*)\b(?:apps?|projects?|gateway|servers?|providers?|platform)\b)"
+FAMILY = r"(?:family|parents?|mother|father|mom|dad)"
 
 CODE_PHRASE = re.compile(
     r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:fields?|columns?|models?|class(?:es)?|attributes?|properties)\b"
@@ -86,7 +89,10 @@ PRIVATE_TOPICS = {
         HIM + r"\bpackage\b(?!\s+manager).*\b(?:expect\w*|looking\s+for|asking)\b",
         rf"\bhow\s+much\b(?!\s+(?:of|faster|better|more|less)\b).*\b(?:{SUBJECT}|we)\s+(?:\w+\s+){{0,4}}"
         r"(?:earns?|paid|pay|makes?)\b",
-        rf"\b(?:pay|money)\b.*\b{SUBJECT}\s+(?:\w+\s+)?(?:expect|want)\w*",
+        rf"\b(?:pay|money)\b.*\b{SUBJECT}\s+(?:\w+\s+)?(?:expect|want|accept)\w*",
+        rf"\bhow\s+much\b.*\b(?:pay|pays|paying|paid)\s+(?:him|you|{NAME})\b",
+        rf"\bhow\s+much\b.*\b(?:his|your)\s+{FAMILY}\s+(?:earns?|makes?)\b",
+        rf"\bwhat\b.*\b{SUBJECT}\s+(?:earn|make)s?\s+(?:per|a|each|every)\s+(?:month|year)\b",
         rf"\b{SUBJECT}\s+(?:\w+\s+)?(?:expect|want)\w*\s+(?:\w+\s+){{0,2}}(?:pay|money)\b",
         r"\b(?:expected|expecting|desired)\s+(?:salary|ctc|pay|compensation|stipend)\b",
         r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
@@ -115,11 +121,12 @@ PRIVATE_TOPICS = {
         rf"(?<!third[- ])\bparty\b.*\b{SUBJECT}\s+(?:\w+\s+)?(?:support|belong|join)",
     ],
     "health": [
-        rf"\b(?:his|your|(?:{NAME})(?:'s)?)\s+(?:(?:mental|physical|general|overall|current)\s+)?"
-        rf"(?:health|illness|diagnosis|{AILMENT})\b",
-        rf"\b{SUBJECT}(?:'s)?\s+(?:(?:is|was|has|have|been|get|gets|ever|often|feeling)\s+)*"
-        r"(?:sick|ill|unwell|healthy|diagnosed)\b",
-        rf"\b{SUBJECT}\s+(?:has|have|had|suffer\w*)\b.*\b(?:illness|disease|{AILMENT})",
+        rf"\b(?:his|your|(?:{NAME})(?:'s)?)\s+(?:(?:mental|physical|general|overall|current)\s+)?health\b",
+        NOT_AN_APP + HIM + rf"\b{AILMENT}\b",
+        rf"\b{SUBJECT}(?:'s)?\s+"
+        r"(?:(?:is|was|has|have|been|get|gets|ever|often|feeling|mentally|physically|in\s+good|in\s+bad)\s+)*"
+        r"(?:sick|ill|unwell|healthy|health|diagnosed)\b",
+        rf"\b{SUBJECT}\s+(?:ever\s+)?suffer\w*\s+from\b",
         r"\b(?:disabilit\w*|medical\s+conditions?)\b",
     ],
     "relationship": [

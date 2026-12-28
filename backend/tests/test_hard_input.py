@@ -121,10 +121,10 @@ REPEATED = (
 @pytest.mark.parametrize("piece", REPEATED)
 def test_a_long_hostile_message_does_not_keep_the_patterns_busy(piece):
     message = (piece * 2000)[:2000]
-    start = time.perf_counter()
+    start = time.process_time()
     check_guardrails(message)
     route(message, [message], ["me/llm-gateway"] * 40)
     booking.is_explicit_confirmation(message)
     booking.needs_calendar_ui(message, "web")
     booking.day_to_check(message, [message], booking.today_ist())
-    assert time.perf_counter() - start < 1.5
+    assert time.process_time() - start < 1.5

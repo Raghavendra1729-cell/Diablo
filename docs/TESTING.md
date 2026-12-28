@@ -203,7 +203,7 @@ Five of the six misses were a live lookup that was wrong or not needed; in four 
 | Wrong | 3 | 1 | 3 | 2 |
 | Left to the model | 24 | 15 | 17 | 11 |
 
-The intervals before and after overlap. One of the two wrong holdout cases was new: "who committed last to ..." had lost its route. I fixed that afterwards and did not measure the holdout again, so the table still counts it as wrong. The fixes have not been measured with the real model.
+The intervals before and after overlap. One of the two wrong holdout cases was new: "who committed last to ..." had lost its route. I fixed that afterwards, together with some private questions that the looser patterns had let through to the model. I did not measure the holdout again after that, so the table still counts the case as wrong. The fixes have not been measured with the real model.
 
 What these questions and a search for weak spots in the code found:
 
