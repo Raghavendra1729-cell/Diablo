@@ -181,6 +181,7 @@ def test_retrieval_markdown_shows_n_and_the_interval():
 
     md = retrieval.to_markdown(fake_result())
     assert "0.50 (0.15 to 0.85), MRR 0.40, n=4" in md
+    assert md.endswith("What I tried is in [experiments.md](../experiments.md).\n")
 
 
 def test_wilson_interval_for_8_of_10():
