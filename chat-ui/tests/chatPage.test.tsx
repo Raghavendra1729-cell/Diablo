@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import ChatPage from '@/pages/ChatPage'
+import { UNREACHABLE } from '@/lib/failures'
 import { frame, sseBody } from './helpers'
 
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  sessionStorage.clear()
 })
 
 describe('ChatPage live region', () => {
@@ -45,5 +47,26 @@ describe('ChatPage side panel', () => {
     await screen.findByText('He is building Diablo.')
     const call = fetchMock.mock.calls.find(([url]) => String(url).includes('/v1/chat/stream'))!
     expect(JSON.parse(String(call[1]?.body)).message).toBe('What is he building right now?')
+  })
+})
+
+describe('ChatPage when the server goes away', () => {
+  it('says so at the composer as soon as a question fails, not at the next check', async () => {
+    let up = true
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => {
+        if (!up) throw new TypeError('Failed to fetch')
+        return url === '/ready' ? new Response('{"ready": true}') : new Response('{}', { status: 500 })
+      }),
+    )
+    render(<ChatPage />, { wrapper: MemoryRouter })
+    const box = screen.getByLabelText('Message')
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/ready', expect.anything()))
+    up = false
+    fireEvent.change(box, { target: { value: 'What did he build?' } })
+    fireEvent.keyDown(box, { key: 'Enter' })
+    expect(await screen.findByText(UNREACHABLE, { selector: 'p' })).toBeTruthy()
+    expect(await screen.findByText(/^Diablo cannot be reached right now/)).toBeTruthy()
   })
 })
