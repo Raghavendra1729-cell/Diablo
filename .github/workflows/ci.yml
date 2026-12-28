@@ -229,7 +229,8 @@ jobs:
           docker tag diablo:ci "$repo:main"
           docker push "$repo:sha-$GITHUB_SHA"
           docker push "$repo:main"
-          image=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:sha-$GITHUB_SHA" | grep -m1 "^$repo@sha256:")
+          image=$(grep -m1 "^$repo@sha256:" \
+            < <(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$repo:sha-$GITHUB_SHA"))
           [[ "$image" =~ ^$repo@sha256:[0-9a-f]{64}$ ]] || { echo "no digest for the pushed image"; exit 1; }
           echo "image=$image" >> "$GITHUB_OUTPUT"
           echo "Pushed $image" >> "$GITHUB_STEP_SUMMARY"
