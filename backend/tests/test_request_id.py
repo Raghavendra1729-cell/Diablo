@@ -59,18 +59,30 @@ def test_a_failing_or_slow_probe_is_logged(path):
     assert worth_logging(path, 200, 1.5)
 
 
-def test_http_client_libraries_only_log_warnings():
+@pytest.fixture
+def set_up_logging():
     root = logging.getLogger()
     handlers, level, access = root.handlers, root.level, logging.getLogger("uvicorn.access").disabled
-    try:
-        setup_logging("INFO")
-        assert root.level == logging.INFO
-        for name in ("httpx", "httpcore"):
-            assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING
-    finally:
-        root.handlers = handlers
-        root.setLevel(level)
-        logging.getLogger("uvicorn.access").disabled = access
+    yield setup_logging
+    root.handlers = handlers
+    root.setLevel(level)
+    logging.getLogger("uvicorn.access").disabled = access
+
+
+def test_http_client_libraries_only_log_warnings(set_up_logging):
+    set_up_logging("INFO")
+    assert logging.getLogger().level == logging.INFO
+    for name in ("httpx", "httpcore", "openai"):
+        assert logging.getLogger(name).getEffectiveLevel() == logging.WARNING
+
+
+def test_the_log_at_debug_level_holds_no_text_of_a_visitor(client, model, set_up_logging, capsys):
+    model.says("ok")
+    set_up_logging("DEBUG")
+    client.post("/v1/chat/stream", json={"message": "secret question text"})
+    log = capsys.readouterr().err
+    assert '"level": "DEBUG"' in log
+    assert "secret question text" not in log
 
 
 def test_json_formatter_fields_and_extras():
