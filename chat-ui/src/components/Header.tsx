@@ -1,5 +1,4 @@
 import { Link, NavLink } from 'react-router'
-import { PanelRight } from 'lucide-react'
 import { useReadiness, type Readiness } from '@/hooks/useReadiness'
 
 const READINESS: Record<Readiness, { dot: string; label: string; ariaLabel: string }> = {
@@ -16,7 +15,7 @@ const READINESS: Record<Readiness, { dot: string; label: string; ariaLabel: stri
   unreachable: {
     dot: 'bg-danger',
     label: 'Offline',
-    ariaLabel: 'Diablo cannot be reached right now',
+    ariaLabel: 'Offline, Diablo cannot be reached right now',
   },
   checking: {
     dot: 'bg-muted',
@@ -30,7 +29,7 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? 'bg-ink text-paper' : 'text-muted hover:text-ink'
   }`
 
-export function Header({ onOpenPanel }: { onOpenPanel?: () => void }) {
+export function Header() {
   const { state } = useReadiness()
   const readiness = READINESS[state]
 
@@ -40,9 +39,9 @@ export function Header({ onOpenPanel }: { onOpenPanel?: () => void }) {
         <div className="flex items-center gap-3 min-w-0">
           <span className="flex shrink-0 items-center gap-2 self-center text-lg font-bold tracking-[-0.03em] text-ink">
             <span className="size-3 rounded-[3px] bg-accent" aria-hidden="true" />
-            Diablo
+            <span className="sr-only min-[375px]:not-sr-only">Diablo</span>
           </span>
-          <span className="hidden sm:inline text-sm text-muted truncate">
+          <span className="hidden md:inline text-sm text-muted truncate">
             answers about Linga's work
           </span>
         </div>
@@ -51,21 +50,13 @@ export function Header({ onOpenPanel }: { onOpenPanel?: () => void }) {
             <NavLink to="/" end className={navLinkClass}>
               Chat
             </NavLink>
+            <NavLink to="/match" className={navLinkClass}>
+              Job match
+            </NavLink>
             <NavLink to="/status" className={navLinkClass}>
               Metrics
             </NavLink>
           </nav>
-          {onOpenPanel && (
-            <button
-              type="button"
-              onClick={onOpenPanel}
-              aria-label="Open what Diablo can do and example questions"
-              className="flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 text-sm font-medium text-ink hover:border-accent lg:hidden"
-            >
-              <PanelRight className="hidden size-4 sm:block" aria-hidden="true" />
-              Guide
-            </button>
-          )}
           <Link
             to="/status"
             aria-label={readiness.ariaLabel}

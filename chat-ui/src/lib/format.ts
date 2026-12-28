@@ -15,6 +15,7 @@ export const NBSP = '\u00a0'
 
 export const fmtSeconds = (v: number | null) => (v === null ? NOT_MEASURED : `${v.toFixed(1)}${NBSP}s`)
 export const count = (v: number | null | undefined) => v ?? NOT_MEASURED
+export const fmtCount = (n: number) => n.toLocaleString('en-US')
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 
 // "26 Dec 2026". Days are UTC, like the backend counts them.

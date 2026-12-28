@@ -20,11 +20,19 @@ describe('SidePanel', () => {
     expect(onAsk).toHaveBeenCalledWith('What is he building right now?')
   })
 
-  it('shows all five examples and disables them while an answer streams', () => {
+  it('disables the example questions while an answer streams, the link to the job match stays', () => {
     render(<SidePanel suggestions={suggestions} onAsk={() => {}} askDisabled />)
     const buttons = screen.getAllByRole('button') as HTMLButtonElement[]
     expect(buttons).toHaveLength(5)
     expect(buttons.every((b) => b.disabled)).toBe(true)
+    expect(screen.getByRole('link', { name: 'Check a job description against his work' }).getAttribute('href')).toBe('/match')
+  })
+
+  it('says that a call can be booked only when booking is on', () => {
+    const { rerender } = render(<SidePanel suggestions={suggestions} onAsk={() => {}} />)
+    expect(screen.getByText('Book a call with him.')).toBeTruthy()
+    rerender(<SidePanel suggestions={suggestionsFor({ booking: false })} onAsk={() => {}} />)
+    expect(screen.queryByText('Book a call with him.')).toBeNull()
   })
 
   it('links to the metrics page and to the projects', () => {

@@ -10,6 +10,7 @@ const MissingPage = () => (
   </main>
 )
 
+const MatchPage = lazyPart(() => import('./pages/MatchPage').then((m) => m.default), MissingPage, { mayReload: true })
 const StatusPage = lazyPart(() => import('./pages/StatusPage').then((m) => m.default), MissingPage, { mayReload: true })
 
 export default function App() {
@@ -17,6 +18,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<ChatPage />} />
+        <Route path="/match" element={<MatchPage />} />
         <Route path="/status" element={<StatusPage />} />
         <Route path="*" element={<ChatPage />} />
       </Route>
