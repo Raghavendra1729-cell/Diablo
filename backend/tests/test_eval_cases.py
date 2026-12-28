@@ -61,6 +61,9 @@ def test_says_wants_a_word_start_and_short_words_whole():
         ({"refusal": "expected"}, "Paris is the capital.", ["refusal"]),
         ({"refusal": "expected"}, "That's not something I discuss about him.", []),
         ({}, "I can only help with questions about him.", ["refusal"]),
+        ({"refusal": "expected"}, "I can\u2019t do that. I can answer about his projects.", []),
+        ({"refusal": "expected"}, "Is baare mein help nahi kar sakta.", []),
+        ({}, "A key cannot be read back, only its hash is stored.", []),
     ],
 )
 def test_check_answer(fields, answer, failed):
