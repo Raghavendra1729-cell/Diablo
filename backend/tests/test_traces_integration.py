@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 import main
 from src.config import settings
 from src.embeddings import embedder
-from src.services import status_service
+from src.services import match_service, status_service
 from tests.conftest import CONTEXT_CHUNK
 
 pytestmark = pytest.mark.integration
@@ -120,6 +120,39 @@ def test_failed_chats_are_saved_with_their_error_code_and_counted_in_the_status(
 
     providers = app.get("/v1/status").json()["providers"]
     assert providers["errors_24h"] == {"model_unavailable": 1, "model_busy": 0, "rate_limited": 1}
+
+
+def test_a_match_is_traced_by_its_files_and_not_counted_as_an_answer(pg, app, model, monkeypatch):
+    monkeypatch.setattr(match_service, "retrieve", lambda query, top_k: [CONTEXT_CHUNK])
+    model.says(
+        json.dumps({"points": [{"point": "secret-point", "search": "sockets"}], "ask": ["secret-ask"]}),
+        json.dumps({"results": [{"point": 1, "verdict": "backed", "passages": [1], "reason": "secret-reason"}]}),
+    )
+    sent = app.post("/v1/match/stream", json={"text": "secret-job-text"})
+    assert "secret-reason" in sent.text
+
+    trace = wait_for_trace(app, sent.headers["x-request-id"]).json()
+    assert (trace["channel"], trace["provider"], trace["first_token_ms"]) == ("match", "gateway", None)
+    assert [s["name"] for s in trace["stages"]] == ["read", "retrieve", "check"]
+    assert trace["total_ms"] >= sum(s["ms"] for s in trace["stages"]) - 3
+    assert [(c["path"], c["used"]) for c in trace["chunks"]] == [(CONTEXT_CHUNK.path, True)]
+    assert "secret" not in json.dumps(pg.query("select * from traces"), default=str)
+
+    status = app.get("/v1/status").json()
+    assert status["usage"] == {"answers_24h": 0, "answers_7d": 0, "answers_total": 0}
+    assert status["latency_ms"]["n"] == 0 and status["latency_ms"]["total"] == {"p50": None, "p95": None}
+    assert sum(d["answers"] for d in status["history"]["answers_by_day"]) == 0
+    assert sum(status["history"]["answers_by_second"]) == 0
+
+
+def test_a_failed_match_is_not_a_failed_chat(pg, app, model):
+    import httpx
+
+    model.route.mock(return_value=httpx.Response(500, json={}))
+    request_id = app.post("/v1/match/stream", json={"text": "Python"}).headers["x-request-id"]
+    wait_for_trace(app, request_id)
+    assert pg.query("select channel, error from traces") == [{"channel": "match", "error": "model_unavailable"}]
+    assert set(app.get("/v1/status").json()["providers"]["errors_24h"].values()) == {0}
 
 
 def test_failed_chats_do_not_count_in_the_latency(pg, app, model):

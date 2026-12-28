@@ -7,6 +7,7 @@ from src.llm.schemas import TIME_PATTERN, DATE_PATTERN, StrictModel
 
 MAX_QUESTION_CHARS = 2000
 MAX_ANSWER_CHARS = 12000
+MAX_JOB_CHARS = 8000
 
 
 class Message(StrictModel):
@@ -24,6 +25,10 @@ class ChatRequest(StrictModel):
     message: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     history: list[Message] = Field(default_factory=list, max_length=20)
     channel: Literal["voice", "web"] = "web"
+
+
+class MatchRequest(StrictModel):
+    text: str = Field(min_length=1, max_length=MAX_JOB_CHARS)
 
 
 class CalendarUI(StrictModel):

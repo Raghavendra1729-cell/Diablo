@@ -9,6 +9,8 @@ from openai import AsyncOpenAI
 import mock_llm
 from src.llm import llm_client
 from src.llm.llm_client import CallContext, complete_chat, stream_chat
+from src.services import match_service
+from tests.conftest import CONTEXT_CHUNK
 
 CONTEXT = (
     "Today is 2026-12-14 (IST).\n\n"
@@ -72,6 +74,22 @@ def test_small_echoes_the_last_user_message_in_word_sized_deltas(monkeypatch, mo
 
     deltas = asyncio.run(collect())
     assert deltas == ["john ", "at ", "example ", "dot ", "com"]
+
+
+def test_a_whole_match_runs_on_the_mock(monkeypatch, mock_app, ctx):
+    monkeypatch.setitem(llm_client._clients, "gateway", openai_client(mock_app))
+    monkeypatch.setattr(match_service, "retrieve", lambda query, top_k: [CONTEXT_CHUNK])
+
+    async def run(text):
+        async def on_stage(stage):
+            pass
+
+        return await match_service.match(text, ctx, on_stage)
+
+    job = asyncio.run(run("We are hiring.\n- HTTP servers in C++\n- Salesforce\n- 3 years of experience"))
+    assert [(p.text, p.verdict) for p in job.points] == [("HTTP servers in C++", "backed"), ("Salesforce", "none")]
+    assert job.ask == ["3 years of experience"]
+    assert asyncio.run(run("A recipe for lemon cake.")).message == match_service.NOT_A_JOB
 
 
 def test_non_stream_requests_are_supported_by_the_mock(mock_app):

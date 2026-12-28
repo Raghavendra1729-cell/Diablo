@@ -7,6 +7,7 @@ MAX_SYMBOLS = 40
 MAX_DEPENDENCIES = 30
 MAX_NOTABLE = 12
 MAX_TOP_LEVEL = 20
+NOT_HIS = "It is not his own project."
 
 LANGUAGES = {
     ".py": "Python",
@@ -235,7 +236,7 @@ def _intro(short_repo: str, is_fork: bool, own_work: bool) -> str:
         return f"Repository {short_repo}, one of his own projects."
     if own_work:
         return f"Repository {short_repo}, a fork of another repository that he also worked on as his own project."
-    return f"Repository {short_repo}, a fork of someone else's repository that he keeps on his GitHub. It is not his own project."
+    return f"Repository {short_repo}, a fork of someone else's repository that he keeps on his GitHub. {NOT_HIS}"
 
 
 def repo_card_text(

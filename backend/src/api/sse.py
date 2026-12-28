@@ -6,7 +6,14 @@ from typing import Awaitable, Callable
 
 from fastapi.responses import StreamingResponse
 
-from src.api.errors import INTERNAL_ERROR, MODEL_UNAVAILABLE, error_code, model_busy_message, rate_limit_message
+from src.api.errors import (
+    INTERNAL_ERROR,
+    MATCH_ERRORS,
+    MODEL_UNAVAILABLE,
+    error_code,
+    model_busy_message,
+    rate_limit_message,
+)
 from src.llm.llm_client import CallContext, ModelBusy, ModelUnavailable, RateLimited
 
 logger = logging.getLogger(__name__)
@@ -36,6 +43,8 @@ def _error_event(code: str, error: Exception) -> dict:
         }
     if isinstance(error, ModelUnavailable):
         return {"code": code, "message": MODEL_UNAVAILABLE, "retryable": True, "retry_after": None}
+    if code in MATCH_ERRORS:
+        return {"code": code, "message": MATCH_ERRORS[code], "retryable": True, "retry_after": None}
     return {"code": code, "message": INTERNAL_ERROR, "retryable": False, "retry_after": None}
 
 

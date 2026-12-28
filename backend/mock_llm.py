@@ -13,6 +13,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 app = FastAPI(title="Mock model")
 
 NO_INFO = "I do not have that information in my data."
+# Lines of a job description with one of these are things to ask him.
+_ASK = re.compile(r"\d|\b(?:years?|office|remote|on site|notice|salary|visa)\b", re.IGNORECASE)
 
 
 def _last_user_text(messages: list[dict]) -> str:
@@ -35,10 +37,43 @@ def _context_answer(question: str) -> str:
     return " ".join(sentences[:2])
 
 
+def _block(tag: str, text: str) -> str:
+    found = re.search(rf"<{tag}>\n(.*?)\n</{tag}>", text, re.DOTALL)
+    return found.group(1) if found else ""
+
+
+def _key_words(text: str) -> list[str]:
+    return re.findall(r"[A-Z][\w.+#-]*|\w{5,}", text)
+
+
+def _job_points(job_text: str) -> str:
+    """The lists in a job description: one point for each item. Without a list it is not a job description."""
+    items = [line[2:].strip() for line in job_text.splitlines() if line[:2] in ("- ", "* ")]
+    points = [{"point": item, "words": _key_words(item)} for item in items if not _ASK.search(item)]
+    return json.dumps({"points": points[:8], "ask": [item for item in items if _ASK.search(item)][:5]})
+
+
+def _verdicts(points: str) -> str:
+    """A point is backed by the passages that have one of its words."""
+    results = []
+    for n, part in enumerate(re.split(r"^Point \d+: ", points, flags=re.MULTILINE)[1:], start=1):
+        point, _, found = part.partition("\n")
+        words = _key_words(point)
+        passages = re.findall(r"^Passage (\d+) (.*?)(?=^Passage \d+ |\Z)", found, flags=re.MULTILINE | re.DOTALL)
+        proof = [int(number) for number, text in passages if any(w.lower() in text.lower() for w in words)]
+        reason = f"The passages {'name' if proof else 'do not name'} {' or '.join(words)}."
+        verdict = "backed" if proof else "none"
+        results.append({"point": n, "reason": reason, "passages": proof, "verdict": verdict})
+    return json.dumps({"results": results})
+
+
 def _reply(model: str, messages: list[dict]) -> str:
-    if model == "small":
-        return _last_user_text(messages)
-    return _context_answer(_last_user_text(messages))
+    text = _last_user_text(messages)
+    if "<job_text>" in text:
+        return _job_points(_block("job_text", text))
+    if "<points>" in text:
+        return _verdicts(_block("points", text))
+    return text if model == "small" else _context_answer(text)
 
 
 def _words(text: str) -> list[str]:
