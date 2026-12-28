@@ -1,4 +1,4 @@
-import { ApiError, StreamStalled } from '@/api/client'
+import { ApiError, StreamFailed, StreamStalled } from '@/api/client'
 import type { StreamError } from '@/api/types'
 import { toLimit, type Limit } from '@/lib/limits'
 
@@ -45,8 +45,8 @@ export function reportedFailure(error: StreamError, now: number = Date.now()): F
   return { text }
 }
 
-// The request itself failed.
 export function requestFailure(err: unknown, now: number = Date.now()): Failure {
+  if (err instanceof StreamFailed) return reportedFailure(err.error, now)
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return { text: OFFLINE }
   if (err instanceof TypeError || err instanceof StreamStalled) return { text: UNREACHABLE }
   if (err instanceof ApiError && err.status === 429) {
