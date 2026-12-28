@@ -43,8 +43,8 @@ function Ask({ items, booking }: { items: string[]; booking: boolean }) {
       </h2>
       <p className="mt-0.5 text-sm text-muted">Files cannot show them.</p>
       <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink marker:text-muted">
-        {items.map((item) => (
-          <li key={item}>{item}</li>
+        {items.map((item, i) => (
+          <li key={`${i}-${item}`}>{item}</li>
         ))}
       </ul>
       <p className="mt-3 text-sm">
@@ -87,8 +87,8 @@ export function MatchReport({ result, booking }: { result: MatchResult; booking:
       </div>
       <p className="mt-3 mb-5 max-w-[72ch] text-sm text-muted">{WRITTEN_BY_A_MODEL}</p>
       <ul aria-label="Points of the job description">
-        {result.points.map((point) => (
-          <Point key={point.point} point={point} />
+        {result.points.map((point, i) => (
+          <Point key={`${i}-${point.point}`} point={point} />
         ))}
       </ul>
       {result.ask.length > 0 && <Ask items={result.ask} booking={booking} />}

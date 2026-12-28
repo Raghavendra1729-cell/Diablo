@@ -81,8 +81,9 @@ def record_error(ctx: CallContext, code: str) -> None:
 
 def record_match(ctx: CallContext, outcome: MatchOutcome) -> None:
     """A trace only: the counters and histograms above are about chat answers."""
+    given = [chunk for point in outcome.points for chunk in point.passages.values()]
     cited = sources_for([chunk for point in outcome.points for chunk in point.proof])
-    _in_background(_save(ctx, outcome.timings, _chunks(outcome.passages, cited), [], None))
+    _in_background(_save(ctx, outcome.timings, _chunks(given, cited), [], None))
 
 
 def record_match_error(ctx: CallContext, code: str) -> None:
