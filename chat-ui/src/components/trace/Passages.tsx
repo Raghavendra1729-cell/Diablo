@@ -27,7 +27,7 @@ function Passage({ chunk: c }: { chunk: TraceChunk }) {
       <p className="text-xs text-muted">
         {facts.join(', ')}
         {c.used && facts.length > 0 && ', '}
-        {c.used && <span className="font-medium text-accent">cited</span>}
+        {c.used && <span className="font-medium text-accent">listed</span>}
       </p>
     </li>
   )
@@ -39,7 +39,7 @@ export function Passages({ chunks }: { chunks: TraceChunk[] }) {
   const complete = chunks.some((c) => c.used !== undefined)
   return (
     <section>
-      <h3 className="mb-1 text-sm font-semibold text-ink">What the search found</h3>
+      <h3 className="mb-1 text-sm font-semibold text-ink">What the model was given</h3>
       {chunks.length === 0 ? (
         <p className="text-muted">Either no search was needed for this answer, or it found nothing.</p>
       ) : (
@@ -48,7 +48,7 @@ export function Passages({ chunks }: { chunks: TraceChunk[] }) {
             Hybrid search: one search by meaning and one by exact words, and what ranks high in both comes first.
           </p>
           <p className="mb-3 text-xs text-muted">
-            {complete && `The model read ${plural(chunks.length, 'passage')}; ${used} ${used === 1 ? 'is' : 'are'} cited under the answer. `}
+            {complete && `The model read ${plural(chunks.length, 'passage')}; ${used} ${used === 1 ? 'is' : 'are'} listed under the answer. `}
             The score only ranks passages within one search and does not say how sure the answer is. Some code files come from a second search, by words
             alone, and their scores have another scale.
           </p>

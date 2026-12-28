@@ -1,7 +1,7 @@
 export type SourceKind = 'profile' | 'doc' | 'repo_card' | 'file_card' | 'code'
 export type SourceOrigin = 'own' | 'third_party'
 
-// Mirrors backend/src/api/schemas.py. Keep the two in step by hand.
+// As backend/src/retrieval/citations.py builds it. Keep the two in step by hand.
 export interface Source {
   repo: string
   path: string
