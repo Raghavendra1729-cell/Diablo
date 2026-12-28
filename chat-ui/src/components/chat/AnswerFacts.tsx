@@ -13,9 +13,9 @@ interface Props {
 const Num = ({ children }: { children: ReactNode }) => <span className="font-mono text-ink [word-spacing:-0.3em]">{children}</span>
 
 function searchFact(repos: number | null, sources: number): string | null {
-  const cited = sources > 0 ? `cited ${plural(sources, 'source')}` : null
-  if (repos === null) return cited
-  return [`searched ${plural(repos, 'repo')}`, cited].filter(Boolean).join(', ')
+  const listed = sources > 0 ? `listed ${plural(sources, 'source')}` : null
+  if (repos === null) return listed
+  return [`searched ${plural(repos, 'repo')}`, listed].filter(Boolean).join(', ')
 }
 
 // One quiet line under an answer: what was searched and how long it took. Every part comes from the done event of

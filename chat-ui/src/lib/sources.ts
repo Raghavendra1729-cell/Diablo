@@ -38,5 +38,5 @@ export function splitPath(path: string): { dir: string; name: string } {
   return cut < 0 ? { dir: '', name: path } : { dir: path.slice(0, cut + 1), name: path.slice(cut + 1) }
 }
 
-// My notes are read from the checkout and carry "HEAD", which says nothing to a visitor.
+// A file read from a checkout carries "HEAD" as its commit, which says nothing to a visitor.
 export const commitLabel = (sha: string) => (/^[0-9a-f]{7,40}$/i.test(sha) ? sha.slice(0, 7) : null)

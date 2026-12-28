@@ -16,7 +16,7 @@ export function SourceList({ sources }: { sources?: Source[] }) {
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
       <h2 id={headingId} className="flex items-baseline gap-2 text-sm">
         <span className="font-semibold text-ink">Sources</span>
-        <span className="text-xs tabular-nums text-muted">{sorted.length} cited, open on GitHub</span>
+        <span className="text-xs tabular-nums text-muted">{sorted.length} listed, open on GitHub</span>
       </h2>
       <SourceRows sources={shown} />
       {hidden > 0 && (
