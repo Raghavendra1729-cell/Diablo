@@ -183,7 +183,7 @@ def _live_route(req: ChatRequest, question: str, repos: list[str]) -> live_route
     if _is_recap(req, question):
         return None
     users = [m.content for m in req.history if m.role == "user"]
-    found = live_router.route(req.message.strip(), users[-1] if users else None, repos)
+    found = live_router.route(req.message.strip(), users, repos)
     allowed = {t.name for t in available_tools(req.channel)}
     return found if found and found.tool in allowed else None
 
@@ -331,7 +331,7 @@ async def _book(
         _bookings.add(task)
         task.add_done_callback(_bookings.discard)
         reply = await asyncio.shield(task)
-    else:
+    elif not (reply := booking.cannot_book(call, ctx.channel)):
         ui = {"type": "confirm"} if ctx.channel == "web" else None
         reply = ChatResponse(response=booking.ask_to_confirm(call, ctx.visitor_id), ui=ui)
     speaker.next_turn()

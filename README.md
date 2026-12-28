@@ -24,7 +24,7 @@ Under each answer, "How this was answered" shows the time of every step and ever
 | What | Result | Measured |
 |---|---|---|
 | Search finds a right source in the top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.50 | [Retrieval eval](docs/TESTING.md#retrieval-eval), 15 December 2026 |
-| Live tools | the right tool, or no tool, for 26 of 26 questions; the live number in 9 of 10 answers; p50 1.6 s per answer | [Live tools](docs/TESTING.md#live-tools), on the live site, my own questions |
+| Tools and answers | 72 of 78 held-out questions passed every check (0.92, 95% interval 0.84 to 0.96), the right tool or no tool for 73 of 78; p50 1.7 s per answer | [Tools and answers](docs/TESTING.md#tools-and-answers-196-questions), one run on the live site, 28 December 2026; no questions from other people yet |
 | A push is searchable | p50 5.8 s, p95 37.3 s over five real pushes | [Push to searchable](docs/TESTING.md#push-to-searchable) |
 | Finding the sources for a new question, live | median 0.48 s before and 0.07 s after I kept the text of source files in the index, 4 and 8 questions | [Speed of an answer](docs/TESTING.md#speed-of-an-answer) |
 | First paint on a simulated phone | 2.94 s before and 1.10 s after I split and compressed the page; 512 to 177 KB | [Page load](docs/TESTING.md#page-load), median of 5, localhost |

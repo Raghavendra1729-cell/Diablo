@@ -310,6 +310,29 @@ def test_repo_activity_of_a_repo_that_is_not_his_is_refused_without_a_call(gh):
     assert gh.calls.call_count == 1  # only the repo list, never a per-repo call
 
 
+def test_repo_activity_takes_the_words_a_visitor_uses_for_a_repo(http_mock):
+    names = (
+        "llm-gateway",
+        "Multithreaded-Http-Server",
+        "sasta-ollama",
+        "Portfolio",
+        "Old-Portfolio",
+        "Saathi-App",
+        "Menu-App",
+    )
+    listed = {"repos": [{"name": n} for n in names]}
+    for asked, name in {
+        "gateway": "llm-gateway",
+        "LLM Gateway": "llm-gateway",
+        "http server": "Multithreaded-Http-Server",
+        "sasta ollama": "sasta-ollama",
+        "portfolio": "Portfolio",
+    }.items():
+        assert github_tools._known_repo(listed, asked)["name"] == name
+    for asked in ("app", "server gateway", "o", "", "-", "someone/llm-gateway"):
+        assert github_tools._known_repo(listed, asked) is None
+
+
 def test_repo_activity_for_a_known_repo_in_any_case(gh):
     gh.get(f"{GH}/repos/{OWNER}/Newest/commits").respond(
         json=[{"commit": {"message": "Add live tools\n\nlong body", "author": {"date": "2026-12-16T09:00:00Z"}}}]

@@ -23,7 +23,7 @@ The handles and the GitHub owner come from settings (`CODEFORCES_HANDLE` and so 
 
 ## When the bot calls them
 
-1. **The router first.** A small router on the server (`src/tools/live_router.py`) looks at the question and the one before it. It looks for ratings, contests, submissions or problems solved, what I am building now, or the recent activity of a repo it can name. If it finds one, the server runs the tool itself and puts the result first in the context as LIVE DATA.
+1. **The router first.** A small router on the server (`src/tools/live_router.py`) looks at the question and, for a short follow-up, at the ones before it. It repairs small typos in the words it knows. It looks for ratings, contests, submissions or problems solved, what I am building now, or the recent activity of a repo it can name. If it finds one, the server runs the tool itself and puts the result first in the context as LIVE DATA.
 2. **The model second.** The model can still call a tool itself when the router missed the question.
 
 The prompt says live numbers come only from LIVE DATA. If a source could not be read, the bot says `I couldn't fetch <site> right now` and gives no number.

@@ -160,6 +160,8 @@ sequenceDiagram
 ```
 
 - **What has to match.** The previous assistant turn is Diablo's confirmation for exactly that slot, name and email. The server itself asked this visitor (the same hashed visitor id) to confirm those details in the last 15 minutes.
+- **A day that cannot be booked.** A day that is past, more than 60 days ahead or not in the calendar gets a request to pick another day, and no question to confirm.
+- **An unclear answer from Cal.com.** Without a booking id in it, the visitor is told that the booking may or may not exist.
 - **A faked history.** A confirmation written into the history by the client is asked again instead.
 - **After a restart.** The record is kept in memory, so the visitor is asked once more.
 - **Changes.** Cancelling or moving a booking is not done in chat or voice. The visitor uses the links in the Cal.com confirmation email.

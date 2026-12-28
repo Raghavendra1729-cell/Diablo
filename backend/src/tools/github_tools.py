@@ -3,6 +3,7 @@ used after it is found in the owner's own list."""
 
 import asyncio
 import logging
+import re
 from urllib.parse import quote
 
 from src.config import settings
@@ -122,13 +123,21 @@ async def list_my_repos(limit: int = 6) -> ToolResult:
     )
 
 
+def _name_words(name: str) -> str:
+    return " ".join(re.findall(r"[a-z0-9]+", name.lower()))
+
+
 def _known_repo(listed: dict, requested: str) -> dict | None:
     name = requested.strip()
     if "/" in name:
         owner, _, name = name.partition("/")
         if owner.lower() != settings.github_owner.lower():
             return None
-    return next((r for r in listed["repos"] if r["name"].lower() == name.lower()), None)
+    exact = next((r for r in listed["repos"] if r["name"].lower() == name.lower()), None)
+    # "gateway" or "http server": the words a visitor uses, when they fit exactly one repo.
+    words = _name_words(name)
+    close = [r for r in listed["repos"] if words and f" {words} " in f" {_name_words(r['name'])} "]
+    return exact or (close[0] if len(close) == 1 else None)
 
 
 async def _fetch_activity(repo: dict) -> dict:

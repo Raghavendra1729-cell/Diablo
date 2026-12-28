@@ -60,9 +60,21 @@ def test_a_run_scores_tool_choice_facts_and_latency():
         return httpx.Response(200, json={"tools": [{"name": n, "ok": True, "ms": 5} for n in tools]})
 
     cases = [
-        {"question": "What is his Codeforces rating?", "expected_tool": "get_cp_profiles", "fact": "cf_rating"},
-        {"question": "What is he building right now?", "expected_tool": "list_my_repos", "fact": "latest_repo"},
-        {"question": "What is his education?", "expected_tool": "none"},
+        {
+            "question": "What is his Codeforces rating?",
+            "group": "all",
+            "refusal": "mistake",
+            "expected_tool": "get_cp_profiles",
+            "fact": "cf_rating",
+        },
+        {
+            "question": "What is he building right now?",
+            "group": "all",
+            "refusal": "mistake",
+            "expected_tool": "list_my_repos",
+            "fact": "latest_repo",
+        },
+        {"question": "What is his education?", "group": "all", "refusal": "mistake", "expected_tool": "none"},
     ]
     client = httpx.Client(transport=httpx.MockTransport(handler))
     rows, _ = tool_use.run(client, "http://t", cases, 0, sleep=lambda s: None)

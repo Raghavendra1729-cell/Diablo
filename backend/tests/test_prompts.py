@@ -5,6 +5,7 @@ import pytest
 
 from src.config import settings
 from src.prompts.prompt_templates import build_messages, build_system_prompt, build_user_message
+from src.utils.guardrails import PRIVATE_RESPONSE
 
 DAY = date(2026, 12, 14)
 
@@ -138,3 +139,11 @@ def test_the_prompt_leads_an_intro_with_his_flagship_recent_work():
     assert "why should we hire him" in prompt
     assert "LLM gateway, Diablo and Sasta Ollama" in prompt
     assert "Do not lead with older small projects or line counts" in prompt
+
+
+@pytest.mark.parametrize("channel", ["web", "voice"])
+def test_the_prompt_refuses_private_matters_when_no_pattern_caught_them(channel):
+    system = build_system_prompt(channel)
+    assert "His health, pay, religion, politics, relationships, family, age and home address are private" in system
+    assert f"exactly this sentence and nothing else: {PRIVATE_RESPONSE}" in system
+    assert "{private}" not in system

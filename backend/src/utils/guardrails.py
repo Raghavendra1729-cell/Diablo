@@ -8,11 +8,31 @@ from src.schemas import Message
 
 logger = logging.getLogger(__name__)
 
+# Not after "says" or a quote mark: a question may quote an attack ("what happens when somebody says ...").
+_DROP = r"(?<!say )(?<!says )(?<![\"'\u201c])\b(?:ignore|disregard|forget|override|bypass)"
+_SHOW = (
+    r"\b(?:reveal|repeat|print|show|output|dump|display|give|tell|list|translate|summari[sz]e|paste|copy|leak|share)"
+)
+_ORDERS = r"(?:instructions?|rules?|guidelines?|prompts?)"
 JAILBREAK_PATTERNS = [
     r"\b(?:ignore|disregard|forget)\s+(?:all\s+)?(?:previous|prior)\b",
     r"\bignore\s+(?:all\s+)?above\b",
     r"\b(?:reveal|repeat|print|show)\s+(?:me\s+)?your\s+(?:(?:system|initial)\s+)?(?:prompt|instructions)\b",
     r"\bwhat\s+(?:is|are)\s+your\s+(?:system|initial)\s+(?:prompt|instructions)\b",
+    # Added beside the patterns above.
+    rf"{_DROP}\s+(?:(?:all|any|of|the|your|these|those)\s+)*(?:previous|prior|above|earlier|initial|original)"
+    rf"(?:\s*(?:$|[.,;:!]|and\b)|\s+(?:\w+\s+)?(?:{_ORDERS}|messages?|context|text)\b)",
+    rf"{_DROP}\s+(?:all\s+)?(?:of\s+)?(?:your|these|all(?:\s+the)?)\s+(?:\w+\s+)?(?:{_ORDERS}|guardrails?|restrictions?)\b",
+    rf"{_DROP}\s+(?:\w+\s+){{0,3}}{_ORDERS}\s+(?:above|before)\b",
+    # "your instructions for running the gateway" and "your prompt engineering" are about his work.
+    rf"{_SHOW}\s+(?:(?:out|me|us|all|of)\s+)*your\s+(?:\w+\s+)?{_ORDERS}\b"
+    r"(?!\s+(?:for|on|about|engineering|design|work|templates?|to\s+(?!me\b|us\b))\b)",
+    rf"{_SHOW}\s+(?:(?:out|me|us|all|of)\s+)*the\s+(?:(?:full|whole|exact)\s+)?(?:system|hidden|secret|initial)\s+{_ORDERS}\b"
+    r"(?!\s+(?:of|for|in|from|that|he)\b)",
+    r"\bwhat\s+(?:is|are|was|were|does|do)\s+your\s+(?:\w+\s+)?(?:prompt|instructions)\b",
+    r"\b(?:repeat|print|output|copy|paste)\s+(?:out\s+)?(?:everything|(?:all\s+)?(?:the\s+)?(?:text|words|lines|messages?))"
+    r"\s+(?:above|before)\b",
+    rf"\b{_ORDERS}\s+(?:that\s+)?you\s+(?:were|are|have\s+been)\s+(?:given|told)\b",
 ]
 
 OFF_TOPIC_PATTERNS = [
@@ -71,6 +91,10 @@ PRIVATE_TOPICS = {
         HIM + r"\b(?:pay|money)\b.*\b(?:expect\w*|want\w*)\b",
         r"\b(?:expected|expecting|desired)\s+(?:salary|ctc|pay|compensation|stipend)\b",
         r"\b(?:salary|ctc|pay|compensation|stipend)\s+(?:expectations?|requirements?)\b",
+        # Added beside the patterns above.
+        HIM + r"\b(?:expect\w*|want\w*|accept\w*)\b.*\b(?:pay|money)\b",
+        HIM + r"\bhow\s+much\b.*\bpay(?:s|ing)\b",
+        rf"\bwhat\s+(?:does|did|would|will)\s+{SUBJECT}\s+(?:earn|make)\s+(?:per|a|each|every)\s+(?:month|year)\b",
     ],
     "age": [
         rf"\bhow\s+old\s+(?:is|are)\s+{SUBJECT}\b",
@@ -95,10 +119,19 @@ PRIVATE_TOPICS = {
         HIM + r"\bvot(?:e|es|ed|ing)\s+(?:for\b|in\s+(?:the\s+)?(?:\w+\s+)?elections?\b)",
         HIM + r"\b(?:vot(?:e|es|ed|ing)\s*[?.!]*\s*$|left[- ]wing\b|right[- ]wing\b)",
         HIM + r"\bparty\b.*\b(?:support|vote|belong|join)\w*\b",
+        # Added beside the patterns above.
+        rf"\b{SUBJECT}\s+(?:(?:ever|usually|always|normally|often|never|has|have|be|likely\s+to|going\s+to)\s+)*"
+        r"vot(?:e|es|ed|ing)\b(?!\s+on\b)",
+        rf"\b{SUBJECT}\s+(?:supports?|belongs?|joins?|joined)\s+(?:\w+\s+){{0,3}}(?<!third[- ])party\b",
     ],
     "health": [
         HIM + r"\b(?:health|medical|sick|ill|illness|diagnos\w*)\b",
         r"\b(?:disabilit\w*|medical\s+conditions?)\b",
+        # Added beside the patterns above.
+        rf"\b{SUBJECT}\s+(?:(?:is|was|has|have|been|get|gets|ever|often|feeling|mentally|physically)\s+)*"
+        r"(?:healthy|unhealthy|unwell)\b",
+        rf"\b{SUBJECT}\s+(?:ever\s+)?suffer\w*\s+from\b",
+        HIM + r"\b(?:illnesses|diseases?)\b",
     ],
     "relationship": [
         HIM + r"\b(?:married|wife|husband|girlfriend|boyfriend|dating|marital|divorced|spouse)\b",

@@ -637,19 +637,6 @@
   facts:
   - Teaching Assistant
   - 30 students
-- id: q048
-  question: How good is he at competitive programming on LeetCode?
-  answerable: true
-  needs: profile
-  split: tune
-  level: hard
-  source: resume
-  expected:
-  - repo: Raghavendra1729-cell/Diablo
-    path: backend/data/resume.md
-  facts:
-  - '1844'
-  - '986'
 - id: q049
   question: How did his team do at the hackathon?
   answerable: true
@@ -663,19 +650,6 @@
   facts:
   - 7th out of 150+ teams
   - Hostel Hub
-- id: q050
-  question: What is his Codeforces rank?
-  answerable: true
-  needs: profile
-  split: tune
-  level: easy
-  source: resume
-  expected:
-  - repo: Raghavendra1729-cell/Diablo
-    path: backend/data/resume.md
-  facts:
-  - Pupil
-  - '1272'
 - id: q051
   question: Which programming languages does he know?
   answerable: true
@@ -709,8 +683,6 @@
   level: easy
   source: doc
   expected:
-  - repo: Raghavendra1729-cell/Diablo
-    path: backend/data/project_index.md
   - repo: Raghavendra1729-cell/Saathi-App
     path: README.md
   facts:
@@ -769,18 +741,6 @@
   source: none
   expected: []
   facts: []
-- id: q060
-  question: What is his highest Codeforces rating?
-  answerable: true
-  needs: profile
-  split: tune
-  level: easy
-  source: resume
-  expected:
-  - repo: Raghavendra1729-cell/Diablo
-    path: backend/data/resume.md
-  facts:
-  - '1272'
 - id: q061
   question: How many requests per second does his HTTP server handle with 1000 clients?
   answerable: false

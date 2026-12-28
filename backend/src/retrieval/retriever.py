@@ -22,6 +22,8 @@ _repo_names_cache: tuple[float, list[str]] | None = None
 
 PROFILE_LABEL = "His own notes about himself, the authority on facts about him"
 _FAKE_PROFILE_LABEL = re.compile(r"\[\s*(his\s+own\s+notes\s+about\s+himself)", re.IGNORECASE)
+# The two headings only the server writes. Text from a repo must not look like them.
+_FAKE_LIVE_LABEL = re.compile(r"\b(live|index)\s+(data|info)\b", re.IGNORECASE)
 # Old READMEs carry his personal email and an old resume link. Contact and the latest resume are on LinkedIn,
 # so the model never sees either.
 _PRIVATE_CONTACT = re.compile(
@@ -69,7 +71,9 @@ class RetrievedChunk:
         return label
 
     def as_context(self) -> str:
-        text = self.text if self.kind == "profile" else _FAKE_PROFILE_LABEL.sub(r"(\1", self.text)
+        text = self.text
+        if self.kind != "profile":
+            text = _FAKE_LIVE_LABEL.sub(r"\1-\2", _FAKE_PROFILE_LABEL.sub(r"(\1", text))
         text = _PRIVATE_CONTACT.sub(LINKEDIN_NOTE, text)
         return f"[{self.label}]\n{text}"
 

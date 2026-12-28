@@ -210,6 +210,31 @@ def _bad(error: str, message: str) -> ToolResult:
     return ToolResult(success=False, error=error, message=message)
 
 
+def day_can_be_booked(date: str) -> bool:
+    day = _parse_date(date)
+    return day is not None and _outside_window(day) is None
+
+
+def _made_booking(response: httpx.Response) -> dict | None:
+    """The booking in Cal.com's answer, or None when the answer has no booking id."""
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    made = body.get("data", body) if isinstance(body, dict) else body
+    if isinstance(made, list) and made:
+        made = made[0]
+    return made if isinstance(made, dict) and (made.get("uid") or made.get("id")) else None
+
+
+def _maybe_booked() -> ToolResult:
+    return _bad(
+        "no_answer",
+        "The calendar did not answer clearly, so I cannot say whether the booking was made. "
+        "Look for a confirmation email before you try again.",
+    )
+
+
 async def book_slot(date: str, time: str, email: str, name: str = "Interviewer") -> ToolResult:
     day = _parse_date(date)
     if day is None:
@@ -248,29 +273,27 @@ async def book_slot(date: str, time: str, email: str, name: str = "Interviewer")
             logger.warning("cal.com booking rejected: status 422, body %s", _body(response))
             return _bad("validation_error", "The calendar rejected those booking details.")
         response.raise_for_status()
-        data = response.json()
     except httpx.ReadTimeout as e:
         # The request was sent, so Cal.com may have made the booking.
         clear_slots_cache()
         logger.warning("cal.com did not answer a booking in time: %s", type(e).__name__)
-        return _bad(
-            "no_answer",
-            "The calendar did not answer in time, so I cannot say whether the booking was made. "
-            "Look for a confirmation email before you try again.",
-        )
+        return _maybe_booked()
     except Exception as e:
         return _failed("book that slot", e)
 
-    booking = data.get("data", data)
     clear_slots_cache()
+    booking = _made_booking(response)
+    if booking is None:
+        logger.warning("cal.com booking answer has no booking id: status %s", response.status_code)
+        return _maybe_booked()
     return ToolResult(
         success=True,
         data={
-            "booking_id": str(booking.get("uid") or booking.get("id") or "unknown"),
+            "booking_id": str(booking.get("uid") or booking.get("id")),
             "date": date,
             "time": time,
             "email": email,
-            "meet_url": booking.get("meetingUrl", ""),
+            "meet_url": str(booking.get("meetingUrl") or ""),
         },
         message=f"Interview confirmed for {date} at {time}. Confirmation sent to {email}.",
     )
