@@ -3,9 +3,15 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from src.llm.llm_client import ModelBusy, ModelUnavailable, RateLimited
+from src.services.match_service import MatchFailed
 
 MODEL_UNAVAILABLE = "The model server is down right now, so I cannot answer. Please try again later."
 INTERNAL_ERROR = "An internal error occurred. Please try again."
+MATCH_ERRORS = {
+    "timeout": "This took too long, so it was stopped. Please try again.",
+    "bad_reply": "The model did not give a result that can be used. Please try again.",
+    "search_unavailable": "His files cannot be searched right now, so nothing was checked. Please try again later.",
+}
 SPOKEN_UNAVAILABLE = "I am sorry, I cannot answer right now. Please try again later."
 SPOKEN_SLOW = "Sorry, that is taking too long. Could you ask me again?"
 SPOKEN_REPEAT = "I didn't catch that. Could you say it again?"
@@ -59,6 +65,8 @@ def error_code(error: Exception) -> str:
         return "model_busy"
     if isinstance(error, ModelUnavailable):
         return "model_unavailable"
+    if isinstance(error, MatchFailed):
+        return error.code
     return "internal"
 
 

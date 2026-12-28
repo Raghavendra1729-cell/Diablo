@@ -67,12 +67,12 @@ groups:
         annotations:
           summary: More than 5% of HTTP requests end in a 5xx. Look at the "HTTP 5xx ratio" panel and the logs for the route
 
-      # The two streaming routes are left out: their duration is the whole answer, which
+      # The streaming routes are left out: their duration is the whole answer, which for a chat
       # SlowFirstToken already watches from the first-token side.
       - alert: HttpSlowRequests
         expr: |
           histogram_quantile(0.95, sum by (le, route) (
-            rate(diablo_http_request_duration_seconds_bucket{route!~"/v1/chat/stream|/chat/completions"}[10m])
+            rate(diablo_http_request_duration_seconds_bucket{route!~"/v1/(chat|match)/stream|/chat/completions"}[10m])
           )) > 2
         for: 10m
         annotations:

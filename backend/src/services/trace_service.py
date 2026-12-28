@@ -7,11 +7,13 @@ from src.db import traces
 from src.db.pool import get_pool
 from src.llm.llm_client import CallContext
 from src.retrieval.citations import sources_for
+from src.retrieval.retriever import RetrievedChunk
 from src.services.chat_service import ChatOutcome
+from src.services.match_service import MatchOutcome
 
 logger = logging.getLogger(__name__)
 
-STAGES = ("guardrails", "retrieve", "model", "tools")
+STAGES = ("guardrails", "read", "retrieve", "model", "check", "tools")
 # What a stage spent its time on, by the stage it belongs to.
 PARTS = {"search": "retrieve", "read_code": "retrieve", "model_wait": "model", "thinking": "model"}
 CHAT_REQUESTS = Counter("diablo_chat_requests", "Chat requests by outcome and reply kind", ["outcome", "kind"])
@@ -27,15 +29,15 @@ RETRIEVAL = Histogram(
 _pending: set[asyncio.Task] = set()
 
 
-def _chunks(outcome: ChatOutcome) -> list[dict]:
-    """Every chunk the model was given, in that order. `used` marks the ones listed as sources under the answer."""
+def _chunks(given: list[RetrievedChunk], sources: list[dict]) -> list[dict]:
+    """Every chunk the model was given, in that order. `used` marks the ones the page links to."""
     keys = ("repo", "path", "sha", "start_line", "end_line", "score", "kind")
-    found = sources_for(outcome.context)
-    return [{**{k: c[k] for k in keys}, "rank": i, "used": c in outcome.sources} for i, c in enumerate(found, start=1)]
+    return [
+        {**{k: c[k] for k in keys}, "rank": i, "used": c in sources} for i, c in enumerate(sources_for(given), start=1)
+    ]
 
 
-async def _save(ctx: CallContext, outcome: ChatOutcome | None, error: str | None) -> None:
-    t = outcome.timings if outcome else {}
+async def _save(ctx: CallContext, t: dict[str, int], chunks: list[dict], tools: list[dict], error: str | None) -> None:
     stages = [{"name": name, "ms": t[name]} for name in STAGES if name in t]
     stages += [{"name": name, "ms": t[name], "part_of": stage} for name, stage in PARTS.items() if name in t]
     try:
@@ -45,13 +47,13 @@ async def _save(ctx: CallContext, outcome: ChatOutcome | None, error: str | None
                 ctx.request_id,
                 ctx.channel,
                 stages,
-                _chunks(outcome) if outcome else [],
+                chunks,
                 ctx.provider,
                 ctx.fallback,
                 t.get("first_token"),
                 t.get("total"),
                 error,
-                outcome.tools if outcome else [],
+                tools,
             )
     except Exception as e:
         logger.warning("could not save trace %s: %s", ctx.request_id, e)
@@ -69,12 +71,22 @@ def record(ctx: CallContext, outcome: ChatOutcome) -> None:
     for histogram, stage in ((FIRST_TOKEN, "first_token"), (ANSWER_TIME, "total"), (RETRIEVAL, "retrieve")):
         if outcome.timings.get(stage) is not None:
             histogram.observe(outcome.timings[stage] / 1000)
-    _in_background(_save(ctx, outcome, None))
+    _in_background(_save(ctx, outcome.timings, _chunks(outcome.context, outcome.sources), outcome.tools, None))
 
 
 def record_error(ctx: CallContext, code: str) -> None:
     CHAT_REQUESTS.labels(code, "none").inc()
-    _in_background(_save(ctx, None, code))
+    _in_background(_save(ctx, {}, [], [], code))
+
+
+def record_match(ctx: CallContext, outcome: MatchOutcome) -> None:
+    """A trace only: the counters and histograms above are about chat answers."""
+    cited = sources_for([chunk for point in outcome.points for chunk in point.proof])
+    _in_background(_save(ctx, outcome.timings, _chunks(outcome.passages, cited), [], None))
+
+
+def record_match_error(ctx: CallContext, code: str) -> None:
+    _in_background(_save(ctx, {}, [], [], code))
 
 
 async def get_trace(request_id: str) -> dict | None:

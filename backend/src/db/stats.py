@@ -4,6 +4,8 @@ HISTORY_DAYS = 14
 # Answer times are counted per whole second: 0 to 1 s, 1 to 2 s and so on, and one last group for the rest.
 LAST_SECOND = 10
 ERROR_CODES = ("model_unavailable", "model_busy", "rate_limited")
+# Job matches are traced too, but they take longer and are not answers.
+CHATS = "channel in ('web', 'voice')"
 
 
 async def _one(conn: AsyncConnection, sql: str) -> dict:
@@ -49,7 +51,7 @@ async def chat_latency(conn: AsyncConnection) -> dict:
         "percentile_cont(0.5) within group (order by total_ms) as t50, "
         "percentile_cont(0.95) within group (order by total_ms) as t95, "
         "count(*) filter (where fallback) as fallbacks "
-        "from traces where error is null and created_at > now() - interval '24 hours'",
+        f"from traces where {CHATS} and error is null and created_at > now() - interval '24 hours'",
     )
 
 
@@ -57,7 +59,7 @@ async def errors_24h(conn: AsyncConnection) -> dict[str, int]:
     rows = await _all(
         conn,
         "select error, count(*) as n from traces "
-        "where error is not null and created_at > now() - interval '24 hours' group by error",
+        f"where {CHATS} and error is not null and created_at > now() - interval '24 hours' group by error",
     )
     counted = {r["error"]: r["n"] for r in rows}
     return {code: counted.get(code, 0) for code in ERROR_CODES}
@@ -69,7 +71,7 @@ async def answer_counts(conn: AsyncConnection) -> dict:
         conn,
         "select count(*) filter (where created_at > now() - interval '24 hours') as d1, "
         "count(*) filter (where created_at > now() - interval '7 days') as d7, "
-        "count(*) as total from traces where error is null",
+        f"count(*) as total from traces where {CHATS} and error is null",
     )
 
 
@@ -96,7 +98,7 @@ async def answers_by_day(conn: AsyncConnection) -> list[dict]:
         "select d::date as day, count(t.request_id) as answers "
         "from generate_series((now() at time zone 'UTC')::date - (%s - 1), (now() at time zone 'UTC')::date, "
         "interval '1 day') as d "
-        "left join traces t on t.error is null and (t.created_at at time zone 'UTC')::date = d::date "
+        f"left join traces t on {CHATS} and t.error is null and (t.created_at at time zone 'UTC')::date = d::date "
         "group by 1 order by 1",
         (HISTORY_DAYS,),
     )
@@ -107,7 +109,7 @@ async def answers_by_second(conn: AsyncConnection) -> list[int]:
     """How many stored answers took 0 to 1 s, 1 to 2 s and so on. The last number is everything from LAST_SECOND up."""
     cur = await conn.execute(
         "select least(total_ms / 1000, %s) as second, count(*) as n from traces "
-        "where error is null and total_ms is not null group by 1",
+        f"where {CHATS} and error is null and total_ms is not null group by 1",
         (LAST_SECOND,),
     )
     counted = {r["second"]: r["n"] for r in await cur.fetchall()}

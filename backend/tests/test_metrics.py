@@ -1,12 +1,15 @@
 """The chat, tool, cap and build metrics."""
 
+import re
+
 import httpx
 import pytest
 from prometheus_client import REGISTRY
 
-from src.config import settings
+from src.config import BASE_DIR, settings
 from src.llm import llm_client
-from tests.conftest import stream_events as stream, tool_reply
+from src.services import match_service
+from tests.conftest import CONTEXT_CHUNK, stream_events as stream, tool_reply
 from tests.dates import DAY
 from tests.test_chat_stream import BOOK_SLOTS
 from tests.test_llm_client import ask
@@ -45,6 +48,21 @@ def test_a_failed_request_is_counted_by_its_error_code(client, model):
     model.route.mock(return_value=httpx.Response(500, json={}))
     stream(client, "What did he build?")
     assert value("diablo_chat_requests_total", outcome="model_unavailable", kind="none") == before + 1
+
+
+def test_a_match_does_not_move_the_chat_metrics(client, model, monkeypatch):
+    names = ("diablo_first_token_seconds_count", "diablo_answer_seconds_count", "diablo_retrieval_seconds_count")
+
+    def chats() -> list[float]:
+        requests = [m for m in REGISTRY.collect() if m.name == "diablo_chat_requests"]
+        return [value(name) for name in names] + [s.value for m in requests for s in m.samples]
+
+    monkeypatch.setattr(match_service, "retrieve", lambda query, top_k: [CONTEXT_CHUNK])
+    before = chats()
+    model.says('{"points": [{"point": "C++"}]}', '{"results": [{"point": 1, "verdict": "none"}]}', "", "")
+    assert "event: done" in client.post("/v1/match/stream", json={"text": "C++"}).text
+    assert "event: error" in client.post("/v1/match/stream", json={"text": "C++"}).text
+    assert chats() == before
 
 
 def test_tool_calls_are_counted_by_tool_and_result(client, model, cal_slots):
@@ -128,3 +146,13 @@ def test_a_request_the_client_dropped_before_any_response_is_499_not_500():
     asyncio.run(call())
     assert value("diablo_http_requests_total", status="499", **labels) == before + 1
     assert value("diablo_http_requests_total", status="500", **labels) == errors
+
+
+@pytest.mark.parametrize("file", ["alerts.yml", "grafana/dashboards/diablo.json"])
+def test_the_alert_and_the_charts_for_slow_routes_leave_out_the_ones_that_stream(file):
+    """A stream lasts as long as the whole answer, so it would always look slow."""
+    left_out = re.findall(r'route!~\\?"([^"\\]+)', (BASE_DIR.parent / "monitoring" / file).read_text())
+    assert left_out
+    for pattern in left_out:
+        for route in ("/v1/chat/stream", "/v1/match/stream", "/chat/completions"):
+            assert re.fullmatch(pattern, route), pattern

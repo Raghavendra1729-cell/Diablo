@@ -14,7 +14,7 @@ from src.config import settings
 from src.llm import llm_client
 from src.retrieval import retriever
 from src.retrieval.retriever import RetrievedChunk
-from src.services import booking, chat_service, status_service
+from src.services import booking, chat_service, match_service, status_service
 from src.tools import calendar_tools, live_common
 from src.vectordb import vector_store
 from tests import fakes
@@ -66,14 +66,18 @@ def tool_reply(call: dict, prose: str = "") -> str:
     return (f"{prose}\n" if prose else "") + "TOOL: " + json.dumps(call)
 
 
-def stream_events(client, message: str, history: list[dict] | None = None):
-    resp = client.post("/v1/chat/stream", json={"message": message, "history": history or []})
+def read_events(resp: httpx.Response) -> list:
     events = []
     for block in resp.text.split("\n\n") if resp.status_code == 200 else []:
         if block:
             name, data = block.split("\n")
             events.append((name.removeprefix("event: "), json.loads(data.removeprefix("data: "))))
-    return resp, events
+    return events
+
+
+def stream_events(client, message: str, history: list[dict] | None = None):
+    resp = client.post("/v1/chat/stream", json={"message": message, "history": history or []})
+    return resp, read_events(resp)
 
 
 def done_event(events: list) -> dict:
@@ -152,7 +156,8 @@ def retrieval(monkeypatch):
 
     monkeypatch.setattr(chat_service, "search_for_answer", fake_search)
     monkeypatch.setattr(retriever, "file_cards_in", lambda repo, question, limit: [])
-    monkeypatch.setattr(chat_service, "repo_names", lambda: [CONTEXT_CHUNK.repo, "Raghavendra1729-cell/Portfolio"])
+    for service in (chat_service, match_service):
+        monkeypatch.setattr(service, "repo_names", lambda: [CONTEXT_CHUNK.repo, "Raghavendra1729-cell/Portfolio"])
     return queries
 
 
