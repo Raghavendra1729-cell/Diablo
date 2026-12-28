@@ -101,13 +101,12 @@ def score(rows: list[dict]) -> dict:
     }
 
 
-def ask(client: httpx.Client, base: str, question: str, history: list[dict] | None = None) -> dict:
-    """One chat turn: the answer, the request id and the client-side total time."""
-    out = {"request_id": None, "answer": "", "error": None}
-    body = {"message": question, **({"history": history} if history else {})}
+def post(client: httpx.Client, url: str, body: dict) -> dict:
+    """One request to a route that streams: the request id, what `done` carried, the error code, the total time."""
+    out = {"request_id": None, "done": None, "error": None}
     start = time.monotonic()
     try:
-        with client.stream("POST", f"{base}/v1/chat/stream", json=body) as resp:
+        with client.stream("POST", url, json=body) as resp:
             if resp.status_code != 200:
                 out["error"] = f"http_{resp.status_code}"
             else:
@@ -115,7 +114,7 @@ def ask(client: httpx.Client, base: str, question: str, history: list[dict] | No
                     if event == "meta":
                         out["request_id"] = data.get("request_id")
                     elif event == "done":
-                        out["answer"] = data.get("response", "")
+                        out["done"] = data
                     elif event == "error":
                         out["error"] = data.get("code") or "error"
                         out["retry_after"] = data.get("retry_after")
@@ -123,6 +122,13 @@ def ask(client: httpx.Client, base: str, question: str, history: list[dict] | No
         out["error"] = type(e).__name__
     out["total_ms"] = round((time.monotonic() - start) * 1000)
     return out
+
+
+def ask(client: httpx.Client, base: str, question: str, history: list[dict] | None = None) -> dict:
+    """One chat turn, with the answer."""
+    body = {"message": question, **({"history": history} if history else {})}
+    got = post(client, f"{base}/v1/chat/stream", body)
+    return {**got, "answer": (got["done"] or {}).get("response", "")}
 
 
 def tools_run(client: httpx.Client, base: str, request_id: str | None, sleep=time.sleep) -> list[dict] | None:
