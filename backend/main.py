@@ -96,6 +96,10 @@ if os.path.isdir(frontend_dist):
     async def favicon():
         return FileResponse(os.path.join(frontend_dist, "favicon.svg"), media_type="image/svg+xml")
 
+    @app.api_route("/preview.png", methods=["GET", "HEAD"], include_in_schema=False)
+    async def link_preview():
+        return FileResponse(os.path.join(frontend_dist, "preview.png"), media_type="image/png")
+
     @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     async def serve_ui(full_path: str):
         if full_path.startswith(API_PREFIXES) or full_path in API_PATHS:
