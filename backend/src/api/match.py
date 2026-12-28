@@ -11,11 +11,15 @@ from src.services.match_service import MatchOutcome, match
 router = APIRouter()
 
 PING_S = 10
+NOT_A_JOB = (
+    "This does not read like a job description, so nothing was checked. "
+    "Paste the text of a job post, or a list of the skills you are looking for."
+)
 
 
 def _done_payload(outcome: MatchOutcome) -> dict:
     return {
-        "message": outcome.message,
+        "message": None if outcome.points else NOT_A_JOB,
         "points": [
             {"point": p.text, "verdict": p.verdict, "reason": p.reason, "sources": sources_for(p.proof)}
             for p in outcome.points

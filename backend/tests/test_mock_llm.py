@@ -89,7 +89,7 @@ def test_a_whole_match_runs_on_the_mock(monkeypatch, mock_app, ctx):
     job = asyncio.run(run("We are hiring.\n- HTTP servers in C++\n- Salesforce\n- 3 years of experience"))
     assert [(p.text, p.verdict) for p in job.points] == [("HTTP servers in C++", "backed"), ("Salesforce", "none")]
     assert job.ask == ["3 years of experience"]
-    assert asyncio.run(run("A recipe for lemon cake.")).message == match_service.NOT_A_JOB
+    assert asyncio.run(run("A recipe for lemon cake.")).points == []
 
 
 def test_non_stream_requests_are_supported_by_the_mock(mock_app):
