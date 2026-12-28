@@ -179,7 +179,7 @@ scripts/deploy.sh <full sha> --image ghcr.io/raghavendra1729-cell/diablo:sha-<fu
 scripts/deploy.sh <older full sha> --image <its image> --allow-older
 ```
 
-`--allow-older` is what makes a rollback allowed. `--check-proxy` also asks Caddy for `/health` (200) and `/metrics` (404). The history of every deploy, refusal and rollback is in `/srv/deploy/deploys.log` (UTC time, app, commit, image, result, seconds, commit time), and the output of the last run is in `/srv/deploy/diablo.last.log`.
+`--allow-older` is what makes a rollback allowed. `--check-proxy` also asks Caddy for `/health` (200) and `/metrics` (404). The history of every deploy and rollback, and of most refusals, is in `/srv/deploy/deploys.log` (UTC time, app, commit, image, result, seconds, commit time), and the output of the last run is in `/srv/deploy/diablo.last.log`.
 
 ### When a rollback fails
 

@@ -1,4 +1,4 @@
-# Thresholds are starting points; tune them after real traffic.
+# The Prometheus of the gateway repo watches both apps and loads this file.
 groups:
   - name: diablo
     rules:
@@ -6,7 +6,7 @@ groups:
         expr: up{job="diablo"} == 0
         for: 5m
         annotations:
-          summary: Metrics cannot be scraped (service down, asleep, or the key is wrong)
+          summary: Metrics cannot be scraped (service down, or the key is wrong)
 
       - alert: ModelCallsFailing
         expr: |
