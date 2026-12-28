@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { streamChat } from '@/api/chat'
+import { isAbort } from '@/api/client'
 import type { Stage } from '@/api/types'
 import { buildChatHistory } from '@/lib/chatHistory'
 import { applyStreamEvent, failureOutcome, newTurn, type ChatMessage } from '@/lib/chatMessage'
 import { loadChat, saveChat } from '@/lib/chatStorage'
+import { recheckReadiness } from './useReadiness'
 
 // messagesRef mirrors the messages state so send and retry can read the latest
 // list synchronously. Reading state there would give a stale list, because
@@ -70,6 +72,7 @@ export function useChatStream() {
       } catch (err) {
         if (!alive()) return
         patch(replyId, failureOutcome(err, streamed, message))
+        if (!isAbort(err)) recheckReadiness()
       } finally {
         if (!answered && alive()) patch(userId, { state: 'unanswered' })
         if (controllerRef.current === controller) {
