@@ -28,7 +28,7 @@ What I chose, what I turned down, why, and what it costs. How the parts behave s
 ### Hybrid search with split identifiers, fused in Python
 
 - **Choice:** One search by meaning (dense, bge-small) and one by words (BM25), merged with reciprocal rank fusion in `retriever.py`. For BM25, names such as `SlidingWindowAlgorithm` are also written out as words.
-- **Rejected:** The dense search alone (it misses short exact words such as CGPA, CodeChef or AtCoder). The fusion inside Qdrant (it ordered equal scores differently from run to run, so [the eval was not stable](incidents.md#same-index-different-eval-numbers)).
+- **Rejected:** The dense search alone (it misses short exact words such as CGPA, CodeChef or AtCoder). The fusion inside Qdrant (it ordered equal scores differently from run to run, so [the eval was not stable](incidents.md#same-index-different-eval-numbers)). The IDF part of BM25, which makes a rare word count more (with it, the right file was among the top 6 for 28 of the 45 tune questions instead of 30, 29 December 2026).
 - **Why:** Meaning finds other wordings, and BM25 finds names. Equal scores are ordered by the point id and the dense search is exact, so a question gets the same ranking every time.
 - **Cost:** An exact search compares the question with every item. My index had 1,717 after the first full fill, so that is fast. A much larger one would need an approximate search.
 
