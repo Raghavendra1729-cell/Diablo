@@ -6,12 +6,11 @@ On the server every command runs in `/srv/diablo`. The `.env` there has `COMPOSE
 
 ## Health and status
 
-| Look at | It shows |
-|---|---|
-| `GET /health` | The process is up, and nothing else. The health check of the container uses it |
-| `GET /ready` | 200 when Postgres answers and Qdrant has items. Otherwise 503, and `checks` in the body says which one is missing |
-| `/status`, or `GET /v1/status` | The running version, how fresh the index is, times, the state of the gateway, errors |
-| `GET /admin/jobs?status=failed` | Failed index jobs with their error (needs `X-Admin-Key`) |
+I look at three things first:
+
+- The metrics page at `/status`: the running version, how fresh the index is, times, the state of the gateway and errors.
+- `GET /ready`: 503 when Postgres or the index is missing, and `checks` in the body says which one. `GET /health` only says that the process is up.
+- `GET /admin/jobs?status=failed` with the `X-Admin-Key`: failed index jobs and why.
 
 ## When something is wrong
 
@@ -73,7 +72,7 @@ The gateway repo has the alerts for the server, the containers and the backups. 
 
 | Metric | What it measures | Labels |
 |---|---|---|
-| `diablo_http_requests_total` | Every request, also `/health` and the static files | `method`, `route` (the template, never the raw path), `status` (499 when the client left first) |
+| `diablo_http_requests_total` | Every request, also `/health` and the static files | `method`, `route`, `status` (499 when the client left first) |
 | `diablo_http_request_duration_seconds` | How long a route takes. For a stream it is the whole stream | `method`, `route` |
 | `diablo_chat_requests_total` | Chat requests, web and voice | `outcome`: `ok`, `cancelled`, `timeout` (a voice turn over its deadline) or an [error code](API.md#error). `kind`: the kind of reply, `none` when the request failed |
 | `diablo_first_token_seconds` | Time to the first word | |
@@ -90,11 +89,11 @@ The gateway repo has the alerts for the server, the containers and the backups. 
 | `diablo_index_secret_skips_total` | Files that the secrets filter left out | |
 | `diablo_build_info` | Always 1, for its label | `version`, the running commit |
 
-Names that end in `_seconds` are histograms, and those in `_total` are counters. No label holds a visitor id, an address, a raw path or the text of a message.
+Names that end in `_seconds` are histograms, and those in `_total` are counters. No label holds a visitor id, an address, a raw path or any text of a message.
 
 ## Backups and restore
 
-- **What.** `scripts/backup.sh` dumps Diablo's Postgres (repos, index jobs, webhook deliveries and traces) with `pg_dump -Fc`, checks the file with `pg_restore --list` and writes it to `/srv/backups/diablo/`.
+- **What.** `scripts/backup.sh` dumps Diablo's Postgres (repos, index jobs, webhook deliveries and traces) with `pg_dump -Fc` to `/srv/backups/diablo/` and checks that the file can be read.
 - **When.** Every night at 03:30 by cron (the lines are in `ops/crontab.example` of the gateway repo), and before a deploy that changes the migrations.
 - **How long.** Daily dumps stay 14 days, those from before a deploy 30. The gateway's `BackupStale` alert fires when the newest good dump is older than 26 hours.
 - **A second copy** goes to my Mac with the gateway repo's `scripts/pull-backups.sh`, which compares every checksum.
@@ -107,7 +106,7 @@ Names that end in `_seconds` are histograms, and those in `_total` are counters.
 
 ## Logs
 
-The app writes one JSON line per event: `ts`, `level`, `logger`, `msg`, `request_id` and extra fields. Every request is one line, but `/health`, `/ready` and `/metrics` only when they fail or take a second or more, because they were most of the lines.
+The app writes JSON lines, one for every request. `/health`, `/ready` and `/metrics` are logged only when they fail or take a second or more, because they were most of the lines. The address of a client is never logged.
 
 The request id is in the `X-Request-Id` header of every response. It also goes to the gateway, so one request can be followed through both apps:
 
@@ -116,7 +115,7 @@ docker compose logs diablo | grep <request id>
 cd /srv/gateway && docker compose logs gateway | grep <request id>
 ```
 
-A container keeps about 50 MB of logs (5 files of 10 MB). Loki keeps the lines of both apps for 3 days, also across deploys, and the **Logs** dashboard in Grafana searches them. The address of a client is never logged.
+A container keeps about 50 MB of logs (5 files of 10 MB). Loki keeps the lines of both apps for 3 days, also across deploys, and the **Logs** dashboard in Grafana searches them.
 
 ## TLS
 
@@ -132,11 +131,11 @@ Each container has a `mem_limit` in `docker-compose.prod.yml`. The peaks are the
 | qdrant | 1 GB | 62 MB |
 | postgres | 512 MB | 34 MB |
 
-The limits are far above the peaks, so only a leak reaches one, and it ends in its own container. Diablo has the most room because the index worker and the embedding model run inside it. When it does reach its limit, Docker starts it again: the answer that was running is lost, new requests wait in Caddy, and a running index job runs again. The gateway's alerts `ContainerMemoryNearLimit` (above 90% for 10 minutes) and `ContainerOutOfMemory` cover every container.
+The limits are far above the peaks, so only a leak reaches one, and it ends in its own container. Diablo has the most room because the index worker and the embedding model run inside it. At its limit Docker starts it again: the answer that was running is lost, and an index job runs again. The gateway's alerts `ContainerMemoryNearLimit` (above 90% for 10 minutes) and `ContainerOutOfMemory` cover every container.
 
 ## Disk and pruning
 
-`deploy.sh` keeps the newest three images of Diablo and the ones a rollback needs, and removes the rest. `backup.sh` removes old dumps, and the logs have the cap above. When the disk is full anyway: `df -h`, `docker system df`, `docker images`, and remove what is old.
+`deploy.sh` removes old images except the newest three, `backup.sh` removes old dumps, and the logs have the cap above. When the disk is full anyway: `df -h`, `docker system df`, `docker images`, and remove what is old.
 
 ## Index, repos and voice
 
@@ -165,9 +164,9 @@ On the server, `scripts/first-index.sh` runs `rebuild --now` and needs `GITHUB_T
 
 ### Webhook
 
-`backend/scripts/register_webhooks.py` creates the push webhook on every repo in `repos.yaml`, or gives an existing one the current secret, which is also how to change the secret. Then it pings each webhook and exits 1 when GitHub did not get a 2xx back. `--check` changes nothing.
+`backend/scripts/register_webhooks.py` creates the push webhook on every repo in `repos.yaml`, or gives an existing one the current secret, which is also how to change it. Then it pings each webhook and exits 1 when GitHub did not get a 2xx back. `--check` changes nothing.
 
-It needs `GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`. The token on the server is read-only and may not manage webhooks, so I run the script from my Mac with another one.
+It needs `GITHUB_TOKEN`, `GITHUB_WEBHOOK_SECRET` and `PUBLIC_URL`. The server's token is read-only and may not manage webhooks, so I run the script from my Mac with another one.
 
 ### Voice
 
