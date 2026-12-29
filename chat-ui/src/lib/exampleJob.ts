@@ -4,8 +4,8 @@ export const EXAMPLE_JOB = `Backend engineer for a small team that builds bookin
 What you will do
 - Build APIs in Python with FastAPI
 - Look after our PostgreSQL database and the Redis cache in front of it
-- Put rate limits in front of our language models
-- Pack everything with Docker
+- Build rate limits for our language model API
+- Ship the services with Docker
 
 Good to have
 - Kafka

@@ -67,12 +67,15 @@ export const notChecked = (names: string[]) => `Not checked, because one check t
 
 export const WRITTEN_BY_A_MODEL = 'A model wrote this from the files it found and can be wrong. Open the links to check it.'
 
+// Always shown, because the model leaves some of these points out of its list.
+export const ONLY_HE_KNOWS = 'His files cannot show years of experience, a place of work, a start date or a salary.'
+
 // For a mail or a hiring tool: plain text with the links written out.
 export function matchAsText({ points, not_checked, ask }: MatchResult, page: string): string {
   const parts = points.map((p) =>
     [`${VERDICT_TEXT[p.verdict]}: ${p.point}`, p.reason, ...p.sources.map((s) => s.url)].filter(Boolean).join('\n'),
   )
   if (not_checked.length > 0) parts.push(notChecked(not_checked))
-  if (ask.length > 0) parts.push(['Ask him about these:', ...ask.map((item) => `- ${item}`)].join('\n'))
+  parts.push(['Ask him', ONLY_HE_KNOWS, ...ask.map((item) => `- ${item}`)].join('\n'))
   return [`Job match for Linga Raghavendra\n${headline(points)}.`, ...parts, `${WRITTEN_BY_A_MODEL}\n${page}`].join('\n\n')
 }

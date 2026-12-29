@@ -4,7 +4,18 @@ import { ExternalLink } from '@/components/ExternalLink'
 import { SourceRows } from '@/components/SourceRows'
 import { useCopy } from '@/hooks/useCopy'
 import { plural } from '@/lib/format'
-import { headline, matchAsText, notChecked, theRest, VERDICT_TEXT, WRITTEN_BY_A_MODEL, type MatchPoint, type MatchResult, type Verdict } from '@/lib/jobMatch'
+import {
+  headline,
+  matchAsText,
+  notChecked,
+  ONLY_HE_KNOWS,
+  theRest,
+  VERDICT_TEXT,
+  WRITTEN_BY_A_MODEL,
+  type MatchPoint,
+  type MatchResult,
+  type Verdict,
+} from '@/lib/jobMatch'
 import { LINKS } from '@/lib/links'
 import { BOOK_A_CALL } from '@/lib/suggestions'
 
@@ -39,14 +50,16 @@ function Ask({ items, booking }: { items: string[]; booking: boolean }) {
   return (
     <section aria-labelledby="ask-him" className="mt-4 rounded-box bg-sunken px-4 py-4">
       <h2 id="ask-him" className="text-base font-semibold text-ink">
-        Ask him about these
+        Ask him
       </h2>
-      <p className="mt-0.5 text-sm text-muted">Files cannot show them.</p>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm break-words text-ink marker:text-muted">
-        {items.map((item, i) => (
-          <li key={`${i}-${item}`}>{item}</li>
-        ))}
-      </ul>
+      <p className="mt-0.5 text-sm text-muted">{ONLY_HE_KNOWS}</p>
+      {items.length > 0 && (
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm break-words text-ink marker:text-muted">
+          {items.map((item, i) => (
+            <li key={`${i}-${item}`}>{item}</li>
+          ))}
+        </ul>
+      )}
       <p className="mt-3 text-sm">
         {booking ? (
           <Link to="/" state={{ ask: BOOK_A_CALL }} className="rounded-control font-medium text-accent underline underline-offset-2">
@@ -92,7 +105,7 @@ export function MatchReport({ result, booking }: { result: MatchResult; booking:
           <Point key={`${i}-${point.point}`} point={point} />
         ))}
       </ul>
-      {result.ask.length > 0 && <Ask items={result.ask} booking={booking} />}
+      <Ask items={result.ask} booking={booking} />
     </>
   )
 }
