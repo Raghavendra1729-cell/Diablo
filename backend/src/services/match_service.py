@@ -108,6 +108,8 @@ class CheckedPoint:
 @dataclass
 class MatchOutcome:
     points: list[CheckedPoint]
+    # Files could show these too, but they came after the first 8.
+    not_checked: list[str]
     ask: list[str]
     timings: dict[str, int]
 
@@ -205,7 +207,9 @@ async def _match(text: str, ctx: CallContext, on_stage: StageCallback) -> MatchO
     clock.add("read", t)
     # A point that the text repeats is checked once.
     listed = {p.point.lower(): p for p in job.points if _allowed(p.point)}.values()
-    points = [CheckedPoint(p.point, p.words or [p.point]) for p in listed if p.in_files][:MAX_POINTS]
+    in_files = [p for p in listed if p.in_files]
+    points = [CheckedPoint(p.point, p.words or [p.point]) for p in in_files[:MAX_POINTS]]
+    not_checked = [p.point for p in in_files[MAX_POINTS:]]
     ask = [p.point for p in listed if not p.in_files][:MAX_ASK]
 
     if points:
@@ -219,7 +223,7 @@ async def _match(text: str, ctx: CallContext, on_stage: StageCallback) -> MatchO
         await _judge(model, points)
         clock.add("check", t)
     clock.ms["total"] = clock.elapsed()
-    return MatchOutcome(points, ask, clock.ms)
+    return MatchOutcome(points, not_checked, ask, clock.ms)
 
 
 async def match(text: str, ctx: CallContext, on_stage: StageCallback) -> MatchOutcome:

@@ -83,11 +83,12 @@ def test_events_and_result_of_a_normal_match(client, model, found):
     done = result(events)
     assert done["message"] is None
     assert done["ask"] == ["3+ years of experience"]
+    assert done["not_checked"] == []
     python, kubernetes = done["points"]
     assert (python["point"], python["verdict"]) == ("Python and FastAPI", "backed")
     assert python["reason"] == "Sasta serves its API with FastAPI."
     assert [s["path"] for s in python["sources"]] == ["docs/DESIGN.md", "backend/data/resume.md"]
-    assert python["sources"][0]["url"] == f"https://github.com/me/sasta/blob/{'a' * 40}/docs/DESIGN.md#L1-L9"
+    assert python["sources"][0]["url"] == f"https://github.com/me/sasta/blob/{'a' * 40}/docs/DESIGN.md?plain=1#L1-L9"
     assert (kubernetes["verdict"], kubernetes["sources"]) == ("none", [])
     assert set(done["latency_ms"]) == {"read", "retrieve", "check", "total"}
 
@@ -261,17 +262,18 @@ def test_salary_visa_and_place_are_things_to_ask_him(client, model, found):
 def test_text_without_a_point_to_check_gets_a_sentence_and_no_search(client, model, found, points):
     model.says(json.dumps({"points": points}))
     done = result(post(client, "My grandmother makes the best lemon cake.")[1])
-    assert done["message"].startswith("This does not read like a job description")
+    assert done["message"].startswith("There is nothing in this text that his files could show.")
     assert done["points"] == []
     assert model.calls == 1
 
 
-def test_at_most_eight_points_and_five_to_ask(client, model, found):
+def test_eight_points_are_checked_the_rest_is_named_and_five_are_to_ask(client, model, found):
     names, questions = [f"Python tool {i}" for i in range(12)], tuple(f"Question {i}" for i in range(9))
     verdicts = [verdict(i, "backed", [1]) for i in range(1, 13)]
     model.says(read_reply(*names, ask=questions), check_reply(*verdicts))
     done = result(post(client)[1])
     assert [p["point"] for p in done["points"]] == names[:8]
+    assert done["not_checked"] == names[8:]
     assert done["ask"] == list(questions[:5])
 
 

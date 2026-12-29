@@ -92,14 +92,15 @@ Checks a pasted job description against my files ([the steps](ARCHITECTURE.md#a-
 |---|---|
 | `meta` | `{"request_id": "req_..."}` |
 | `status` | `{"stage": "reading"}`, then `{"stage": "searching"}` and `{"stage": "checking"}` when there is something to check |
-| `done` | `{message, points, ask, searched_repos, latency_ms}` |
+| `done` | `{message, points, not_checked, ask, searched_repos, latency_ms}` |
 | `error` | As in the chat, with three more codes below |
 
 | Field of `done` | What it holds |
 |---|---|
 | `points` | Up to 8 of `{point, verdict, reason, sources}` |
+| `not_checked` | The points that came after the first 8, as text |
 | `ask` | Up to 5 points that files cannot show, such as years of experience |
-| `message` | A sentence when the text does not read like a job description and nothing was checked, else `null` |
+| `message` | A sentence when the text has nothing that my files could show, else `null` |
 | `searched_repos` | How many repos the search looked in, or `null` when nothing was checked |
 | `latency_ms` | `{read, retrieve, check, total}`, without the steps that did not run |
 

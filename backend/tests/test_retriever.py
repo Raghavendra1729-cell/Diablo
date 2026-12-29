@@ -71,6 +71,12 @@ def test_chunk_url_for_a_line_range_and_for_a_repo_card():
     assert head.url == "https://github.com/me/Diablo/blob/HEAD/a.py#L1-L2"
 
 
+def test_a_link_to_markdown_opens_at_the_lines_and_a_link_with_a_space_stays_whole():
+    base = f"https://github.com/me/Diablo/blob/{'f' * 40}"
+    assert chunk(path="docs/README.md").url == f"{base}/docs/README.md?plain=1#L3-L9"
+    assert chunk(path="my app/a.js").url == f"{base}/my%20app/a.js#L3-L9"
+
+
 @pytest.mark.parametrize(
     "kind,label",
     [

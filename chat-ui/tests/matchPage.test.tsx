@@ -17,6 +17,7 @@ const RESULT = {
     { point: 'Redis cache', verdict: 'partly', reason: 'It is named in a list of skills.', sources: [source] },
     { point: 'Kafka', verdict: 'none', reason: 'Nothing in the files that were found shows this.', sources: [] },
   ],
+  not_checked: [],
   ask: ['Two years of experience', 'Notice period of 30 days'],
   searched_repos: 30,
   latency_ms: { read: 900, retrieve: 80, check: 4000, total: 4980 },
@@ -127,11 +128,19 @@ describe('a job match', () => {
     expect(checks[0]!.signal.aborted).toBe(true)
   })
 
-  it('shows the friendly sentence for a text that is not a job description', async () => {
-    serve({ matches: [[frame('done', { message: 'This does not read like a job description.', points: [], ask: [], searched_repos: null })]] })
+  it('names the points that came after the first 8', async () => {
+    serve({ matches: [[frame('done', { ...RESULT, not_checked: ['Go', 'Kubernetes'] })]] })
+    open()
+    check()
+    expect(await screen.findByText('Not checked, because one check takes up to 8 points: Go, Kubernetes.')).toBeTruthy()
+  })
+
+  it('shows the friendly sentence for a text with nothing to check', async () => {
+    const message = 'There is nothing in this text that his files could show.'
+    serve({ matches: [[frame('done', { message, points: [], not_checked: [], ask: [], searched_repos: null })]] })
     open()
     check('Two eggs, flour and milk')
-    expect(await screen.findByText('This does not read like a job description.', { selector: 'p' })).toBeTruthy()
+    expect(await screen.findByText(message, { selector: 'p' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Copy result' })).toBeNull()
   })
 })

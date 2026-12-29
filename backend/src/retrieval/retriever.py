@@ -1,6 +1,7 @@
 import re
 import time
 from dataclasses import dataclass
+from urllib.parse import quote
 
 from src.config import settings
 from src.embeddings import embedder
@@ -50,7 +51,10 @@ class RetrievedChunk:
     def url(self) -> str:
         if self.kind == "repo_card":
             return f"https://github.com/{self.repo}"
-        return f"https://github.com/{self.repo}/blob/{self.sha}/{self.path}#L{self.start_line}-L{self.end_line}"
+        # GitHub shows Markdown as a page without line numbers, unless the link asks for the plain text.
+        plain = "?plain=1" if self.path.lower().endswith((".md", ".mdx")) else ""
+        lines = f"#L{self.start_line}-L{self.end_line}"
+        return f"https://github.com/{self.repo}/blob/{self.sha}/{quote(self.path)}{plain}{lines}"
 
     @property
     def short_repo(self) -> str:

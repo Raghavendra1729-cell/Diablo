@@ -134,7 +134,7 @@ sequenceDiagram
 
 `POST /v1/match/stream` checks a pasted job description against my files. It uses the search, the model client and the event stream of the chat.
 
-1. **Read.** The `small` model lists what the text asks for. For each point it gives one to three words to look for, and says whether files can show it. Up to 8 points are checked. Up to 5 others, such as years of experience or the place, are listed as things to ask me.
+1. **Read.** The `small` model lists what the text asks for. For each point it gives one to three words to look for, and says whether files can show it. The first 8 points are checked, and later ones are named as not checked. Up to 5 others, such as years of experience or the place, are listed as things to ask me.
 2. **Search.** Each point goes through the same search as a question. A passage stays only when it is from my own files and has one of the words of the point in it. A point keeps up to 3 passages, and every passage gets a number.
 3. **Check.** The `main` model gets the points with their passages. It answers with a verdict, one reason and the numbers of the passages it used.
 4. **Keep what has a source.** The server drops every number that does not belong to the point. "Backed" or "partly" with no passage left becomes "No proof found", and so does a point the search found nothing for.
