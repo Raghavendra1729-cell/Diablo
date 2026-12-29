@@ -7,6 +7,8 @@
   and removes a repo that was deleted or made private. Every job checks that too before it reads a file.
 - Nothing re-indexes everything on a timer. A repo is indexed in full only when it is new, when its rules change,
   or when I ask by hand (POST /admin/reindex). A push only indexes the files that changed.
+- repos.yaml is the list of repos and their rules. On the server it is read once at every start, so a deploy brings
+  a new repo or a changed rule into the index.
 - Webhooks are not registered here: the server token has no hook scope, so scripts/register_webhooks.py does it
   from my machine.
 """
@@ -17,10 +19,11 @@ import time
 from datetime import datetime, timezone
 
 import httpx
+import yaml
 from prometheus_client import Counter, Histogram
 from psycopg_pool import AsyncConnectionPool
 
-from src.config import settings
+from src.config import REPOS_YAML, settings
 from src.db import events, jobs, repos, traces
 from src.db.migrate import run_migrations
 from src.indexing import github
@@ -245,6 +248,18 @@ async def upsert_repo(
     return repo
 
 
+async def apply_repo_list(pool: AsyncConnectionPool) -> None:
+    """Queues a full index for each repo that is new in repos.yaml or has other rules there than in the table.
+    A repo that was switched off stays off."""
+    async with pool.connection() as conn:
+        enabled = {row["full_name"] for row in await repos.list_enabled(conn)}
+        switched_off = {name.lower() for name in await repos.all_names(conn) if name not in enabled}
+    for entry in yaml.safe_load(REPOS_YAML.read_text())["repos"]:
+        if entry["repo"].lower() not in switched_off:
+            rules = (entry.get("include_paths"), entry.get("third_party_paths"), entry.get("own_work", False))
+            await upsert_repo(pool, entry["repo"], True, *rules)
+
+
 def _created_after(facts: dict, since: str) -> bool:
     created = facts.get("created_at")
     return bool(created) and datetime.fromisoformat(created) > datetime.fromisoformat(since)
@@ -300,6 +315,8 @@ async def _work(pool: AsyncConnectionPool) -> None:
         try:
             if not migrated:
                 await run_migrations(pool)
+                if settings.production:
+                    await apply_repo_list(pool)
                 migrated = True
             now = time.monotonic()
             if now >= next_stuck_check:

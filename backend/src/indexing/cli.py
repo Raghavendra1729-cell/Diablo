@@ -5,12 +5,12 @@ from pathlib import Path
 
 import yaml
 
+from src.config import REPOS_YAML
 from src.indexing import github
 from src.indexing.indexer import IndexResult, index_local_full, index_repo_full
 from src.vectordb import vector_store
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
-REPOS_YAML = Path(__file__).resolve().parent.parent.parent / "repos.yaml"
 
 
 async def index_repo(

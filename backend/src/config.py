@@ -12,6 +12,7 @@ load_dotenv()
 logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+REPOS_YAML = BASE_DIR / "repos.yaml"
 DEFAULT_SALT = "local-dev-salt"
 MIN_ADMIN_KEY_LENGTH = 32
 

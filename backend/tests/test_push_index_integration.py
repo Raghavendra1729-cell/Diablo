@@ -1233,12 +1233,37 @@ def test_rebuild_loads_repos_yaml_queues_full_jobs_and_runs_them_with_now(pg, em
     assert repos["me/off"]["status"] == "pending" and repos["me/one"]["indexed_sha"] == "h" * 40
 
 
+def test_a_new_repo_or_a_changed_rule_in_repos_yaml_is_indexed(pg, tmp_path, monkeypatch):
+    yaml_file = tmp_path / "repos.yaml"
+    yaml_file.write_text(
+        "repos:\n  - repo: Me/Changed\n    third_party_paths: [copied.sh]\n  - repo: me/new\n"
+        "  - repo: me/same\n  - repo: me/off\n    own_work: true\n"
+    )
+    monkeypatch.setattr(worker, "REPOS_YAML", yaml_file)
+    for name in ("me/changed", "me/same"):
+        pgdb.add_repo(name, indexed_sha=BEFORE)
+    pgdb.add_repo("me/off", enabled=False)
+    pgdb.run(worker.apply_repo_list)
+    pgdb.run(worker.apply_repo_list)
+
+    queued = pgdb.query(
+        "select r.full_name, r.third_party_paths, j.kind from index_jobs j join repos r on r.id = j.repo_id order by j.id"
+    )
+    assert queued == [
+        {"full_name": "me/changed", "third_party_paths": ["copied.sh"], "kind": "full"},
+        {"full_name": "me/new", "third_party_paths": None, "kind": "full"},
+    ]
+    assert pgdb.query("select enabled, own_work from repos where full_name = 'me/off'") == [
+        {"enabled": False, "own_work": False}
+    ]
+
+
 def test_the_shipped_repos_yaml_lists_every_repo_once_and_limits_diablo():
     import yaml
 
     entries = yaml.safe_load((Path(__file__).parent.parent / "repos.yaml").read_text())["repos"]
     names = [e["repo"] for e in entries]
-    assert len(names) == len(set(names)) == 30
+    assert len(names) == len(set(names)) == 31
     assert all(n.startswith("Raghavendra1729-cell/") for n in names)
     # The prompts and the eval questions must stay out of the index.
     only = {e["repo"]: e.get("include_paths") for e in entries}["Raghavendra1729-cell/Diablo"]

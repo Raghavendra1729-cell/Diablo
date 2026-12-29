@@ -75,7 +75,7 @@ Each step in words is in [ARCHITECTURE.md](ARCHITECTURE.md#finding-the-context),
 
 By itself. When the app starts and then about once an hour, the worker asks GitHub for the list of my public repos. A new one is added and fully indexed when it is not a fork, not archived, and created after `DISCOVER_REPOS_SINCE` (17 December 2026).
 
-After that, a repo with a webhook is updated right after each push, and one without is caught by the same hourly check. `backend/scripts/register_webhooks.py` adds the webhook once the repo is in `backend/repos.yaml`. Any other repo I can add by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)).
+After that, a repo with a webhook is updated right after each push, and one without is caught by the same hourly check. `backend/scripts/register_webhooks.py` adds the webhook once the repo is in `backend/repos.yaml`. Any other repo I add to that list, and the next deploy indexes it ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)).
 
 ## A push, step by step
 
