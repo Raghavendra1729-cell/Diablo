@@ -91,7 +91,9 @@ def test_a_run_counts_what_was_right_and_what_was_too_generous():
     result = match.score(rows, replies)
     assert sent == ["Python, Kafka", "Rust"]
     assert (result["texts"], result["errors"], result["too_generous"]) == (2, 1, 1)
-    assert (result["passed"]["all"]["hits"], result["passed"]["all"]["n"]) == (1, 2)
+    # The text without a reply counts as wrong.
+    assert (result["passed"]["all"]["hits"], result["passed"]["all"]["n"]) == (1, 3)
+    assert (rows[-1]["got"], rows[-1]["passed"]) == ("no reply", False)
 
 
 def test_a_run_stops_when_the_site_has_no_room_twice_in_a_row():
