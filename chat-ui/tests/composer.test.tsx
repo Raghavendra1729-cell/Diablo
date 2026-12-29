@@ -56,6 +56,14 @@ describe('Composer', () => {
     expect(onStop).toHaveBeenCalledTimes(1)
   })
 
+  it('has a button of its own for Stop, so a click on it never sends the next question', () => {
+    const composer = (streaming: boolean) => <Composer streaming={streaming} onSend={() => {}} onStop={() => {}} onJobText={() => {}} />
+    const { rerender } = render(composer(true))
+    const stopButton = screen.getByRole('button', { name: 'Stop the answer' })
+    rerender(composer(false))
+    expect(screen.getByRole('button', { name: 'Send' })).not.toBe(stopButton)
+  })
+
   it('shows the waking line only while waking, and the composer stays enabled', () => {
     const { rerender } = render(
       <Composer streaming={false} waking={false} onSend={() => {}} onStop={() => {}} onJobText={() => {}} />,
