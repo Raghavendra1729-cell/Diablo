@@ -99,7 +99,7 @@ Checks a pasted job description against my files ([the steps](ARCHITECTURE.md#a-
 |---|---|
 | `points` | Up to 8 of `{point, verdict, reason, sources}` |
 | `not_checked` | The points that came after the first 8, as text |
-| `ask` | Up to 5 points that files cannot show, such as years of experience. The model leaves some of them out |
+| `ask` | Up to 5 points that files cannot show, such as years of experience. The model often leaves them out |
 | `message` | A sentence when the text has nothing that my files could show, else `null` |
 | `searched_repos` | How many repos the search looked in, or `null` when nothing was checked |
 | `latency_ms` | `{read, retrieve, check, total}`, without the steps that did not run |
