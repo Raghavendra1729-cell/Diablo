@@ -23,7 +23,7 @@ export function Headline({ status }: { status: ServiceStatus | null }) {
       <Figure
         value={test ? `${test.right} of ${test.n}` : DASH}
         label="test questions right"
-        note={!status ? '' : test ? `Linga's own questions, on the live site, ${fmtDay(test.run_at)}` : 'not measured yet'}
+        note={!status ? '' : test ? `the project's own questions, on the live site, ${fmtDay(test.run_at)}` : 'not measured yet'}
       />
       <Figure
         value={first === null ? DASH : fmtDuration(first)}
@@ -38,7 +38,7 @@ export function Headline({ status }: { status: ServiceStatus | null }) {
       <Figure
         value={answers === null ? DASH : String(answers)}
         label="answers given"
-        note={!status ? '' : `${kept ? `last ${kept} days` : 'in the request log'}, Linga's own tests included`}
+        note={!status ? '' : `${kept ? `last ${kept} days` : 'in the request log'}, test questions included`}
       />
     </dl>
   )

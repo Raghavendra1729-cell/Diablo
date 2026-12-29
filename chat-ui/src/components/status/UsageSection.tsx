@@ -22,7 +22,7 @@ export function UsageSection({ status }: { status: ServiceStatus }) {
   const kept = status.history?.kept_days
   return (
     <Section title="Usage and limits" lead={week == null ? 'The answers could not be counted right now.' : `${plural(week, 'answer')} in the last 7 days.`}>
-      <p className="max-w-[60ch] text-sm text-muted">These are answers, not visitors, and Linga's own test questions are among them.</p>
+      <p className="max-w-[60ch] text-sm text-muted">These are answers, not visitors, and the project's own test questions are among them.</p>
       {days && <ColumnChart title={`Answers a day, last ${days.length} days (UTC)`} heading="Day" columns={dayColumns(days)} />}
       <p className="max-w-[60ch] text-sm text-muted">
         <span className="font-semibold text-ink">Limits. </span>
