@@ -88,8 +88,10 @@ export function Composer({ streaming, waking = false, unreachable = false, onSen
             aria-invalid={tooLong || undefined}
             className="min-w-0 flex-1 resize-none bg-transparent py-2 text-base text-ink placeholder:text-muted focus:outline-none!"
           />
+          {/* Two keys, so they are two buttons. As one, a click on Stop became a click on Send. */}
           {streaming ? (
             <button
+              key="stop"
               type="button"
               onClick={onStop}
               aria-label="Stop the answer"
@@ -100,6 +102,7 @@ export function Composer({ streaming, waking = false, unreachable = false, onSen
             </button>
           ) : (
             <button
+              key="send"
               type="submit"
               disabled={length === 0 || tooLong}
               aria-label="Send"
