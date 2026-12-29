@@ -19,6 +19,7 @@ from src.indexing.filters import is_indexable, looks_like_secret
         "x/y/main.cpp",
         "docs/notes.txt",
         "package.json",
+        "terraform/main.tf",
         "Tool.JAVA",
     ],
 )
@@ -26,7 +27,7 @@ def test_normal_source_files_are_indexed(path):
     assert is_indexable(path, 100, None)
 
 
-@pytest.mark.parametrize("path", ["logo.png", "data.csv", "app.exe", "notes", "Dockerfile.bak", "run.pyc"])
+@pytest.mark.parametrize("path", ["logo.png", "data.csv", "app.exe", "notes", "Dockerfile.bak", "run.pyc", "a.tfvars"])
 def test_other_extensions_are_skipped(path):
     assert not is_indexable(path, 100, None)
 
