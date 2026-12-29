@@ -6,7 +6,7 @@ What a caller sends and what comes back. What happens in between is in [ARCHITEC
 - **Validation.** A body with an unknown field or a wrong value gets 422 with `{"detail": [{"loc", "msg", "type"}]}`, without a copy of the input. Only the voice endpoint ignores unknown fields.
 - **Request id.** The server gives every response an `X-Request-Id` (`req_` and 16 hex characters). An id sent by the caller only goes to the log.
 - **Other websites.** There are no CORS headers unless `ALLOWED_ORIGINS` lists the site. A listed one may use GET and POST, without credentials.
-- **In the browser.** `/docs` lists all routes and can call them. The admin routes still need the key.
+- **In the browser.** `/docs` lists all routes and can call them.
 
 ## Chat
 
@@ -21,7 +21,7 @@ The web chat. The answer comes as server-sent events.
 - `message` has 1 to 2000 characters.
 - `history` has at most 20 turns, with the roles `user` and `assistant`. A user turn has up to 2000 characters, an assistant turn up to 12000.
 
-The history comes from the client, so nothing in it is trusted. A user turn that the guardrails would refuse is left out of what the model sees, together with the replies after it. An assistant turn that tries to change the rules is left out too. Only the message itself can get a request refused.
+The history comes from the client, so nothing in it is trusted. A user turn that the guardrails would refuse is left out of what the model sees, together with the replies after it, and so is an assistant turn that tries to change the rules. Only the message itself can get a request refused.
 
 Events, in order ([with the calls behind them](ARCHITECTURE.md#a-web-question-step-by-step)):
 
@@ -42,7 +42,7 @@ When nothing else is sent for 10 seconds, a comment line (`: still working`) goe
 - `origin` is `own` or `third_party`.
 - `url` opens the file on GitHub at these lines and this commit. For a repo card it opens the repo.
 
-The list has the chunks of every repo that the answer or the question names, and of every file that the answer names. A chunk of my notes is in it only when no repo is, or when the answer has words that only this chunk has. When that leaves nothing, all chunks are listed, unless a live tool answered. The list is empty when `done.kind` is not `answer`.
+The list has the chunks of every repo that the answer or the question names, and of every file that the answer names. My notes are in it only when no repo is, or when the answer has words that only they have. When that leaves nothing, all chunks are listed, unless a live tool answered. The list is empty when `done.kind` is not `answer`.
 
 #### `done`
 
@@ -202,54 +202,32 @@ Sending a stored delivery again is a `duplicate`, so a failed job is started aga
 
 ### `GET /v1/status`
 
-Public. This is what the metrics page shows. It is built at most once in 30 seconds, and a field without data is `null`.
+Public. This is what the metrics page shows. It is built at most once in 30 seconds, and a part without data is `null`.
 
-```text
-{
-  "version": "<commit or dev>",
-  "index": {"repos": <repos in Qdrant>, "last_indexed_at": null, "push_to_searchable_s": {"p50": null, "p95": null, "n": 0}},
-  "eval": {"git_sha": "...", "git_dirty": false, "run_at": "...", "k": <top_k>, "holdout_n": <n>, "holdout_hit_rate": <0..1>, "holdout_mrr": <0..1>, "code_read_n": <n>, "code_read_hit_rate": <0..1>},
-  "latency_ms": {"first_token": {"p50": null, "p95": null}, "total": {"p50": null, "p95": null}, "n": 0},
-  "providers": {
-    "gateway": {"url_configured": true, "state": "up", "providers": [{"name": "mock", "healthy": true, "last_seen": null}]},
-    "fallbacks_24h": <n>,
-    "errors_24h": {"model_unavailable": <n>, "model_busy": <n>, "rate_limited": <n>}
-  },
-  "features": {"booking": false, "voice": true, "voice_number": "<number>", "live_metrics_url": "<url>"},
-  "usage": {"answers_24h": <n>, "answers_7d": <n>, "answers_total": <n>},
-  "history": {"kept_days": 30, "answers_by_day": [{"day": "2026-12-26", "answers": <n>}], "answers_by_second": [<n>, ...]},
-  "tools": {"calls_7d": <n>, "ok_7d": <n>, "success_rate_7d": <0..1>, "by_tool": [{"name": "get_cp_profiles", "calls": <n>, "ok": <n>}]},
-  "answer_eval": {"right": <n>, "n": <n>, "groups": {"right_tool": {"right": <n>, "n": <n>}, ...}, "lookup_only": <n>, "run_at": "...", "server_version": "..."},
-  "match_eval": null,
-  "webhooks": {"enabled": false, "last_received_at": null, "received_7d": <n>}
-}
-```
+| Field | What it holds |
+|---|---|
+| `version` | The running commit |
+| `index` | How many repos are in Qdrant, when one was last indexed, and p50, p95 and count of push to searchable over 30 days |
+| `eval` | The [retrieval eval](TESTING.md#retrieval-eval), from `latest.json`: hit rate and MRR of the holdout, the code read check, the date and the commit |
+| `answer_eval` | The [196 questions](TESTING.md#tools-and-answers-196-questions), from `cases_holdout.json`: how many are right, in all and per group. `lookup_only` counts misses whose answer was right, but which ran a live lookup that was not needed |
+| `match_eval` | The [job match](TESTING.md#job-match), from `match.json`, in the same form |
+| `latency_ms` | p50 and p95 of the first token (web only) and of the whole answer, for the answers of the last 24 hours |
+| `providers` | `gateway.state` is `up`, `down`, `unknown`, or `off` when no gateway is configured. Next to it is the list of providers from the gateway's own status, and the fallbacks and errors of the last 24 hours |
+| `features` | Whether booking and voice are on, and the phone number and the dashboard link when they are set |
+| `usage` | Answers in the last 24 hours, in 7 days, and all that are still stored |
+| `history` | `answers_by_day` has the last 14 days in UTC, the oldest first. `answers_by_second` has 11 numbers: answers that took under 1 s, 1 to 2 s and so on, and 10 s or more |
+| `tools` | Tool calls of the last 7 days and how many worked, in all and per tool |
+| `webhooks` | Whether they are on, when the last one came, and how many in 7 days |
 
-- **The three evals** come from files in `backend/eval/results/`: `eval` from `latest.json`, `answer_eval` from `cases_holdout.json` ([the 196 questions](TESTING.md#tools-and-answers-196-questions)) and `match_eval` from `match.json` ([job match](TESTING.md#job-match)). A missing file gives `null`. `lookup_only` counts misses whose answer was right, but which ran a live lookup that was not needed.
-- **The other numbers** are counted from the stored traces and jobs, so they cover 30 days at most. `latency_ms` is about answers without an error in the last 24 hours, and its first token about the web only.
-- `gateway.state` is `up`, `down`, `unknown`, or `off` when no gateway is configured. The list next to it is from the gateway's own `/v1/status`.
-- `answers_by_day` has the last 14 days in UTC, the oldest first. `answers_by_second` has 11 numbers: answers that took under 1 s, 1 to 2 s and so on, and 10 s or more.
-- `voice_number` and `live_metrics_url` are there only when they are configured.
+The numbers are counted from the stored traces and jobs. Traces are kept for 30 days.
 
 ### `GET /v1/live`
 
-Public. My numbers from Codeforces, LeetCode, AtCoder and CodeChef, and a summary from GitHub.
+Public. My numbers from the coding sites and GitHub, as `{fetched_at, cp, github}`.
 
-```text
-{
-  "fetched_at": "...",
-  "cp": [{
-    "site": "codeforces", "label": "Codeforces", "handle": "...", "url": "https://codeforces.com/profile/...",
-    "ok": true, "rating": <n>, "max_rating": <n>, "rank": "...", "solved": null, "contests": <n>,
-    "recent": [{"problem": "...", "verdict": "Accepted", "lang": "...", "at": "..."}],
-    "fetched_at": "..."
-  }],
-  "github": {"public_repos": <n>, "latest_push": {"repo": "...", "url": "https://github.com/...", "pushed_at": "..."}}
-}
-```
-
-- A site that cannot be read has `ok: false`, `null` numbers and an empty `recent`. The route still answers 200. `recent` has at most 5 submissions.
-- `latest_push` is the last pushed repo that is not a fork.
+- `cp` has one entry each for Codeforces, LeetCode, AtCoder and CodeChef: `{site, label, handle, url, ok, rating, max_rating, rank, solved, contests, recent, fetched_at}`. `recent` has my last 5 submissions at most.
+- `github` is `{public_repos, latest_push}`, and `latest_push` is the last pushed repo that is not a fork.
+- A site that cannot be read has `ok: false`, `null` numbers and an empty `recent`. The route still answers 200.
 - A site is asked at most once in 10 minutes, GitHub once in 5, and after a failure once a minute.
 
 ### `GET /v1/index/status`
