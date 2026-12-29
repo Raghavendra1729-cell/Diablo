@@ -1,8 +1,8 @@
 -r requirements.txt
-respx==0.21.1
-ruff==0.8.4
-pytest==8.3.0
+respx==0.23.1
+ruff==0.17.8
+pytest==9.2.0
 # For the test client of Starlette.
-httpx2==2.18.1
-httpcore2==2.18.1
+httpx2==2.18.2
+httpcore2==2.18.2
 truststore==0.10.5
