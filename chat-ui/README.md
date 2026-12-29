@@ -77,7 +77,7 @@ The requests of the metrics page run only while the tab is visible (`src/lib/pol
 
 ## Layout
 
-`src/api/` is the only code that calls `fetch`. `src/lib/` has the logic without React (reading the stream, the messages, what is kept in the tab), `src/hooks/` connects both to React, and `src/components/` has one folder for each part of the page.
+`src/api/` is the only code that calls `fetch`. `src/lib/` has the logic without React (reading the stream, the messages, what is kept in the tab), and `src/hooks/` connects both to React. The three pages are in `src/pages/`, and `src/components/` has one folder for each part of a page.
 
 ## Accessibility
 
