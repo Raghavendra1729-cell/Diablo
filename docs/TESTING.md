@@ -1,8 +1,6 @@
 # Testing
 
-The evals and measurements come first: how good and how fast Diablo is. The [automated tests](#test-suites) are at the end. They say whether it works, and they run on every push.
-
-No automated test calls a real model. The model is faked, or played by `backend/mock_llm.py`, a small server that answers with the first lines of its context. The runs against the live site do use the real model, and I start them by hand.
+First how good and how fast Diablo is, then the [automated tests](#test-suites), which run on every push. No automated test calls a real model: `backend/mock_llm.py` plays it, and answers with the first lines of its context. The runs against the live site do use the real model, and I start them by hand.
 
 ## Tools and answers, 196 questions
 
@@ -18,7 +16,7 @@ cd backend
 .venv/bin/python -m eval.tool_use --server-only --cases eval/cases_tune.yaml --allow-dirty
 ```
 
-For the holdout it prints only ids, so that I do not tune on a question it got wrong.
+For the holdout it prints only ids, so that nobody tunes on a question it got wrong.
 
 **On the live site,** 28 December 2026, one run of the holdout on version `2b368e0`, which is before the fixes below ([every question and its result](../backend/eval/results/cases_holdout.json)):
 
@@ -42,6 +40,8 @@ Five of the six misses were a live lookup that was wrong or not needed. In four 
 
 The intervals before and after overlap. 65 is the fairer number: then I fixed one holdout case I had seen, and the committed files are from that later run, with 66. The numbers after the fixes are from the server alone, without a model.
 
+An earlier test of the live tools had 26 questions ([tool_use.json](../backend/eval/results/tool_use.json), 17 December 2026). They were written together with the router, so the 26 of 26 only shows that the router knows these wordings.
+
 ### What the questions found
 
 These bugs came up with the questions, or when I searched the code for weak spots. They are fixed:
@@ -57,8 +57,6 @@ These bugs came up with the questions, or when I searched the code for weak spot
 Some technical questions are refused as private. A private word together with "he" or "his" is enough, as in "How does his gateway know the health of a provider?" or "How much faster does batching make his server?". The same questions without "his" are answered. Looser patterns also let private questions through, so I took them back: a refused technical question is the smaller mistake.
 
 When no pattern catches a private question, the model gets it. I asked the live site six of those on 28 December 2026 (allergies, hospital, stress, pay at Scaler, party, dating). Five got "I don't have that detail" and one the off-topic reply. After that I added a line to the prompt that names the private matters.
-
-An earlier test of the live tools had 26 questions ([tool_use.json](../backend/eval/results/tool_use.json), 17 December 2026). They were written together with the router, so the 26 of 26 only shows that the router knows these wordings.
 
 ## Job match
 
@@ -94,11 +92,10 @@ QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.retrieval
 
 The questions are in `backend/eval/golden.yaml`. They were written by reading the repos, each with the files that answer it and what it needs (my notes, docs or code). Some have no answer in my files. I tune on one part (`tune`) and check on the other (`holdout`).
 
-- **Hit rate** is the share of questions with a right file in the top 6. For code, the card of the file counts too. It has a Wilson 95% interval.
+- **Hit rate** is the share of questions with a right file in the top 6, with a Wilson 95% interval. For code, the card of the file counts too.
 - **MRR** is 1 divided by the position of the first right file, averaged.
 - **Code read check:** for 20 questions about code, is the fact in the 80 lines that are read?
-- **Other people's files:** none may come back unless the question names their repo.
-- The whole set runs twice, to see that the ranking stays the same.
+- It also checks that other people's files only come back when the question names their repo, and that a second run gives the same ranking.
 
 The recorded run, on my laptop, 15 December 2026 ([latest.md](../backend/eval/results/latest.md) has all groups):
 
@@ -111,8 +108,8 @@ The recorded run, on my laptop, 15 December 2026 ([latest.md](../backend/eval/re
 The groups are small, so I do not read much into a difference of one or two questions. What I tried on the tune questions is in [experiments.md](../backend/eval/experiments.md).
 
 - **Labels.** On 28 December 2026 I checked every label again. Three tune questions about ratings (q048, q050, q060) are out, because my resume file no longer has ratings; they had counted as hits. In the holdout, q053 lost a second expected file that no longer exists, which changes no result.
-- **Commits.** The commit named in these result files and in the two latency files is from before I squashed that branch, so it is not in the public history.
-- **No refusal by score.** The table at the end of `latest.md` shows that no score separates questions with an answer from those without one. So the app leaves refusing to the model.
+- **Commits.** The commit named in these files and in the two latency files is from before I squashed that branch, so it is not in the public history.
+- **No refusal by score.** No score separates questions with an answer from those without one (the table is at the end of `latest.md`), so refusing is left to the model.
 
 ### The gate
 
@@ -124,9 +121,9 @@ CI runs this eval on every push and fails when the holdout drops under the minim
 QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.answers --mock --allow-dirty
 ```
 
-This sends the same questions through the whole answer path with the mock model. The mock repeats its context, so the run shows that search, prompt, streaming and scoring work together, and its scores say nothing about quality. With `GATEWAY_URL` and `GATEWAY_KEY` set and without `--mock` it uses a real model.
+This sends the same questions through the whole answer path with the mock model. It shows that search, prompt, streaming and scoring work together, and its scores say nothing about quality. With `GATEWAY_URL` and `GATEWAY_KEY` set and without `--mock` it uses a real model.
 
-An eval writes no results from a tree with changes. `--allow-dirty` is there because the retrieval eval before it has just changed the result files.
+An eval refuses to run in a tree with changes. `--allow-dirty` is there because the retrieval eval before it has just changed the result files.
 
 ## Speed of an answer
 
@@ -159,7 +156,7 @@ The first visit to the chat page on a simulated phone (1.6 Mbit/s, 150 ms delay,
 | First paint | 2.94 s | 1.10 s |
 | Transferred | 512 KB | 177 KB |
 
-The change: the metrics page, the trace drawer and the markdown parser load only when needed, and the built files are compressed and cached. I did not keep the raw output of this measurement or of the four questions under "Speed of an answer".
+The metrics page, the trace drawer and the markdown parser now load only when needed, and the built files are compressed and cached. I did not keep the raw output of this measurement or of the four questions under "Speed of an answer".
 
 ## Push to searchable
 
@@ -188,22 +185,20 @@ cd backend && DATABASE_URL=postgresql://diablo:diablo@localhost:5445/diablo .ven
 
 What the unit tests hold down, with GitHub, Cal.com and Vapi faked:
 
-- **The answer stream.** A tool line never reaches the visitor, the events come in order, every kind of error has its code, and the model call stops when the browser leaves.
-- **Model calls.** When the direct fallback is used and when it is not, and that the system prompt is the same for every question.
+- **The answer stream.** A tool line never reaches the visitor, every kind of error has its code, and the model call stops when the browser leaves.
 - **Private questions and attacks.** 102 private questions and 22 prompt attacks are recorded with what an earlier version did. A test fails when one that it refused gets through.
-- **Job match.** A verdict without a passage of its own point is never shown, only my own files count, and an order in the pasted text changes nothing.
+- **Job match.** A verdict without a passage of its own point is never shown, and an order in the pasted text changes nothing.
 - **Booking.** Only the exact confirmation and a plain yes book a call, and the times come only from Cal.com.
-- **Voice.** 401 without the secret, spoken errors, the deadline of a turn, nothing spoken twice.
 - **Search and code.** The order of the merged results, follow-up questions, which files may be read, and that the window lands on the right lines.
-- **Prompts.** No fact about me is in a prompt, apart from the line that names my three main projects.
-- **The docs.** The numbers of the two main evals in the README and on this page are the ones in the result files.
+- **Voice.** 401 without the secret, spoken errors, the deadline of a turn, nothing spoken twice.
+- **Prompts and docs.** No fact about me is in a prompt, apart from the line that names my three main projects. The numbers of the two main evals in the README and on this page are the ones in the result files.
 
 The integration tests run the real queue on Postgres and real Qdrant collections:
 
 - **The webhook.** Signatures, repeated deliveries, bodies that are too large, other branches.
 - **The queue.** Two workers never take the same repo, a failed job waits longer each time, and a stuck job is put back.
 - **The index.** It ends at the head that GitHub reports. A file that gets shorter, is renamed, is deleted or turns into a secret leaves nothing behind.
-- **The whole path.** From a signed webhook to a search that finds the new text with the new commit.
+- **The whole path,** from a signed webhook to a search that finds the new text with the new commit.
 
 ## Deployment tests
 
