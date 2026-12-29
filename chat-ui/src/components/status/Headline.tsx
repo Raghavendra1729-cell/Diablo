@@ -22,7 +22,7 @@ export function Headline({ status }: { status: ServiceStatus | null }) {
     <dl className="mt-8 grid grid-cols-2 gap-x-5 gap-y-7 lg:grid-cols-4">
       <Figure
         value={test ? `${test.right} of ${test.n}` : DASH}
-        label="test questions right"
+        label="test questions passed"
         note={!status ? '' : test ? `the project's own questions, on the live site, ${fmtDay(test.run_at)}` : 'not measured yet'}
       />
       <Figure

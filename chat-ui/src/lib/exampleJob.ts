@@ -9,7 +9,7 @@ What you will do
 
 Good to have
 - Kafka
-- Terraform
+- Ansible
 
 You bring two years of experience, can start within 30 days and work from our Bengaluru office three days a week.
 `

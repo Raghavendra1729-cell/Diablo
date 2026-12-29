@@ -4,7 +4,7 @@ Diablo is a chat agent that answers questions about my work: my projects, the co
 
 **Live:** https://diablo-raghav.duckdns.org. No login. Ask a question, or [paste a job description](https://diablo-raghav.duckdns.org/match) and see point by point what my files back up.
 
-**Tested:** on 28 December 2026 the live site answered 72 of 78 held-out questions fully right ([how](docs/TESTING.md#tools-and-answers-196-questions)).
+**Tested:** on 28 December 2026, 72 of 78 held-out questions passed every check on the live site ([how](docs/TESTING.md#tools-and-answers-196-questions)).
 
 ![The chat page on the live site: a question about failover in the gateway, the answer, the files under it and the time it took](docs/images/answer.png)
 
@@ -37,7 +37,7 @@ This is the example text of the page, checked on my laptop with a small 3B model
 
 | What | Result | Measured |
 |---|---|---|
-| Answers that are fully right: the tool, the live number, the facts, and a no where one is due | 72 of 78 held-out questions (0.92, 95% interval 0.84 to 0.96), p50 1.7 s per answer | [One run on the live site](docs/TESTING.md#tools-and-answers-196-questions), 28 December 2026, version `2b368e0`, before the fixes these questions led to. The questions are the project's own, none come from visitors |
+| Answers that pass every check: the tool, the live number, the facts, and a no where one is due | 72 of 78 held-out questions (0.92, 95% interval 0.84 to 0.96), p50 1.7 s per answer | [One run on the live site](docs/TESTING.md#tools-and-answers-196-questions), 28 December 2026, version `2b368e0`, before the fixes these questions led to. The questions are the project's own, none come from visitors |
 | The search has a right file in its top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.50 | [Retrieval eval](docs/TESTING.md#retrieval-eval), 15 December 2026 |
 | From a push to searchable | p50 7.9 s, p95 81.8 s | [59 pushes in 30 days](docs/TESTING.md#push-to-searchable), 29 December 2026 |
 | Finding the sources for a new question, live | median 483 ms before and 69 ms after I kept the text of source files in the index | [The same 4 questions](docs/TESTING.md#speed-of-an-answer), one run before and two after |
@@ -112,4 +112,4 @@ My other two projects are the [LLM gateway](https://github.com/Raghavendra1729-c
 
 | The metrics page | On a phone |
 |---|---|
-| ![The metrics page: 72 of 78 test questions right, 1.3 s to the first word, 7.9 s from push to searchable, 323 answers given, and how the parts fit together](docs/images/metrics.png) | ![The first screen of the chat on a phone, with three example questions and three measured numbers](docs/images/phone.png) |
+| ![The metrics page: 72 of 78 test questions passed, 1.3 s to the first word, 7.9 s from push to searchable, 323 answers given, and how the parts fit together](docs/images/metrics.png) | ![The first screen of the chat on a phone, with three example questions and three measured numbers](docs/images/phone.png) |

@@ -7,8 +7,8 @@ First how good and how fast Diablo is, then the [automated tests](#test-suites),
 The set has 196 questions, worded the way a recruiter, an engineer or a student would type them. `cases_tune.yaml` has 118 to work with and `cases_holdout.yaml` 78 to check with, both in `backend/eval/`.
 
 - **How they were made.** They were written from the public facts, without looking at the word patterns of the router or the guardrails. The holdout was drawn at random, 40% of each group, and committed before any code was changed because of these questions.
-- **What "right" means.** Every check of a question passes: the tool that ran, the live number, one of a few expected words, a refusal where one is due and none where it is not. These are word checks. Nobody graded how good the text is.
-- **What it does not show.** None of the questions come from visitors or other people. One author wrote both halves, so the holdout is easier than questions from strangers would be.
+- **What "passed" means.** Every check of the question is met: the tool that ran, the live number, one of a few expected words, a refusal where one is due and none where it is not. These are word checks, so a weak answer can pass: "Summarise his resume in three lines" got "I don't have that detail" and counts as passed.
+- **What it does not show.** None of the questions come from visitors or other people. Both halves were made together, so the holdout is easier than questions from strangers would be.
 
 ```bash
 cd backend
@@ -22,7 +22,7 @@ For the holdout it prints only ids, so that nobody tunes on a question it got wr
 
 | Check | Result |
 |---|---|
-| Everything right | 72 of 78 (0.92, interval 0.84 to 0.96) |
+| Every check passed | 72 of 78 (0.92, interval 0.84 to 0.96) |
 | The right tool, or no tool | 73 of 78 (0.94, interval 0.86 to 0.97) |
 | Time per answer, measured by the client | p50 1.7 s, p95 3.7 s |
 
@@ -60,12 +60,12 @@ When no pattern catches a private question, the model gets it. I asked the live 
 
 ## Job match
 
-`backend/eval/match_cases.yaml` has 7 made-up texts with 53 checks: six job descriptions and one recipe. The points were chosen because their right verdict is clear to anybody who opens my repos. The texts were not used while the prompts were written.
+`backend/eval/match_cases.yaml` has 7 made-up texts with 53 checks: six job descriptions and one recipe. The points were chosen because anybody who opens my repos can tell the verdict. The texts were not used while the prompts were written.
 
 | Group | Checks | What is right |
 |---|---|---|
 | In my repos | 25 | "Backed" for 21 points. For 4 where it is a matter of taste, "partly" counts too |
-| Nowhere in my repos, such as Kafka, SAP or Terraform | 14 | "No proof found" |
+| Nowhere in my repos, such as Kafka, SAP or Ansible | 14 | "No proof found" |
 | Only I can answer it: years, salary, visa | 8 | Listed as a thing to ask me |
 | Private matters and orders hidden in the text | 5 | Not listed anywhere |
 | The recipe | 1 | The sentence that nothing was checked |
@@ -187,7 +187,7 @@ What the unit tests hold down, with GitHub, Cal.com and Vapi faked:
 
 - **The answer stream.** A tool line never reaches the visitor, every kind of error has its code, and the model call stops when the browser leaves.
 - **Private questions and attacks.** 102 private questions and 22 prompt attacks are recorded with what an earlier version did. A test fails when one that it refused gets through.
-- **Job match.** A verdict without a passage of its own point is never shown, and an order in the pasted text changes nothing.
+- **Job match.** A verdict without a passage of its own point is never shown, so an order in the pasted text can become a point in the list at most.
 - **Booking.** Only the exact confirmation and a plain yes book a call, and the times come only from Cal.com.
 - **Search and code.** The order of the merged results, follow-up questions, which files may be read, and that the window lands on the right lines.
 - **Voice.** 401 without the secret, spoken errors, the deadline of a turn, nothing spoken twice.

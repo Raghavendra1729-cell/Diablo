@@ -21,7 +21,7 @@ function factsOf(status: ServiceStatus): Fact[] {
   const { answer_eval: test, index, latency_ms: latency } = status
   const facts: Fact[] = []
   if (index.repos) facts.push({ value: String(index.repos), text: 'repositories indexed' })
-  if (test) facts.push({ value: `${test.right} of ${test.n}`, text: `test questions right, ${fmtDay(test.run_at)}` })
+  if (test) facts.push({ value: `${test.right} of ${test.n}`, text: `test questions passed, ${fmtDay(test.run_at)}` })
   if (latency.first_token.p50 !== null) facts.push({ value: fmtDuration(latency.first_token.p50), text: 'to the first word (median)' })
   return facts
 }
@@ -29,7 +29,7 @@ function factsOf(status: ServiceStatus): Fact[] {
 // It holds the place of the real numbers while they load, so nothing on the page moves when they arrive.
 const LOADING: Fact[] = [
   { value: '00', text: 'repositories indexed' },
-  { value: '00 of 00', text: 'test questions right, 00 Dec 2026' },
+  { value: '00 of 00', text: 'test questions passed, 00 Dec 2026' },
   { value: '0.0 s', text: 'to the first word (median)' },
 ]
 

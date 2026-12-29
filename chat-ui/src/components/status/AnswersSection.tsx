@@ -21,7 +21,7 @@ const KIND: Record<string, string> = {
 function KindsOfQuestion({ test }: { test: LiveRun }) {
   return (
     <div>
-      <h3 className="mb-2 text-sm font-semibold text-ink">Right answers by kind of question</h3>
+      <h3 className="mb-2 text-sm font-semibold text-ink">Passed, by kind of question</h3>
       <Rows>
         {Object.entries(test.groups).map(([name, { right, n }]) => (
           <Metric key={name} label={KIND[name] ?? name} value={`${right} of ${n}`} mono />
@@ -35,14 +35,14 @@ export function AnswersSection({ status }: { status: ServiceStatus }) {
   const { answer_eval: test, match_eval: match } = status
   if (!test) return <Section title="Answer quality" lead="No test run is stored yet." />
   return (
-    <Section title="Answer quality" lead={`${test.right} of ${test.n} test questions were answered right on the live site.`}>
+    <Section title="Answer quality" lead={`${test.right} of ${test.n} test questions passed every check on the live site.`}>
       <p className="max-w-[60ch] text-sm text-muted">
         One run on {fmtDay(test.run_at)}, version {test.server_version}. The questions are the project's own, worded the way a recruiter,
         an engineer or a student would type them. They were set apart before any code was changed. None come from visitors.
       </p>
       <p className="max-w-[60ch] text-sm text-muted">
-        Right means that the live lookup, the number, the expected word or the refusal is the one it should be. These are word checks.
-        Nobody graded how good the text is.
+        A question passes when the live lookup, the number, the expected word or the refusal is the one it should be. These are simple
+        checks, so a weak answer can still pass.
       </p>
       <KindsOfQuestion test={test} />
       <p className="max-w-[60ch] text-sm text-muted">

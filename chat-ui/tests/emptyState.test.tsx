@@ -59,7 +59,7 @@ describe('EmptyState', () => {
 
   it('shows three measured numbers, and leaves out one that is not known', () => {
     show(status)
-    expect(facts()).toEqual(['30 repositories indexed', '72 of 78 test questions right, 28 Dec 2026', '1.3 s to the first word (median)'])
+    expect(facts()).toEqual(['30 repositories indexed', '72 of 78 test questions passed, 28 Dec 2026', '1.3 s to the first word (median)'])
     cleanup()
     show({ ...status, answer_eval: null, latency_ms: { ...status.latency_ms, first_token: { p50: null, p95: null } } })
     expect(facts()).toEqual(['30 repositories indexed'])
