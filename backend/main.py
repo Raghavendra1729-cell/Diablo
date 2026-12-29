@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
-from src.api import admin, calendar, chat, health, match, status, voice, webhooks
+from src.api import admin, calendar, chat, health, job_stats, match, status, voice, webhooks
 from src.api.assets import BuiltAssets
 from src.api.errors import validation_error_handler
 from src.api.middleware import RequestContextMiddleware
@@ -85,7 +85,7 @@ if settings.allowed_origins:
 app.add_middleware(RequestContextMiddleware)
 app.add_exception_handler(RequestValidationError, validation_error_handler)
 
-for module in (health, chat, match, voice, calendar, status, webhooks, admin):
+for module in (health, chat, match, voice, calendar, status, webhooks, admin, job_stats):
     app.include_router(module.router)
 
 frontend_dist = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "chat-ui", "dist")
