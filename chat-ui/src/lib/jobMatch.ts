@@ -63,7 +63,7 @@ export function theRest(points: MatchPoint[]): string {
 }
 
 // "8 of 8 points" would be too much praise when the text has more of them.
-export const notChecked = (names: string[]) => `Not checked, because one check takes up to 8 points: ${names.join(', ')}.`
+export const notChecked = (names: string[]) => `Not checked, because one check takes up to 8 points: ${names.join('; ')}.`
 
 export const WRITTEN_BY_A_MODEL = 'A model wrote this from the files it found and can be wrong. Open the links to check it.'
 
