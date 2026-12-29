@@ -41,8 +41,8 @@ export function Header() {
             <span className="size-3 rounded-[3px] bg-accent" aria-hidden="true" />
             <span className="sr-only min-[375px]:not-sr-only">Diablo</span>
           </span>
-          <span className="hidden md:inline text-sm text-muted truncate">
-            answers about Linga's work
+          <span className="hidden lg:inline text-sm text-muted truncate">
+            answers about Linga Raghavendra's work
           </span>
         </div>
         <div className="flex items-center gap-2 sm:gap-4 shrink-0">

@@ -457,7 +457,7 @@ def test_questions_about_him_are_not_general_help(message):
 
 def test_the_off_topic_reply_points_at_what_he_can_be_asked():
     assert GUARDRAIL_RESPONSE == (
-        "I only answer questions about Raghavendra: his projects, code, coding profiles, or booking a call with him. "
+        "I only answer questions about Linga Raghavendra: his projects, code, coding profiles, or booking a call with him. "
         "Try asking what he's building right now."
     )
     assert "AI assistant" not in GUARDRAIL_RESPONSE
