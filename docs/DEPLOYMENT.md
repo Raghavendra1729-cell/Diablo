@@ -55,7 +55,7 @@ A dropped ssh connection does not stop a deploy halfway. The scans run again eve
 
 ### When a deploy run is red
 
-The log of the run ends with the exit code of `deploy.sh`:
+The step "Deploy over ssh" shows the exit code of `deploy.sh`:
 
 | Exit code | Meaning | What I do |
 |---|---|---|
