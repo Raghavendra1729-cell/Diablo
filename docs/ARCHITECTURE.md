@@ -121,6 +121,7 @@ sequenceDiagram
 
 7. **Model.** The call streams through the gateway under the alias `main`, and the text goes to the browser as `token` events. A line starting `TOOL: {json}` is held back and never shown.
    - The system message is the same for every question. The date, the `<context>` block and the question go in the last user message, so the model server can reuse the cached prompt.
+   - Before that go the last 8 messages of the chat. To sum up the chat, the model gets as much of it as fits.
    - One line of the context says when each repo in it was indexed, and at which commit.
 8. **Tools.** The model can ask for one tool. The server checks the line and runs the tool, and the model answers once more, so there are at most two model calls.
    - When a tool fails, the model is told so, and the prompt says to give no number then.
