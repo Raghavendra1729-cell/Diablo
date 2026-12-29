@@ -255,6 +255,7 @@ rm "$SITE"
 run caddy-site.sh
 check "exit 0" exit_is 0
 check "the block is written for the host in .env" site_for diablo.example.com
+check "it keeps a request for 15 seconds during a deploy" grep -q "lb_try_duration 15s" "$SITE"
 check "it is validated" called "caddy validate"
 check "Caddy is reloaded" called "caddy reload"
 check "no .new or .old file is left" no_leftovers
