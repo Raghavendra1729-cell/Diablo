@@ -27,7 +27,7 @@ Paste one at [/match](https://diablo-raghav.duckdns.org/match), and it is checke
 2. The server searches my repos and notes for each point.
 3. The model says which passages back a point. The server throws away every claim that does not name a passage found for that point, and shows "No proof found" instead.
 
-Files cannot show years of experience, a start date or a salary. Every result says so, and lists the ones that the model found in the text as things to ask me. My server does not store the pasted text.
+Years of experience, the start date and the salary are questions for me, not for my files. Every result says so, and lists the ones that the model found in the text. My server does not store the pasted text.
 
 ![The job match page: 5 of 7 points are backed by his work, and for each point the verdict, one reason and links to the files](docs/images/match.png)
 
@@ -38,7 +38,7 @@ This is the example text of the page, checked on the live site on 29 December 20
 | What | Result | Measured |
 |---|---|---|
 | Answers that pass every check: the tool, the live number, the facts, and a no where one is due | 72 of 78 held-out questions (0.92, 95% interval 0.84 to 0.96), p50 1.7 s per answer | [One run on the live site](docs/TESTING.md#tools-and-answers-196-questions), 28 December 2026, version `2b368e0`, before the fixes these questions led to. The questions are the project's own, none come from visitors |
-| A pasted job description is judged right | 42 of 53 checks on 7 made-up texts (0.79, 95% interval 0.67 to 0.88). None of the 14 things that are nowhere in my repos was called backed. The weak part is the list of things to ask me | [One run on the live site](docs/TESTING.md#job-match), 29 December 2026, version `13ac65f` |
+| A pasted job description gets the right verdicts | 42 of 53 checks on 7 made-up texts (0.79, 95% interval 0.67 to 0.88). None of the 14 things that are nowhere in my repos was called backed. The weak part is the list of things to ask me | [One run on the live site](docs/TESTING.md#job-match), 29 December 2026, version `13ac65f` |
 | The search has a right file in its top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.50 | [Retrieval eval](docs/TESTING.md#retrieval-eval), 15 December 2026 |
 | From a push to searchable | p50 7.9 s, p95 81.8 s | [59 pushes in 30 days](docs/TESTING.md#push-to-searchable), 29 December 2026 |
 | Finding the sources for a new question, live | median 483 ms before and 69 ms after I kept the text of source files in the index | [The same 4 questions](docs/TESTING.md#speed-of-an-answer), one run before and two after |

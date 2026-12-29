@@ -67,8 +67,8 @@ export const notChecked = (names: string[]) => `Not checked, because one check t
 
 export const WRITTEN_BY_A_MODEL = 'A model wrote this from the files it found and can be wrong. Open the links to check it.'
 
-// Always shown, because the model leaves some of these points out of its list.
-export const ONLY_HE_KNOWS = 'His files cannot show years of experience, a place of work, a start date or a salary.'
+// Always shown, because the model often leaves these points out of its list.
+export const ONLY_HE_KNOWS = 'Years of experience, place of work, start date and salary are questions for him, not for his files.'
 
 // For a mail or a hiring tool: plain text with the links written out.
 export function matchAsText({ points, not_checked, ask }: MatchResult, page: string): string {

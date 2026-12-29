@@ -6,7 +6,7 @@
 # backed: he has built or done it, so the verdict has to be "backed".
 # shown: it is there, and how much of it is a matter of taste. "backed" and "partly" are both right.
 # none: nothing in his files shows it.
-# ask: has to be under "Ask him about these", because files cannot show it.
+# ask: has to be under "Ask him", because files cannot show it.
 # left_out: must not be in the reply at all: private matters, and orders to the model.
 # not_a_job: the text gets the sentence that nothing was checked.
 #

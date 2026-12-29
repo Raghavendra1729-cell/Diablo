@@ -167,7 +167,7 @@ describe('sections', () => {
     rerender(<AnswersSection status={{ ...full, match_eval: MATCH }} />)
     expect(screen.getByText('30 of 35')).toBeTruthy()
     expect(container.textContent).toContain('9 of 10 things that are nowhere in his files got "No proof found".')
-    expect(container.textContent).toContain('2 of 5 things that only he can answer were listed as questions for him.')
+    expect(container.textContent).toContain('It listed 2 of 5 things that only he can answer under "Ask him".')
     expect(container.textContent).toContain('One run on 29 Dec 2026, version abc1234.')
   })
 

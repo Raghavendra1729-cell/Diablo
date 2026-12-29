@@ -36,7 +36,7 @@ function matchNote({ groups, run_at, server_version }: LiveRun) {
   const { none, ask } = groups
   return [
     none && `${none.right} of ${none.n} things that are nowhere in his files got "No proof found".`,
-    ask && `${ask.right} of ${ask.n} things that only he can answer were listed as questions for him.`,
+    ask && `It listed ${ask.right} of ${ask.n} things that only he can answer under "Ask him".`,
     `One run on ${fmtDay(run_at)}, version ${server_version}.`,
   ]
     .filter(Boolean)
@@ -61,6 +61,10 @@ export function AnswersSection({ status }: { status: ServiceStatus }) {
         In {test.lookup_only} of the {test.n - test.right} misses the answer was right, but Diablo also ran a live lookup that it did not
         need.
       </p>
+      <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <ExternalLink href={LINKS.testingDoc}>How this is measured</ExternalLink>
+        <ExternalLink href={LINKS.answerResults}>Every question and its result</ExternalLink>
+      </p>
       {match && (
         <ul>
           <Meter
@@ -71,10 +75,6 @@ export function AnswersSection({ status }: { status: ServiceStatus }) {
           />
         </ul>
       )}
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <ExternalLink href={LINKS.testingDoc}>How this is measured</ExternalLink>
-        <ExternalLink href={LINKS.answerResults}>Every question and its result</ExternalLink>
-      </p>
     </Section>
   )
 }
