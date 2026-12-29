@@ -38,3 +38,4 @@ repos:
   - repo: Raghavendra1729-cell/wisecow
     # The app in the container was written by somebody else.
     third_party_paths: [wisecow.sh]
+  - repo: Raghavendra1729-cell/placetrack-devops-capstone

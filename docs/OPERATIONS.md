@@ -125,13 +125,13 @@ The limits are far above the peaks, so only a leak reaches one, and it ends in i
 
 ### Add a repo
 
-New public repos [come in by themselves](TOOLS_AND_INDEXING.md#how-a-new-repo-gets-in). For any other one, add it to `backend/repos.yaml` and run `rebuild`, or do it at runtime:
+New public repos [come in by themselves](TOOLS_AND_INDEXING.md#how-a-new-repo-gets-in). Any other one goes into `backend/repos.yaml`: on the server the worker reads that list when it starts, so the next deploy indexes the repo. Or do it at runtime:
 
 ```bash
 curl -X POST https://diablo-raghav.duckdns.org/admin/repos -H "X-Admin-Key: $ADMIN_KEY" -H 'content-type: application/json' -d '{"full_name":"owner/name"}'
 ```
 
-In `repos.yaml`, `third_party_paths` lists files that copy or speak as other people, and `own_work: true` marks a fork that is my own project.
+In `repos.yaml`, `third_party_paths` lists files that copy or speak as other people, and `own_work: true` marks a fork that is my own project. When a rule changes, the next deploy indexes that repo again. A repo that I switched off at runtime stays off.
 
 ### Rebuild the whole index
 
