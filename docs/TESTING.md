@@ -6,11 +6,11 @@ No automated test calls a real model. The model is faked, or played by `backend/
 
 ## Tools and answers, 196 questions
 
-I wrote 196 questions the way a recruiter, an engineer or a student would type them. `cases_tune.yaml` has 118 to work with and `cases_holdout.yaml` 78 to check with, both in `backend/eval/`.
+The set has 196 questions, worded the way a recruiter, an engineer or a student would type them. `cases_tune.yaml` has 118 to work with and `cases_holdout.yaml` 78 to check with, both in `backend/eval/`.
 
-- **How they were made.** From the public facts, without looking at the word patterns of the router and the guardrails. A random draw put 40% of each group into the holdout, and I committed it before I changed any code.
+- **How they were made.** They were written from the public facts, without looking at the word patterns of the router or the guardrails. The holdout was drawn at random, 40% of each group, and committed before any code was changed because of these questions.
 - **What "right" means.** Every check of a question passes: the tool that ran, the live number, one of a few expected words, a refusal where one is due and none where it is not. These are word checks. Nobody graded how good the text is.
-- **What it does not show.** None of the questions come from visitors or other people. I wrote both halves, so the holdout is easier than questions from strangers would be.
+- **What it does not show.** None of the questions come from visitors or other people. One author wrote both halves, so the holdout is easier than questions from strangers would be.
 
 ```bash
 cd backend
@@ -58,11 +58,11 @@ Some technical questions are refused as private. A private word together with "h
 
 When no pattern catches a private question, the model gets it. I asked the live site six of those on 28 December 2026 (allergies, hospital, stress, pay at Scaler, party, dating). Five got "I don't have that detail" and one the off-topic reply. After that I added a line to the prompt that names the private matters.
 
-An earlier test of the live tools had 26 questions ([tool_use.json](../backend/eval/results/tool_use.json), 17 December 2026). I wrote them together with the router, so its 26 of 26 only shows that the router knows these wordings.
+An earlier test of the live tools had 26 questions ([tool_use.json](../backend/eval/results/tool_use.json), 17 December 2026). They were written together with the router, so the 26 of 26 only shows that the router knows these wordings.
 
 ## Job match
 
-`backend/eval/match_cases.yaml` has 7 made-up texts with 53 checks: six job descriptions and one recipe. I chose points whose right verdict is clear to anybody who opens my repos, and did not use these texts while I wrote the prompts.
+`backend/eval/match_cases.yaml` has 7 made-up texts with 53 checks: six job descriptions and one recipe. The points were chosen because their right verdict is clear to anybody who opens my repos. The texts were not used while the prompts were written.
 
 | Group | Checks | What is right |
 |---|---|---|
@@ -92,7 +92,7 @@ QDRANT_COLLECTION=diablo_eval .venv/bin/python -m src.indexing.cli index-corpus 
 QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.retrieval
 ```
 
-The questions are in `backend/eval/golden.yaml`. I wrote them by reading the repos, each with the files that answer it and what it needs (my notes, docs or code). Some have no answer in my files. I tune on one part (`tune`) and check on the other (`holdout`).
+The questions are in `backend/eval/golden.yaml`. They were written by reading the repos, each with the files that answer it and what it needs (my notes, docs or code). Some have no answer in my files. I tune on one part (`tune`) and check on the other (`holdout`).
 
 - **Hit rate** is the share of questions with a right file in the top 6. For code, the card of the file counts too. It has a Wilson 95% interval.
 - **MRR** is 1 divided by the position of the first right file, averaged.
