@@ -42,4 +42,4 @@ async def match_stream(body: MatchRequest, request: Request):
         trace_service.record_match(ctx, outcome)
         await send("done", _done_payload(outcome))
 
-    return event_stream(ctx, "reading", work, trace_service.record_match_error, PING_S)
+    return event_stream(request, ctx, "reading", work, trace_service.record_match_error, PING_S)

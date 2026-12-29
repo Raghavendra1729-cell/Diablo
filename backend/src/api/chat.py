@@ -56,4 +56,4 @@ async def chat_stream(body: ChatRequest, request: Request):
         await send("sources", outcome.sources)
         await send("done", _done_payload(outcome))
 
-    return event_stream(ctx, "retrieving", work, trace_service.record_error, PING_S)
+    return event_stream(request, ctx, "retrieving", work, trace_service.record_error, PING_S)

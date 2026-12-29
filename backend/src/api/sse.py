@@ -4,6 +4,7 @@ import json
 import logging
 from typing import Awaitable, Callable
 
+from fastapi import Request
 from fastapi.responses import StreamingResponse
 
 from src.api.errors import (
@@ -49,6 +50,7 @@ def _error_event(code: str, error: Exception) -> dict:
 
 
 def event_stream(
+    request: Request,
     ctx: CallContext,
     first_stage: str,
     work: Callable[[Send], Awaitable[None]],
@@ -56,7 +58,8 @@ def event_stream(
     ping_s: float,
 ) -> StreamingResponse:
     """Sends meta and the first status, then what work sends. An exception in work becomes the error event.
-    When the visitor leaves, work is cancelled, and with it the model call it waits for."""
+    Before each event and each ping it asks whether the visitor is still there. If not, work is cancelled,
+    and with it the model call it waits for."""
     queue: asyncio.Queue = asyncio.Queue()
 
     async def send(event: str, data) -> None:
@@ -82,7 +85,7 @@ def event_stream(
         yield _sse("status", {"stage": first_stage})
         task = asyncio.create_task(run())
         try:
-            while True:
+            while not await request.is_disconnected():
                 try:
                     item = await asyncio.wait_for(queue.get(), ping_s)
                 except TimeoutError:

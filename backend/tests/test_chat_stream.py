@@ -216,14 +216,13 @@ def test_a_long_recap_keeps_the_latest_turns_within_the_budget(client, model, re
 
 def test_browser_going_away_cancels_the_answer(monkeypatch):
     import asyncio
-    import contextlib
 
     from starlette.requests import Request
 
     from src.api import chat
     from src.schemas import ChatRequest
 
-    started, cancelled = asyncio.Event(), []
+    started, cancelled, errors = asyncio.Event(), [], []
 
     async def endless_answer(*args, **kwargs):
         started.set()
@@ -233,26 +232,21 @@ def test_browser_going_away_cancels_the_answer(monkeypatch):
             cancelled.append(True)
             raise
 
+    async def receive():
+        await started.wait()
+        return {"type": "http.disconnect"}
+
     monkeypatch.setattr(chat, "answer", endless_answer)
-    errors = []
+    monkeypatch.setattr(chat, "PING_S", 0.01)
     monkeypatch.setattr(chat.trace_service, "record_error", lambda ctx, code: errors.append(code))
-    request = Request(
-        {"type": "http", "method": "POST", "path": "/v1/chat/stream", "headers": [], "client": ("203.0.113.5", 1)}
-    )
+    scope = {"type": "http", "method": "POST", "path": "/v1/chat/stream", "headers": [], "client": ("203.0.113.5", 1)}
 
-    async def run():
-        response = await chat.chat_stream(ChatRequest(message="What did he build?"), request)
-        events = response.body_iterator
-        await events.__anext__()
-        await events.__anext__()
-        waiting = asyncio.ensure_future(events.__anext__())
-        await asyncio.wait_for(started.wait(), 2)
-        waiting.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await waiting
-        return list(cancelled)
+    async def read():
+        response = await chat.chat_stream(ChatRequest(message="What did he build?"), Request(scope, receive))
+        return [event async for event in response.body_iterator]
 
-    assert asyncio.run(run()) == [True]
+    asyncio.run(asyncio.wait_for(read(), 5))
+    assert cancelled == [True]
     assert errors == ["cancelled"]
 
 
