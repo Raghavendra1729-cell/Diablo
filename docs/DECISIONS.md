@@ -145,9 +145,9 @@ Busy and down are two codes, because a busy model is worth another try in a few 
 
 ### Rate limiting lives in the gateway, not in Diablo
 
-- **Choice:** The gateway limits my key and each visitor, and answers 429 with a reason and a time. Diablo passes that on, and the page counts down.
+- **Choice:** The gateway limits my key and each visitor, and answers 429 with a reason and a time. Diablo passes that on, and the page counts down. To tell visitors apart, Diablo sends an id that nobody can choose: a salted hash of the address that Caddy saw, or Vapi's call id on the phone.
 - **Rejected:** A limiter in the app (forgotten at every restart), or one in Postgres or Redis (a second limiter for the same job).
-- **Why:** Diablo's part is to send a visitor id that nobody can choose: a salted hash of the address that Caddy saw, or Vapi's call id on the phone.
+- **Why:** The model calls go through the gateway anyway, and it knows the budget.
 - **Cost:** The gateway does not see everything. The direct fallback has a cap of its own, 20 calls a minute for all visitors. Requests that reach no model have no limit, so the body size is capped and the status page and the calendar are cached.
 
 ### Private matters are refused before the model
