@@ -53,13 +53,16 @@ flowchart TD
 
 A dropped ssh connection does not stop a deploy halfway. The scans run again every Monday, because new holes are found without a commit.
 
-| Exit code of `deploy.sh` | Meaning |
-|---|---|
-| 0 | deployed |
-| 1 | failed, and the old version is back |
-| 2 | failed, and [the rollback failed too](#when-a-rollback-fails) |
-| 3 | refused, nothing was touched |
-| 4 | the new version runs and is healthy, but its Caddy site or the check through Caddy failed. No rollback |
+### When a deploy run is red
+
+The log of the run ends with the exit code of `deploy.sh`:
+
+| Exit code | Meaning | What I do |
+|---|---|---|
+| 1 | The new version failed and the old one is back | Fix the cause and push again |
+| 2 | The way back failed too | [When a rollback fails](#when-a-rollback-fails) |
+| 3 | Refused before anything was touched | The message says why: a failed pull, a wrong image, an older commit |
+| 4 | The new version runs, but its Caddy site or the check through Caddy failed | Fix that, run `scripts/caddy-site.sh` and open the site |
 
 ### What a visitor notices
 

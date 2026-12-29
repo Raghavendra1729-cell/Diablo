@@ -17,7 +17,7 @@ I look at three things first:
 | Symptom | Check | Fix |
 |---|---|---|
 | The site does not load, or gives a 502 after 15 seconds | `docker compose ps`, `docker compose logs --tail 100 diablo` | The 502 is from Caddy, which waited 15 s for the app. If the app is fine and Caddy does not know the site, run `scripts/caddy-site.sh` |
-| A deploy run is red | The log of the run, `/srv/deploy/deploys.log` | It depends on the [exit code](#a-red-deploy-run) |
+| A deploy run is red | The log of the run, `/srv/deploy/deploys.log` | It depends on the [exit code](DEPLOYMENT.md#when-a-deploy-run-is-red) |
 | The new version does not start, and its log shows a migration error | `docker compose logs diablo` | `deploy.sh` puts the old version back by itself. The dump from before the deploy is in `/srv/backups/diablo` |
 | `/ready` is 503 | `checks` in the body | Qdrant is empty: `scripts/first-index.sh`. Postgres is down: `docker compose up -d postgres` |
 | Answers do not know a recent push | `/v1/index/status` and the failed jobs | Fix the cause (often GitHub's rate limit or a missing token), then `POST /admin/jobs/{id}/retry`. The hourly check also finds repos that fell behind |
@@ -32,14 +32,7 @@ I look at three things first:
 | No answer knows one file of a repo | The log for "matches the secrets filter" | Something in the file looks like a key, so it is left out on purpose |
 | Prometheus says Diablo is down, but the site works | `/srv/gateway/monitoring/diablo_token` | It has to hold `METRICS_TOKEN` and belong to user 65534. The next deploy writes it again |
 | `docker compose up` started the wrong stack | `docker compose ps` shows `diablo-dev` | Stop it and put `COMPOSE_FILE` back into `.env`. The two stacks have volumes of their own, so no data is mixed |
-| The disk is full | `df -h`, `docker system df` | [Disk and pruning](#disk-and-pruning) |
-
-### A red deploy run
-
-- **Exit 1:** the new version failed and the old one is back. Fix the cause and push again.
-- **Exit 2:** the way back failed too, see [When a rollback fails](DEPLOYMENT.md#when-a-rollback-fails).
-- **Exit 3:** refused before anything was changed. The message says why: a failed pull, a wrong image, an older commit.
-- **Exit 4:** the new version runs, but a step after it failed (Caddy's site or the check through Caddy). Fix that, run `scripts/caddy-site.sh` and open the site.
+| The disk is full | `df -h`, `docker system df`, `docker images` | Remove what is old. Images, dumps and logs are cleaned up by themselves, so look for what else grew |
 
 ## Monitoring
 
@@ -70,26 +63,16 @@ The gateway repo has the alerts for the server, the containers and the backups. 
 
 `GET /metrics` is Prometheus text and [needs a key](API.md#health). On the public host name Caddy answers 404, so only Prometheus reaches it, over the `monitor` network.
 
-| Metric | What it measures | Labels |
-|---|---|---|
-| `diablo_http_requests_total` | Every request, also `/health` and the static files | `method`, `route`, `status` (499 when the client left first) |
-| `diablo_http_request_duration_seconds` | How long a route takes. For a stream it is the whole stream | `method`, `route` |
-| `diablo_chat_requests_total` | Chat requests, web and voice | `outcome`: `ok`, `cancelled`, `timeout` (a voice turn over its deadline) or an [error code](API.md#error). `kind`: the kind of reply, `none` when the request failed |
-| `diablo_first_token_seconds` | Time to the first word | |
-| `diablo_answer_seconds` | Time to the end of the answer | |
-| `diablo_retrieval_seconds` | Time to find the sources | |
-| `diablo_llm_calls_total` | Model calls | `provider`: `gateway`, `direct`. `outcome`: `ok`, `error`, `rate_limited` |
-| `diablo_llm_fallback_total` | Calls that went to the direct provider | |
-| `diablo_llm_fallback_refused_total` | Direct calls that the cap refused | |
-| `diablo_model_output_total` | What the model wrote. More `tool_invalid` means broken tool lines | `outcome`: `prose`, `tool`, `tool_invalid` |
-| `diablo_tool_calls_total` | Tool calls, by the server or by the model | `tool`, `result`: `ok`, `error` |
-| `diablo_webhooks_total` | Deliveries from GitHub | `result`: `queued`, `already_queued`, `duplicate`, `ignored`, `rejected` |
-| `diablo_index_jobs_total` | Index jobs that ended | `status`: `done`, `failed`, `retry` |
-| `diablo_push_to_searchable_seconds` | From the push to searchable | |
-| `diablo_index_secret_skips_total` | Files that the secrets filter left out | |
-| `diablo_build_info` | Always 1, for its label | `version`, the running commit |
+| About | Metrics |
+|---|---|
+| Requests | `diablo_http_requests_total` by `method`, `route` and `status` (499 when the client left first), `diablo_http_request_duration_seconds` |
+| Answers | `diablo_chat_requests_total` by `outcome` (`ok`, `cancelled`, `timeout` or an [error code](API.md#error)) and `kind` of reply. Times: `diablo_first_token_seconds`, `diablo_answer_seconds`, `diablo_retrieval_seconds` |
+| Model | `diablo_llm_calls_total` by `provider` and `outcome`, `diablo_llm_fallback_total` (calls to the direct provider), `diablo_llm_fallback_refused_total` (over the cap), `diablo_model_output_total` (more `tool_invalid` means broken tool lines) |
+| Tools | `diablo_tool_calls_total` by `tool` and `result` |
+| Index | `diablo_webhooks_total` by `result`, `diablo_index_jobs_total` by `status`, `diablo_push_to_searchable_seconds`, `diablo_index_secret_skips_total` (files the secrets filter left out) |
+| Version | `diablo_build_info`, always 1, with the running commit as a label |
 
-Names that end in `_seconds` are histograms, and those in `_total` are counters. No label holds a visitor id, an address, a raw path or any text of a message.
+No label holds a visitor id, an address, a raw path or any text of a message.
 
 ## Backups and restore
 
@@ -132,10 +115,6 @@ Each container has a `mem_limit` in `docker-compose.prod.yml`. The peaks are the
 | postgres | 512 MB | 34 MB |
 
 The limits are far above the peaks, so only a leak reaches one, and it ends in its own container. Diablo has the most room because the index worker and the embedding model run inside it. At its limit Docker starts it again: the answer that was running is lost, and an index job runs again. The gateway's alerts `ContainerMemoryNearLimit` (above 90% for 10 minutes) and `ContainerOutOfMemory` cover every container.
-
-## Disk and pruning
-
-`deploy.sh` removes old images except the newest three, `backup.sh` removes old dumps, and the logs have the cap above. When the disk is full anyway: `df -h`, `docker system df`, `docker images`, and remove what is old.
 
 ## Index, repos and voice
 
