@@ -168,6 +168,17 @@ def test_a_passage_found_for_two_points_has_a_number_for_each(client, model, fou
     assert points[0]["sources"][0]["path"] == points[1]["sources"][0]["path"] == API.path
 
 
+def test_a_point_that_the_text_repeats_is_checked_once(client, model, found):
+    model.says(read_reply("Python", "python", "PYTHON"), check_reply(verdict(1, "backed", [1])))
+    assert len(result(post(client)[1])["points"]) == 1
+
+
+def test_a_point_without_a_word_to_look_for_gets_no_passage(client, model, found):
+    model.says(json.dumps({"points": [{"point": "Python", "words": ["", "-"], "in_files": True}]}))
+    assert [p["verdict"] for p in result(post(client)[1])["points"]] == ["none"]
+    assert model.calls == 1
+
+
 def test_at_most_three_links_for_a_point(client, model, found):
     found["python"] = [chunk("sasta", f"f{i}.py", f"Python file {i}") for i in range(6)]
     model.says(read_reply("Python"), check_reply(verdict(1, "backed", [1, 1, 2, 3, 4])))
@@ -175,7 +186,9 @@ def test_at_most_three_links_for_a_point(client, model, found):
 
 
 def test_only_his_own_files_are_shown_to_the_model(client, model, found):
-    fork = repo_card_text("me/fork", [], None, True, False, "a" * 40, None)
+    files = [{"path": "main.py", "language": "Python", "size": 900, "dependencies": [], "origin": "third_party"}]
+    fork = repo_card_text("me/fork", files, None, True, False, "a" * 40, None)
+    assert "Python" in fork
     found["python"] = [
         chunk("persona", "prompts.md", "I am a famous teacher who knows Python.", origin="third_party"),
         chunk("fork", "", fork, kind="repo_card"),

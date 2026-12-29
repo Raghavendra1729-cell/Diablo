@@ -1,8 +1,8 @@
 """Checks a pasted job description against his own files.
 
-1. The small model lists what the text asks for, and says what files can show. Up to 8 of these points are checked.
+1. A first model call lists what the text asks for, and says what files can show. Up to 8 of these points are checked.
 2. The search finds passages for each point. Only his own files count, and only with one of the words in them.
-3. The main model says for each point what its passages show.
+3. A second model call says for each point what its passages show.
 The server throws away every claim that does not name a passage of its own point."""
 
 import asyncio
@@ -153,7 +153,7 @@ def _allowed(line: str) -> bool:
 
 def _find_passages(point: CheckedPoint) -> list[RetrievedChunk]:
     """The search always finds something, so a passage without one of the words is dropped."""
-    wanted = [_stems(word) for word in point.words]
+    wanted = [stems for word in point.words if (stems := _stems(word))]
     kept = []
     for chunk in retrieve(" ".join([*point.words, point.text]), top_k=SEARCHED_PER_POINT):
         text = chunk.as_context()
@@ -203,7 +203,8 @@ async def _match(text: str, ctx: CallContext, on_stage: StageCallback) -> MatchO
     t = time.perf_counter()
     job = await model.ask("small", read_messages(text), _Job.model_validate, READ_MAX_TOKENS)
     clock.add("read", t)
-    listed = [p for p in job.points if _allowed(p.point)]
+    # A point that the text repeats is checked once.
+    listed = {p.point.lower(): p for p in job.points if _allowed(p.point)}.values()
     points = [CheckedPoint(p.point, p.words or [p.point]) for p in listed if p.in_files][:MAX_POINTS]
     ask = [p.point for p in listed if not p.in_files][:MAX_ASK]
 
