@@ -18,7 +18,7 @@ export function SearchSection({ status }: { status: ServiceStatus }) {
       lead={`For ${outOf(e.holdout_hit_rate, e.holdout_n)} test questions, search finds a right source. Code is harder: ${outOf(e.code_read_hit_rate, e.code_read_n)}.`}
     >
       <p className="max-w-[60ch] text-sm text-muted">
-        These are small test sets that Linga wrote, not live traffic. They test the search alone, before a model writes the answer.
+        These are small test sets made for this project, not live traffic. They test the search alone, before a model writes the answer.
       </p>
       <ul className="space-y-5">
         <Meter

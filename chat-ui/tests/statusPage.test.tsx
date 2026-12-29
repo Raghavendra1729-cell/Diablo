@@ -67,7 +67,7 @@ describe('headline numbers', () => {
   it('shows the four numbers with what they are measured on', () => {
     const { container } = render(<Headline status={full} />)
     expect(figures(container)).toEqual(['72 of 78', '1.9 s', '6.0 s', '144'])
-    for (const note of ["Linga's own questions, on the live site, 28 Dec 2026", '22 answers in 24 h', '33 pushes', "last 30 days, Linga's own tests included"]) {
+    for (const note of ["the project's own questions, on the live site, 28 Dec 2026", '22 answers in 24 h', '33 pushes', "last 30 days, test questions included"]) {
       expect(container.textContent).toContain(note)
     }
   })
