@@ -134,12 +134,12 @@ describe('sections', () => {
     expect(screen.queryByRole('list')).toBeNull()
   })
 
-  it('leads the answer test with its result, and says when it ran, on what, and what right means', () => {
+  it('leads the answer test with its result, and says when it ran, on what, and what passed means', () => {
     const { container } = render(<AnswersSection status={full} />)
-    expect(screen.getByText('72 of 78 test questions were answered right on the live site.')).toBeTruthy()
+    expect(screen.getByText('72 of 78 test questions passed every check on the live site.')).toBeTruthy()
     expect(container.textContent).toContain('One run on 28 Dec 2026, version 2b368e0.')
     expect(container.textContent).toContain('None come from visitors.')
-    expect(container.textContent).toContain('Nobody graded how good the text is.')
+    expect(container.textContent).toContain('These are simple checks, so a weak answer can still pass.')
     expect(container.textContent).toContain('In 4 of the 6 misses the answer was right')
     const href = (name: RegExp) => screen.getByRole('link', { name }).getAttribute('href')
     expect(href(/How this is measured/)).toMatch(/docs\/TESTING\.md$/)

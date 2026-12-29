@@ -61,7 +61,7 @@ export function JobForm({ text, running, onText, onExample, onClear, onCheck }: 
       </div>
       <p id="job-privacy" className="mt-3 max-w-[72ch] text-xs text-muted">
         The text goes through Linga's LLM gateway to a hosted model. Diablo does not save it. It keeps how long each step took and
-        which files it found. Age, religion, family and health are left out of the check.
+        which files it found. Diablo is told to leave out age, religion, family and health.
       </p>
     </form>
   )
