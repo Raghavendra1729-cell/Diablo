@@ -6,25 +6,18 @@ Two things feed the answers. The index holds what I wrote and what is in my repo
 
 | Tool | Source | What it returns |
 |---|---|---|
-| `get_cp_profiles` | Codeforces, LeetCode, AtCoder, CodeChef | per site: rating, max rating, rank, problems solved, contests, my 5 latest submissions |
-| `list_my_repos` | GitHub API | my public repos by last push (forks left out), with the total count |
-| `get_repo_activity` | GitHub API | one repo: last 5 commits, top languages, stars, description, last push |
+| `get_cp_profiles` | Codeforces, LeetCode, AtCoder, CodeChef | Per site: rating, max rating, rank, problems solved, contests, my 5 latest submissions |
+| `list_my_repos` | GitHub API | My public repos by last push (forks left out), with the total count |
+| `get_repo_activity` | GitHub API | One repo: last 5 commits, top languages, stars, description, last push |
 
-Where the coding numbers come from:
+Codeforces has an official API, LeetCode is read over GraphQL, and AtCoder from its history JSON and the kenkoooo API. CodeChef has no API, so I read two numbers out of the profile page with a regex. If that page changes, CodeChef shows as unavailable and the others still answer.
 
-- Codeforces: the official API.
-- LeetCode: GraphQL.
-- AtCoder: the history JSON plus the kenkoooo API.
-- CodeChef: it has no API, so I read two numbers out of the profile page with a regex.
-
-Problems solved and submissions are there only where a site has a source for them. If the CodeChef page changes or blocks the server, that site shows as unavailable and the others still answer.
-
-The handles and the GitHub owner come from settings (`CODEFORCES_HANDLE` and so on), never from the visitor. A tool argument can only pick a site or a repo name from my own list.
+My account names come from the settings (`CODEFORCES_HANDLE` and so on), never from the visitor. A tool call can only pick a site or one of my repos.
 
 ## When the bot calls them
 
-1. **The router first.** A small router on the server (`src/tools/live_router.py`) looks at the question and, for a short follow-up, at the ones before it. It repairs small typos in the words it knows. It looks for ratings, contests, submissions or problems solved, what I am building now, or the recent activity of a repo it can name. If it finds one, the server runs the tool itself and puts the result first in the context as LIVE DATA.
-2. **The model second.** The model can still call a tool itself when the router missed the question.
+1. **The router first.** A small router on the server (`src/tools/live_router.py`) looks for ratings, contests, submissions, problems solved, what I am building now, or the recent activity of a repo. For a short follow-up it also looks at the questions before it, and it repairs small typos in the words it knows. When it finds one, the server runs the tool itself and puts the result first in the context as LIVE DATA.
+2. **The model second.** It can still call a tool itself when the router missed the question.
 
 The prompt says live numbers come only from LIVE DATA. If a source could not be read, the bot says `I couldn't fetch <site> right now` and gives no number.
 
@@ -36,41 +29,26 @@ The prompt says live numbers come only from LIVE DATA. If a source could not be 
 | GitHub | 5 minutes | Without a token GitHub allows 60 calls an hour |
 | A failed fetch | 1 minute | An outage is not retried for every visitor |
 
-There is one fetch at a time per source, so a burst of visitors makes one upstream call. Each request has a 5 second timeout, because the VM is small.
-
-Every result carries its source and the time it was fetched, in IST.
-
-## What the site shows
-
-- `GET /v1/live` returns the profiles and the latest push. It goes through the same caches.
-- `GET /v1/status` is built once per 30 seconds. It has answer counts, tool calls and success rate for 7 days, the [answer test](TESTING.md#tools-and-answers-196-questions) from its result file, and the number of webhooks received.
+There is one fetch at a time per source, so many visitors at once make one call. A call may take 5 seconds. Every result carries its source and the time it was fetched, in IST.
 
 ## What is in the index
 
-Everything searched is prose. There are no code chunks. The text of a source file is kept in the payload of its file card, only to be shown to the model: it is not embedded, and search results leave it out.
+Everything searched is prose. There are no code chunks. The text of a source file is kept next to its file card, only to be shown to the model: it is not searched.
 
 | Kind | What | How it is split |
 |---|---|---|
-| `profile` | My notes in `backend/data/` | By headings, then paragraphs, up to 1000 characters with 200 overlap |
+| `profile` | My notes in `backend/data/` | By headings, then paragraphs, up to 1,000 characters with 200 overlap |
 | `doc` | `.md` and `.mdx` files of each repo | The same way |
 | `file_card` | One per other indexed file (code, config, text) | One item per file |
 | `repo_card` | One per repo | One item, rebuilt after every index of the repo |
 
 - **My notes** hold stable facts only. Live numbers come from the tools.
-- **A file card** has the repo, path, language, line count, size and the top-level names a per-language regex finds. For `requirements*.txt`, `pyproject.toml`, `package.json` and `pom.xml` it also has the dependencies.
+- **A file card** has the repo, path, language, line count, size and the top-level names that a regex for its language finds. For `requirements*.txt`, `pyproject.toml`, `package.json` and `pom.xml` it also has the dependencies.
 - **A repo card** says whether it is a fork, and has the description, languages, dependencies, top-level folders and files, notable files, created date and last commit.
-- **The embedded text** starts with the short repo name and the path, so a question that names a repo or a file finds it.
+- **The searched text** starts with the short repo name and the path, so a question that names a repo or a file finds it.
+- **Left out** are files over 200 KB, lock files, folders such as `node_modules`, and files that [look like a secret](DECISIONS.md#secrets-are-not-indexed).
 
-Every item has an `origin`, `own` or `third_party`:
-
-- A fork is third party unless `repos.yaml` says `own_work: true`.
-- Paths under `third_party_paths` are third party too (the persona prompts in Persona-Ai, the cloned pages in WebCloner).
-- Search returns third-party items only when the question names their repo.
-- A repo card is always `own`, so a fork can still be found through its card.
-
-Each answer that uses repo context also gets an INDEX INFO line, so the bot can say which repo it read and when that was indexed.
-
-Files that look like a secret by name or by content are never indexed or read ([DECISIONS.md](DECISIONS.md#secrets-are-not-indexed)).
+Every item has an `origin`, `own` or `third_party`. Third party are forks, unless `repos.yaml` says `own_work: true`, and the paths listed there under `third_party_paths`, such as the persona prompts in Persona-Ai and the cloned pages in WebCloner. Search returns them only when the question names their repo. A repo card is always `own`, so a fork can still be found.
 
 ## How the index is searched
 
@@ -92,21 +70,13 @@ flowchart TD
   C --> X
 ```
 
-- Both searches use the same filter: my own work, plus any repo the question names.
-- For BM25, names such as `SlidingWindowAlgorithm` are also written out as words.
-- A message with three to six questions goes through this one question at a time, up to the notes step.
-
 Each step in words is in [ARCHITECTURE.md](ARCHITECTURE.md#finding-the-context), and why I fuse the lists in Python is in [DECISIONS.md](DECISIONS.md#hybrid-search-with-split-identifiers-fused-in-python).
 
 ## How a new repo gets in
 
-By itself. When the app starts and then about once an hour (`REPO_DISCOVERY_EVERY_S`), the worker lists my public repos on GitHub.
+By itself. When the app starts and then about once an hour, the worker asks GitHub for the list of my public repos. A new one is added and fully indexed when it is not a fork, not archived, and created after `DISCOVER_REPOS_SINCE` (17 December 2026).
 
-- **Which ones.** Each new repo that is not a fork, not archived and created after `DISCOVER_REPOS_SINCE` (default 2026-12-17) is added and fully indexed: its docs, a card for every source file and a repo card.
-- **After that.** A repo with a webhook is updated right after each push. One without is caught by the same hourly check.
-- **The webhook.** Once the repo is in `backend/repos.yaml`, `backend/scripts/register_webhooks.py` adds it.
-
-I can add any other repo by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)).
+After that, a repo with a webhook is updated right after each push, and one without is caught by the same hourly check. `backend/scripts/register_webhooks.py` adds the webhook once the repo is in `backend/repos.yaml`. Any other repo I can add by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)).
 
 ## A push, step by step
 
@@ -137,17 +107,14 @@ sequenceDiagram
   W->>P: job done, new<br/>indexed commit
 ```
 
-1. **The webhook** reads at most 5 MB, checks `X-Hub-Signature-256`, stores the delivery id and queues a job in Postgres.
-   - A repeated delivery returns `duplicate`.
-   - Other branches, deleted branches and unknown or disabled repos are ignored.
-   - If a job for that repo is already queued it answers `already_queued`.
-2. **The claim.** The worker does one job at a time. It claims the oldest runnable job and marks the other queued jobs of that repo done, because one run to the head covers them all.
+1. **The webhook** checks the signature, stores the delivery id and queues a job in Postgres. What it answers in each case is in [API.md](API.md#push-to-index).
+2. **The claim.** The worker does one job at a time. It takes the oldest one that is due and marks the other queued jobs of that repo done, because one run to the head covers them all.
 3. **What changed.** The push is only a hint. The worker asks GitHub for the head of the default branch and compares it with the last indexed commit.
-   - A force push, diverged history, 300 or more changed files, or a missing commit gives a full index. So does a retry after a failed attempt.
+   - A force push, diverged history, 300 or more changed files, or a missing commit gives a full index. So does a retry, because the failed attempt may have written some of the files.
 4. **The files,** up to 8 at a time. A changed doc is split again, a changed or added source file gets a new card with its text, and a removed file loses its items. Then the repo card is rebuilt.
-5. **The record.** The repo row gets the new commit and time. The job records how long it took from queued to done, which feeds `push_to_searchable_s` on the status page.
+5. **The record.** The repo row gets the new commit and time. The time from queued to done is the "push to searchable" on the metrics page.
 
-GitHub does not redeliver a failed webhook by itself. So the hourly check also queues a `sweep` job for each indexed repo that was pushed after it was last indexed. Nothing re-indexes everything on a timer.
+GitHub does not send a failed webhook again by itself. So the hourly check also queues a `sweep` job for each repo that was pushed after it was last indexed. Nothing re-indexes everything on a timer.
 
 ### The life of an index job
 
@@ -165,18 +132,17 @@ stateDiagram-v2
 ```
 
 - **Retry.** After an error the wait is 30 s and doubles each time. After a GitHub rate limit it is the time the limit resets. The fifth failed attempt ends in `failed`.
-- **Stopped or stuck.** A worker that shuts down puts its job back at once. A job that has been `running` for 15 minutes is put back too, or fails if that was its last attempt.
-- **Failed at once.** A repo whose file list is too large for one GitHub request fails without a retry. So does a job for a repo that turns out to be private or deleted.
-- **By hand.** `POST /admin/jobs/{id}/retry` puts a failed job back with its attempts at 0.
+- **Stopped or stuck.** A worker that shuts down puts its job back at once. A job that has been `running` for 15 minutes is put back too.
+- **Failed at once.** A repo whose file list is too large for one GitHub request fails without a retry. So does a repo that turns out to be private or deleted.
 
 ## When a repo becomes private or is deleted
 
-The index keeps file text, so such a repo has to leave it. The hourly check asks GitHub about each indexed repo that is no longer in my public list.
+The index keeps file text, so such a repo has to leave it. Every index job asks GitHub first whether the repo is public, and the hourly check asks about each repo that is no longer in my public list.
 
 - **GitHub says `private`, or answers 404:** everything stored for the repo is deleted (items, file text, repo card), the caches in memory are cleared and the repo is switched off.
 - **A rate limit, a server error or a timeout** means "not known", and removes nothing.
 
-So a private repo is gone within about an hour, or within seconds if something is pushed to it, because every index job asks the same question before it reads a file. If GitHub cannot be reached, it takes until the next check that gets an answer. To bring a repo back I enable it by hand ([OPERATIONS.md](OPERATIONS.md#index-repos-and-voice)).
+So a private repo is gone within about an hour, or within seconds if something is pushed to it. If GitHub cannot be reached, it takes until the next check that gets an answer. To bring a repo back I enable it by hand.
 
 ## The Postgres tables
 
@@ -223,13 +189,13 @@ erDiagram
   }
 ```
 
-`traces` stands alone. It has one row per chat request, failed ones too, and no message text:
+`traces` stands alone. It has one row per question and per job match, failed ones too, and no message text:
 
 ```mermaid
 erDiagram
   traces {
     text request_id PK
-    text channel "web, voice"
+    text channel "web, voice, match"
     jsonb stages "name and ms of each step"
     jsonb chunks "what the model was given"
     jsonb tools "name, ok, ms"
@@ -242,4 +208,4 @@ erDiagram
   }
 ```
 
-`schema_migrations` (`version`, `applied_at`) records which SQL files have run ([DEPLOYMENT.md](DEPLOYMENT.md#migrations)).
+Traces and webhook deliveries are deleted after 30 days. `schema_migrations` records which SQL files have run ([DEPLOYMENT.md](DEPLOYMENT.md#migrations)).
