@@ -32,6 +32,13 @@ What I chose, what I turned down, why, and what it costs. How the parts behave s
 - **Why:** Meaning finds other wordings, and BM25 finds names. Equal scores are ordered by the point id and the dense search is exact, so a question gets the same ranking every time.
 - **Cost:** An exact search compares the question with every item. My index had 1,717 after the first full fill, so that is fast. A much larger one would need an approximate search.
 
+### Qdrant next to Postgres
+
+- **Choice:** Qdrant holds what the search needs: the cards, the docs and their vectors. Postgres holds what must not get lost: the list of repos, the job queue and the traces.
+- **Rejected:** pgvector, which keeps the vectors in Postgres. It would be one service less, and with about 2,500 items it would be fast enough too.
+- **Why:** Qdrant has both kinds of vectors and the filters (only my own files, only this repo) ready to use. And the index stays apart from the data, so I can delete it and fill it again from GitHub.
+- **Cost:** One more container with up to 1 GB of memory, and a repo that leaves the index has to be removed in two places.
+
 ### Context size: top 6
 
 - **Choice:** The search returns 6 chunks (`RETRIEVAL_TOP_K`).

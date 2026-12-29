@@ -69,7 +69,7 @@ A push to one of my repos updates the index, and a [new public repo](docs/TOOLS_
 You need Docker with Compose, and no keys: the mock model only repeats its context.
 
 ```bash
-docker compose up -d
+docker compose up -d --build
 docker compose exec api python -m src.indexing.cli index-corpus eval/corpus.yaml
 ```
 
