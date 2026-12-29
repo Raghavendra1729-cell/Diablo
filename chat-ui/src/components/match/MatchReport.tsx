@@ -4,7 +4,7 @@ import { ExternalLink } from '@/components/ExternalLink'
 import { SourceRows } from '@/components/SourceRows'
 import { useCopy } from '@/hooks/useCopy'
 import { plural } from '@/lib/format'
-import { headline, matchAsText, theRest, VERDICT_TEXT, WRITTEN_BY_A_MODEL, type MatchPoint, type MatchResult, type Verdict } from '@/lib/jobMatch'
+import { headline, matchAsText, notChecked, theRest, VERDICT_TEXT, WRITTEN_BY_A_MODEL, type MatchPoint, type MatchResult, type Verdict } from '@/lib/jobMatch'
 import { LINKS } from '@/lib/links'
 import { BOOK_A_CALL } from '@/lib/suggestions'
 
@@ -22,7 +22,7 @@ function Point({ point }: { point: MatchPoint }) {
         <span className={`size-2 shrink-0 rounded-full ${dot}`} aria-hidden="true" />
         {VERDICT_TEXT[point.verdict]}
       </p>
-      <div className="min-w-0">
+      <div className="min-w-0 break-words">
         <h3 className="text-base font-semibold text-ink">{point.point}</h3>
         <p className="mt-0.5 text-sm text-muted">{point.reason}</p>
         {point.sources.length > 0 && (
@@ -42,7 +42,7 @@ function Ask({ items, booking }: { items: string[]; booking: boolean }) {
         Ask him about these
       </h2>
       <p className="mt-0.5 text-sm text-muted">Files cannot show them.</p>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink marker:text-muted">
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm break-words text-ink marker:text-muted">
         {items.map((item, i) => (
           <li key={`${i}-${item}`}>{item}</li>
         ))}
@@ -85,6 +85,7 @@ export function MatchReport({ result, booking }: { result: MatchResult; booking:
           {copied ? 'Copied' : 'Copy result'}
         </button>
       </div>
+      {result.not_checked.length > 0 && <p className="mt-3 max-w-[72ch] text-sm break-words text-ink">{notChecked(result.not_checked)}</p>}
       <p className="mt-3 mb-5 max-w-[72ch] text-sm text-muted">{WRITTEN_BY_A_MODEL}</p>
       <ul aria-label="Points of the job description">
         {result.points.map((point, i) => (

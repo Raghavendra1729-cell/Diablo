@@ -11,19 +11,20 @@ from src.services.match_service import MatchOutcome, match
 router = APIRouter()
 
 PING_S = 10
-NOT_A_JOB = (
-    "This does not read like a job description, so nothing was checked. "
+NOTHING_TO_CHECK = (
+    "There is nothing in this text that his files could show. "
     "Paste the text of a job post, or a list of the skills you are looking for."
 )
 
 
 def _done_payload(outcome: MatchOutcome) -> dict:
     return {
-        "message": None if outcome.points else NOT_A_JOB,
+        "message": None if outcome.points else NOTHING_TO_CHECK,
         "points": [
             {"point": p.text, "verdict": p.verdict, "reason": p.reason, "sources": sources_for(p.proof)}
             for p in outcome.points
         ],
+        "not_checked": outcome.not_checked,
         "ask": outcome.ask,
         "searched_repos": known_repo_count() if outcome.points else None,
         "latency_ms": outcome.timings,

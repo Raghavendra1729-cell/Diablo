@@ -22,14 +22,14 @@ describe('the first line of a job match', () => {
 
 describe('parseMatchResult', () => {
   const point = { point: 'Python', verdict: 'backed', reason: 'Diablo is written in it.', sources: [source] }
-  const reply = { message: null, points: [point], ask: ['Notice period'], searched_repos: 30, latency_ms: { total: 9000 } }
+  const reply = { message: null, points: [point], not_checked: ['Kafka'], ask: ['Notice period'], searched_repos: 30, latency_ms: { total: 9000 } }
 
   it('reads a done event', () => {
-    expect(parseMatchResult(reply)).toEqual({ message: null, points: [point], ask: ['Notice period'], searched_repos: 30 })
+    expect(parseMatchResult(reply)).toEqual({ message: null, points: [point], not_checked: ['Kafka'], ask: ['Notice period'], searched_repos: 30 })
   })
 
   it('refuses a reply without points or with an unknown verdict', () => {
-    for (const bad of [null, {}, { ...reply, points: null }, { ...reply, points: [{ ...point, verdict: 'toString' }] }, { ...reply, points: [null] }]) {
+    for (const bad of [null, {}, { ...reply, points: null }, { ...reply, not_checked: null }, { ...reply, points: [{ ...point, verdict: 'toString' }] }, { ...reply, points: [null] }]) {
       expect(() => parseMatchResult(bad)).toThrow(/invalid/)
     }
   })
@@ -49,7 +49,8 @@ describe('matchAsText', () => {
       { point: 'APIs in Python', verdict: 'backed', reason: 'Diablo is a FastAPI service.', sources: [source] },
       { point: 'Kafka', verdict: 'none', reason: 'Nothing in the files that were found shows this.', sources: [] },
     ]
-    expect(matchAsText({ message: null, points, ask: ['Notice period', 'Office in Bengaluru'], searched_repos: 30 }, 'https://diablo.example/match')).toBe(
+    const result = { message: null, points, not_checked: ['Go', 'Kubernetes'], ask: ['Notice period', 'Office in Bengaluru'], searched_repos: 30 }
+    expect(matchAsText(result, 'https://diablo.example/match')).toBe(
       `Job match for Linga Raghavendra
 1 of 2 points is backed by his work.
 
@@ -60,6 +61,8 @@ ${FILE}
 No proof found: Kafka
 Nothing in the files that were found shows this.
 
+Not checked, because one check takes up to 8 points: Go, Kubernetes.
+
 Ask him about these:
 - Notice period
 - Office in Bengaluru
@@ -69,7 +72,9 @@ https://diablo.example/match`,
     )
   })
 
-  it('has no empty list when there is nothing to ask', () => {
-    expect(matchAsText({ message: null, points: verdicts('backed'), ask: [], searched_repos: 30 }, 'x')).not.toContain('Ask him')
+  it('has no empty list when there is nothing to ask and everything was checked', () => {
+    const text = matchAsText({ message: null, points: verdicts('backed'), not_checked: [], ask: [], searched_repos: 30 }, 'x')
+    expect(text).not.toContain('Ask him')
+    expect(text).not.toContain('Not checked')
   })
 })

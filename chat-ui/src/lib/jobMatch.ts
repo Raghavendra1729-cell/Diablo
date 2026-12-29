@@ -16,6 +16,7 @@ export interface MatchResult {
   // Set when the text had nothing to check; then there are no points.
   message: string | null
   points: MatchPoint[]
+  not_checked: string[]
   ask: string[]
   searched_repos: number | null
 }
@@ -35,11 +36,12 @@ function parsePoint(data: unknown): MatchPoint {
 }
 
 export function parseMatchResult(data: unknown): MatchResult {
-  const { message, points, ask, searched_repos } = (data ?? {}) as Record<string, unknown>
-  if (!Array.isArray(points) || !Array.isArray(ask)) throw new Error('The server returned an invalid job match.')
+  const { message, points, not_checked, ask, searched_repos } = (data ?? {}) as Record<string, unknown>
+  if (!Array.isArray(points) || !Array.isArray(not_checked) || !Array.isArray(ask)) throw new Error('The server returned an invalid job match.')
   return {
     message: typeof message === 'string' ? message : null,
     points: points.map(parsePoint),
+    not_checked: not_checked.filter((item) => typeof item === 'string'),
     ask: ask.filter((item) => typeof item === 'string'),
     searched_repos: typeof searched_repos === 'number' ? searched_repos : null,
   }
@@ -60,13 +62,17 @@ export function theRest(points: MatchPoint[]): string {
   return [partly && `${partly} partly`, none && `${none} without proof`].filter(Boolean).join(', ')
 }
 
+// "8 of 8 points" would be too much praise when the text has more of them.
+export const notChecked = (names: string[]) => `Not checked, because one check takes up to 8 points: ${names.join(', ')}.`
+
 export const WRITTEN_BY_A_MODEL = 'A model wrote this from the files it found and can be wrong. Open the links to check it.'
 
 // For a mail or a hiring tool: plain text with the links written out.
-export function matchAsText({ points, ask }: MatchResult, page: string): string {
+export function matchAsText({ points, not_checked, ask }: MatchResult, page: string): string {
   const parts = points.map((p) =>
     [`${VERDICT_TEXT[p.verdict]}: ${p.point}`, p.reason, ...p.sources.map((s) => s.url)].filter(Boolean).join('\n'),
   )
+  if (not_checked.length > 0) parts.push(notChecked(not_checked))
   if (ask.length > 0) parts.push(['Ask him about these:', ...ask.map((item) => `- ${item}`)].join('\n'))
   return [`Job match for Linga Raghavendra\n${headline(points)}.`, ...parts, `${WRITTEN_BY_A_MODEL}\n${page}`].join('\n\n')
 }
