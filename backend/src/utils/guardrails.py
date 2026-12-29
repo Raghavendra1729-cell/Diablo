@@ -164,7 +164,7 @@ PRIVATE_RESPONSE = (
     "and experience, or how to reach him."
 )
 GUARDRAIL_RESPONSE = (
-    "I only answer questions about Raghavendra: his projects, code, coding profiles, or booking a call with him. "
+    "I only answer questions about Linga Raghavendra: his projects, code, coding profiles, or booking a call with him. "
     "Try asking what he's building right now."
 )
 UNKNOWN_RESPONSE = "I don't have that detail."
