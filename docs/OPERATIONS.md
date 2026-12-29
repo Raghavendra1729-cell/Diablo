@@ -139,7 +139,7 @@ python -m src.indexing.cli index-repo OWNER/NAME   # one repo, at the head of it
 python -m src.indexing.cli record-indexed          # rows for repos that are in Qdrant and have none in Postgres
 ```
 
-On the server, `scripts/first-index.sh` runs `rebuild --now` and needs `GITHUB_TOKEN` in `.env`. Files that did not change are skipped, so it is quick when the index is up to date. To start from empty, delete the collection in Qdrant first.
+On the server, `scripts/first-index.sh` runs `rebuild --now` and needs `GITHUB_TOKEN` in `.env`. Files that did not change are skipped, so it is quick when the index is up to date. To start from empty, delete the collection `diablo_index_v2` in Qdrant first.
 
 ### Webhook
 
