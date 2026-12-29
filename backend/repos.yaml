@@ -13,21 +13,27 @@ repos:
   - repo: Raghavendra1729-cell/Portfolio
   - repo: Raghavendra1729-cell/SST28-LLD101
   - repo: Raghavendra1729-cell/Lost-n-Found
+    # The README that Vite puts into a new project. Four more below are the same.
+    third_party_paths: [client/README.md]
   - repo: Raghavendra1729-cell/Raghavendra1729-cell
   - repo: Raghavendra1729-cell/ecommerce
   - repo: Raghavendra1729-cell/Saathi-App
   - repo: Raghavendra1729-cell/Multithreaded-Http-Server
   - repo: Raghavendra1729-cell/mlnotes
   - repo: Raghavendra1729-cell/MiniJournal-DailyJournal
+    third_party_paths: [client/README.md]
   - repo: Raghavendra1729-cell/HostelHub
     # A fork of a teammate's repo for a hackathon team project that is on the resume.
     own_work: true
+    third_party_paths: [Frontend/README.md]
   - repo: Raghavendra1729-cell/SmartMenuApp
+    third_party_paths: [SmartMenuApp/README.md]
   - repo: Raghavendra1729-cell/OtakuNexus
   - repo: Raghavendra1729-cell/ExpenseTracker
   - repo: Raghavendra1729-cell/Typing-Speed
   - repo: Raghavendra1729-cell/kyrosaga
   - repo: Raghavendra1729-cell/Typeahead-System
+    third_party_paths: [Frontend/README.md]
   - repo: Raghavendra1729-cell/Khaao
   - repo: Raghavendra1729-cell/razor_pay-hackathon
   - repo: Raghavendra1729-cell/CSES-BOOKMARKER
