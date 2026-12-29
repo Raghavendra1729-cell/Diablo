@@ -189,6 +189,8 @@ def keep_source(repo: str, path: str, sha: str, text: str) -> None:
 
 
 def cards_without_source() -> list[dict]:
+    if not get_client().collection_exists(settings.collection):
+        return []
     flt = models.Filter(
         must=[
             models.FieldCondition(key="kind", match=models.MatchValue(value="file_card")),
