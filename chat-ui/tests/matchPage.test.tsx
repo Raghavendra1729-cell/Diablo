@@ -132,7 +132,7 @@ describe('a job match', () => {
     serve({ matches: [[frame('done', { ...RESULT, not_checked: ['Go', 'Kubernetes'] })]] })
     open()
     check()
-    expect(await screen.findByText('Not checked, because one check takes up to 8 points: Go, Kubernetes.')).toBeTruthy()
+    expect(await screen.findByText('Not checked, because one check takes up to 8 points: Go; Kubernetes.')).toBeTruthy()
   })
 
   it('shows the friendly sentence for a text with nothing to check', async () => {

@@ -61,7 +61,7 @@ ${FILE}
 No proof found: Kafka
 Nothing in the files that were found shows this.
 
-Not checked, because one check takes up to 8 points: Go, Kubernetes.
+Not checked, because one check takes up to 8 points: Go; Kubernetes.
 
 Ask him about these:
 - Notice period
