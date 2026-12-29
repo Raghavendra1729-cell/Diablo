@@ -201,10 +201,11 @@ def test_extra_file_cards_come_only_from_his_own_work_in_that_repo(monkeypatch):
     assert keys == {"repo": "me/Persona-Ai", "kind": "file_card"}
 
 
-def test_disabling_a_repo_before_anything_was_indexed_deletes_nothing(monkeypatch):
+def test_before_anything_was_indexed_there_is_nothing_to_delete_or_to_fill(monkeypatch):
     client = SimpleNamespace(collection_exists=lambda name: False)
     monkeypatch.setattr(vector_store, "get_client", lambda: client)
     assert vector_store.delete_repo("me/Diablo") == 0
+    assert vector_store.cards_without_source() == []
 
 
 def test_context_hides_personal_email_and_old_resume_link():
