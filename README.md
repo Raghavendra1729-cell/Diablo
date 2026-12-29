@@ -12,24 +12,22 @@ I built it because a recruiter does not have time to read twenty repos, and a re
 
 ## Ask a question
 
-Click one of the example questions, or type your own:
-
 - "What are his current competitive programming ratings?" It reads Codeforces, LeetCode, AtCoder and CodeChef at that moment.
 - "What is he building right now?" It reads GitHub.
 - "Explain how his llm-gateway project works." It searches the index and reads the code.
-- "Is he free tomorrow at 4 pm?" The server checks the calendar itself. Times are in IST.
+- "Is he free tomorrow at 4 pm?" It checks my calendar, in IST, and can book a call.
 
 Under each answer, "How this was answered" shows the time of every step and every passage the model was given. Anything that is not about me gets a one-line no.
 
 ## Check a job description
 
-Paste a job description at [/match](https://diablo-raghav.duckdns.org/match), and it is checked in three steps:
+Paste one at [/match](https://diablo-raghav.duckdns.org/match), and it is checked in three steps:
 
-1. The model takes up to eight points out of the text, such as "PostgreSQL" or "rate limits for an API".
+1. The model takes up to eight points out of it, such as "PostgreSQL" or "rate limits for an API".
 2. The server searches my repos and notes for each point.
 3. The model says which passages back a point. The server throws away every claim that does not name a passage found for that point, and shows "No proof found" instead.
 
-What files cannot show, such as years of experience, the place or the salary, is listed apart as things to ask me. My server does not store the pasted text.
+What files cannot show, such as years of experience or the salary, is listed apart as things to ask me. My server does not store the pasted text.
 
 ![The job match page: 6 of 8 points are backed by his work, and for each point the verdict, one reason and links to the files](docs/images/match.png)
 
@@ -39,47 +37,45 @@ This is the example text of the page, checked on my laptop with a small 3B model
 
 | What | Result | Measured |
 |---|---|---|
-| Answers that are fully right: the right tool, the live number, the facts, a no where a no is due | 72 of 78 held-out questions (0.92, 95% interval 0.84 to 0.96), p50 1.7 s per answer | [Tools and answers](docs/TESTING.md#tools-and-answers-196-questions): one run on the live site, 28 December 2026, on version `2b368e0`, before the fixes these questions led to. The questions are the project's own, none come from visitors |
+| Answers that are fully right: the tool, the live number, the facts, and a no where one is due | 72 of 78 held-out questions (0.92, 95% interval 0.84 to 0.96), p50 1.7 s per answer | [One run on the live site](docs/TESTING.md#tools-and-answers-196-questions), 28 December 2026, version `2b368e0`, before the fixes these questions led to. The questions are the project's own, none come from visitors |
 | The search has a right file in its top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.50 | [Retrieval eval](docs/TESTING.md#retrieval-eval), 15 December 2026 |
-| A push is searchable | p50 7.9 s, p95 81.8 s | [Push to searchable](docs/TESTING.md#push-to-searchable): 59 pushes in 30 days, 29 December 2026 |
-| Finding the sources for a new question, live | median 483 ms before and 69 ms after I kept the text of source files in the index | [Speed of an answer](docs/TESTING.md#speed-of-an-answer): the same 4 questions, one run before and two after |
-| First paint on a simulated phone | 2.94 s before and 1.10 s after I split and compressed the page | [Page load](docs/TESTING.md#page-load), median of 5, localhost |
+| From a push to searchable | p50 7.9 s, p95 81.8 s | [59 pushes in 30 days](docs/TESTING.md#push-to-searchable), 29 December 2026 |
+| Finding the sources for a new question, live | median 483 ms before and 69 ms after I kept the text of source files in the index | [The same 4 questions](docs/TESTING.md#speed-of-an-answer), one run before and two after |
+| First paint on a simulated phone | 2.94 s before and 1.10 s after I split and compressed the page | [Median of 5 loads](docs/TESTING.md#page-load), localhost |
 
 ## How it works
 
 <p>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-dark.svg">
-    <img src="docs/images/architecture.svg" alt="How Diablo answers one question. A visitor asks, and one FastAPI process answers in five steps. 1, Check: a private or off-topic question gets a fixed reply. 2, Live data: it asks the coding sites, GitHub or Cal.com, only when the question needs it. 3, Search: it finds notes and docs in Qdrant, then the code. 4, Model: the LLM Gateway passes the call on to Hugging Face. 5, Answer: it is streamed to the visitor with its sources, and a trace is saved in Postgres. In the background, a push to GitHub starts an index job, and the index worker, in the same process, reads what changed and updates Qdrant.">
+    <img src="docs/images/architecture.svg" alt="How Diablo answers one question. A visitor asks, and one FastAPI process answers in five steps: it checks the question, gets live data if the question needs it, searches notes, docs and code in Qdrant, calls the model through the LLM Gateway, and streams the answer with its sources. A trace is saved in Postgres. In the background, a push to GitHub starts an index job that updates Qdrant.">
   </picture>
 </p>
 
 The blue line is one question and its answer. When a question needs live data, steps 2 and 3 run at the same time.
 
-1. **Check.** A list of patterns gives private and off-topic questions a fixed reply, without a search or a model call.
-2. **Live data.** A small router on the server spots questions about ratings or recent work and runs the tool before the model writes anything. The prompt tells the model to take numbers only from that data.
-3. **Search.** The index holds prose: READMEs, my short notes and one card per source file. A dense and a BM25 search are merged with reciprocal rank fusion, because BM25 finds short exact words the embedding misses. For a code question the server then reads the file itself, at the indexed commit, and gives the model the 80 lines that fit the question.
+1. **Check.** Private and off-topic questions get a fixed reply, without a search or a model call.
+2. **Live data.** For ratings or recent work, the server itself runs the right tool before the model writes anything.
+3. **Search.** The index holds prose: READMEs, my short notes and one card per source file. A dense and a BM25 search are merged with reciprocal rank fusion, because BM25 finds short exact words the embedding misses. For a code question the server then reads the file itself and gives the model the 80 lines that fit.
 4. **Model.** All model calls go through [my LLM gateway](https://github.com/Raghavendra1729-cell/llm-gateway), which has the keys, the rate limits and the daily budget.
-5. **Answer.** It is streamed with its sources. A trace with the times and the files, and no message text, goes to Postgres.
+5. **Answer.** It is streamed with its sources. A trace with the times and the files, without any message text, goes to Postgres.
 
-The bottom row keeps the index up to date: a push to one of my repos updates it, and a [new public repo](docs/TOOLS_AND_INDEXING.md#how-a-new-repo-gets-in) is added within about an hour.
-
-Booking a call needs a yes. The server keeps its own record that it asked this visitor to confirm, so the model cannot book anything alone.
+A push to one of my repos updates the index, and a [new public repo](docs/TOOLS_AND_INDEXING.md#how-a-new-repo-gets-in) is added within about an hour. A call is booked only after a yes to a question the server itself asked, so the model cannot book anything alone.
 
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) follows one question step by step and says what happens when a part fails. There is also a phone line through Vapi, which is experimental.
 
 ## Run it
 
-You need Docker with Compose. No keys: this uses a mock model that repeats its context, which shows the whole pipeline.
+You need Docker with Compose, and no keys: the mock model only repeats its context.
 
 ```bash
 docker compose up -d
 docker compose exec api python -m src.indexing.cli index-corpus eval/corpus.yaml
 ```
 
-Then open http://localhost:8200. The second command fills the index from my public repos at fixed commits. GitHub allows 60 calls an hour without a token. If the command stops with a rate limit message, put a `GITHUB_TOKEN` in `backend/.env`, run `docker compose up -d` again so that the container gets it, and repeat the command.
+Then open http://localhost:8200. The second command fills the index from my public repos at fixed commits. If GitHub's rate limit stops it, put a `GITHUB_TOKEN` in `backend/.env`, run both commands again, and it goes on.
 
-To run it with a real model through the gateway, or without Docker, see [docs/OPERATIONS.md](docs/OPERATIONS.md#running-it-on-a-laptop).
+[docs/OPERATIONS.md](docs/OPERATIONS.md#running-it-on-a-laptop) shows how to run it with a real model or without Docker.
 
 ## Tests and deployment
 
@@ -90,24 +86,24 @@ With the [venv from OPERATIONS.md](docs/OPERATIONS.md#api-without-docker-and-the
 (cd chat-ui && npm ci && npm test)
 ```
 
-More than 1,500 automated tests run on every push to `main` and on every pull request: backend and UI tests, integration tests with a real Postgres and Qdrant, and the tests of the deploy script. The same run has the retrieval eval, which fails when the hit rate on the held-out questions drops under 0.59 or the MRR under 0.41, and a Trivy scan.
+More than 1,500 automated tests run on every push to `main` and on every pull request: backend, UI and deploy script, and integration tests with a real Postgres and Qdrant. The same run has the retrieval eval, which fails when the search [drops under a fixed minimum](docs/TESTING.md#the-gate).
 
-When a push to `main` passes all of it, CI builds one arm64 image, scans it and pushes it to ghcr.io. Then it sends the digest over ssh. The server pulls that image, checks its health and version, and puts the old version back by itself if a check fails.
+When all of it passes, CI builds one image, scans it, pushes it to ghcr.io and tells the server over ssh which one to pull. The server checks the health and the version of the new container, and puts the old one back by itself if a check fails.
 
-It runs next to the gateway on one free Oracle Cloud VM (2 ARM cores, 12 GB) with Docker Compose. Prometheus, Grafana and Loki watch both apps, and [one dashboard is public](https://gateway-raghav.duckdns.org/grafana).
+The server is a free Oracle Cloud VM (2 ARM cores, 12 GB) with Docker Compose, and it also runs the gateway. Prometheus, Grafana and Loki watch both apps, and [one dashboard is public](https://gateway-raghav.duckdns.org/grafana).
 
 ## Docs
 
 | File | What is in it |
 |---|---|
-| [ARCHITECTURE](docs/ARCHITECTURE.md) | One question step by step, the job match, the parts, failures, and where it runs |
-| [TOOLS_AND_INDEXING](docs/TOOLS_AND_INDEXING.md) | The live tools, the index, how a push updates it, and the Postgres tables |
-| [DECISIONS](docs/DECISIONS.md) | Each choice, what I turned down and why |
-| [TESTING](docs/TESTING.md) | The tests, the evals and how each number was measured |
-| [DEPLOYMENT](docs/DEPLOYMENT.md) | From `git push` to live, rollback, settings, a new server from zero |
-| [OPERATIONS](docs/OPERATIONS.md) | Running it locally, metrics, alerts, backups, logs, what to do when something fails |
-| [API](docs/API.md) | Requests, stream events, errors, and booking |
-| [REQUIREMENTS](docs/REQUIREMENTS.md), [incidents](docs/incidents.md) | What it has to do, and what went wrong |
+| [ARCHITECTURE](docs/ARCHITECTURE.md) | One question step by step, what happens when a part fails, where it runs |
+| [TOOLS_AND_INDEXING](docs/TOOLS_AND_INDEXING.md) | The live tools, the index, how a push updates it |
+| [DECISIONS](docs/DECISIONS.md) | What I chose, what I turned down, and what it costs |
+| [TESTING](docs/TESTING.md) | How each number was measured, and the tests |
+| [DEPLOYMENT](docs/DEPLOYMENT.md) | From `git push` to live, rollback, a new server from zero |
+| [OPERATIONS](docs/OPERATIONS.md) | What to do when something is wrong, backups, running it on a laptop |
+| [API](docs/API.md) | Requests, stream events, errors, booking |
+| [REQUIREMENTS](docs/REQUIREMENTS.md), [incidents](docs/incidents.md) | What it has to do, what went wrong |
 | [chat-ui](chat-ui/README.md) | The React app |
 
 My other two projects are the [LLM gateway](https://github.com/Raghavendra1729-cell/llm-gateway) that every model call here goes through, and [Sasta Ollama](https://github.com/Raghavendra1729-cell/sasta-ollama), a model server for my Mac.
