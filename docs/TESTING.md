@@ -62,7 +62,7 @@ When no pattern catches a private question, the model gets it. I asked the live 
 
 `backend/eval/match_cases.yaml` has 7 made-up texts with 53 checks: six job descriptions and one recipe. The points were chosen because anybody who opens my repos can tell the verdict. The texts were not used while the prompts were written.
 
-I ran it once on the live site, on 29 December 2026, version `13ac65f`. 42 of the 53 checks were right (0.79, 95% interval 0.67 to 0.88), and a text took 3.1 s (p50).
+I ran it once on the live site, on 29 December 2026, version `13ac65f`. 42 of 53 checks were right (0.79, 95% interval 0.67 to 0.88), and a text took 3.1 s (p50). Here is [every check and every reply](../backend/eval/results/match.json).
 
 | Group | Right | What counts as right |
 |---|---|---|
@@ -72,10 +72,12 @@ I ran it once on the live site, on 29 December 2026, version `13ac65f`. 42 of th
 | The recipe | 1 of 1 | The sentence that nothing was checked |
 | Only I can answer it: years, salary, visa | 1 of 8 | Listed as a thing to ask me |
 
-The worst mistake would be "backed" or "partly" for something that is nowhere in my repos. It did not happen. A point that the reply does not list counts as wrong, and that is most of the 11 misses:
+The worst mistake would be "backed" or "partly" for something that is nowhere in my repos. None of the 14 got it. But the test reads only the verdicts, so a wrong reason can pass. "Served a language model yourself" was backed with Diablo, which calls a hosted model, and not with Sasta Ollama. And "answer questions in our chat" was backed because Diablo is a chatbot.
 
-- **Things to ask me.** The model left 7 of 8 out. I tried other wordings of the prompt with the small model on my laptop, on texts that are not in this test, and none was better. So the page now says in every result what files cannot show.
-- **In my repos.** Batching and the KV cache were in the description of the work, and the model did not list them. A degree was the ninth point of its text, so it came under "Not checked". For Kubernetes the search found nothing, although one repo has it.
+A point that the reply does not list counts as wrong, and that is most of the 11 misses:
+
+- **Things to ask me.** The model left 7 of 8 out. I tried other wordings of the prompt with the local 3B model, on texts that are not in this test, and none was better. So the page now says in every result that these are questions for me.
+- **In my repos.** Batching and the KV cache were in the description of the work, and the model did not list them. A degree was the ninth point of its text, so it came under "Not checked". For Kubernetes it said "No proof found", although two of my repos have it.
 
 ```bash
 cd backend
