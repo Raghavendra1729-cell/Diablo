@@ -144,66 +144,35 @@ So a private repo is gone within about an hour, or later if GitHub cannot be rea
 
 ## The Postgres tables
 
-There is one foreign key: a job belongs to a repo. A webhook delivery only carries the name GitHub sent, because it is stored before I know whether that repo is indexed.
+There is one foreign key: a job belongs to a repo. A webhook delivery only carries the name GitHub sent, because it is stored before I know whether that repo is indexed. The drawing has the main columns, and all of them are in the SQL files in `backend/src/db/migrations`.
 
 ```mermaid
 erDiagram
   repos ||--o{ index_jobs : "repo_id"
   repos |o..o{ webhook_events : "same name, no foreign key"
   repos {
-    serial id PK
     text full_name UK
-    text[] include_paths
     text[] third_party_paths
-    bool own_work
     bool enabled
     text indexed_sha
-    timestamptz indexed_at
     text status "pending, indexing, ok, failed"
-    text last_error
   }
   index_jobs {
-    bigserial id PK
     int repo_id FK
     text kind "push, sweep, full"
     text status "queued, running, done, failed"
     int attempts
     timestamptz run_after
-    timestamptz locked_at
     text head_sha
     text error
-    int files_changed
-    int chunks_upserted
-    int chunks_deleted
-    timestamptz created_at
-    timestamptz finished_at
   }
   webhook_events {
-    bigserial id PK
     text delivery_id UK
-    text event
     text repo_full_name
     timestamptz received_at
   }
 ```
 
-`traces` stands alone. It has one row per question and per job match, failed ones too, and no message text:
-
-```mermaid
-erDiagram
-  traces {
-    text request_id PK
-    text channel "web, voice, match"
-    jsonb stages "name and ms of each step"
-    jsonb chunks "what the model was given"
-    jsonb tools "name, ok, ms"
-    text provider "gateway, direct"
-    bool fallback
-    int first_token_ms
-    int total_ms
-    text error
-    timestamptz created_at
-  }
-```
+`traces` stands alone. It has one row per question and per job match, failed ones too: the channel, the time of each step, the files the model was given, the tool calls, who answered and an error code. No message text is in it.
 
 Traces and webhook deliveries are deleted after 30 days. `schema_migrations` records which SQL files have run ([DEPLOYMENT.md](DEPLOYMENT.md#migrations)).

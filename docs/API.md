@@ -18,8 +18,8 @@ The web chat. The answer comes as server-sent events.
 {"message": "How does the HTTP server pick a worker thread?", "history": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hello"}]}
 ```
 
-- `message` has 1 to 2000 characters.
-- `history` has at most 20 turns, with the roles `user` and `assistant`. A user turn has up to 2000 characters, an assistant turn up to 12000.
+- `message` has 1 to 2,000 characters.
+- `history` has at most 20 turns, with the roles `user` and `assistant`. A user turn has up to 2,000 characters, an assistant turn up to 12,000.
 
 The history comes from the client, so nothing in it is trusted. A user turn that the guardrails would refuse is left out of what the model sees, together with the replies after it, and so is an assistant turn that tries to change the rules. Only the message itself can get a request refused.
 
@@ -86,7 +86,7 @@ The list has the chunks of every repo that the answer or the question names, and
 
 ### `POST /v1/match/stream`
 
-Checks a pasted job description against my files ([the steps](ARCHITECTURE.md#a-job-description-step-by-step)). The request is `{"text": "..."}` with 1 to 8000 characters. The answer is a stream like the one of the chat.
+Checks a pasted job description against my files ([the steps](ARCHITECTURE.md#a-job-description-step-by-step)). The request is `{"text": "..."}` with 1 to 8,000 characters. The answer is a stream like the one of the chat.
 
 | event | data |
 |---|---|

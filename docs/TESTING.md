@@ -38,7 +38,7 @@ Five of the six misses were a live lookup that was wrong or not needed. In four 
 | Wrong | 3 | 1 | 3 | 2 |
 | Left to the model | 24 | 15 | 17 | 11 |
 
-The intervals before and after overlap. 65 is the fairer number: then I fixed one holdout case I had seen, and the committed files are from that later run, with 66. The numbers after the fixes are from the server alone, without a model.
+The intervals before and after overlap. 65 is the fairer number. After it I fixed one holdout case that I had seen, and the committed files are from that later run, with 66. The numbers after the fixes are from the server alone, without a model.
 
 An earlier test of the live tools had 26 questions ([tool_use.json](../backend/eval/results/tool_use.json), 17 December 2026). They were written together with the router, so the 26 of 26 only shows that the router knows these wordings.
 
@@ -121,9 +121,9 @@ CI runs this eval on every push and fails when the holdout drops under the minim
 QDRANT_COLLECTION=diablo_eval .venv/bin/python -m eval.answers --mock --allow-dirty
 ```
 
-This sends the same questions through the whole answer path with the mock model. It shows that search, prompt, streaming and scoring work together, and its scores say nothing about quality. With `GATEWAY_URL` and `GATEWAY_KEY` set and without `--mock` it uses a real model.
+This sends the same questions through the whole answer path with the mock model, to see that search, prompt, streaming and scoring work together. Its scores say nothing about quality. With `GATEWAY_URL` and `GATEWAY_KEY` set and without `--mock` it uses a real model.
 
-An eval refuses to run in a tree with changes. `--allow-dirty` is there because the retrieval eval before it has just changed the result files.
+An eval refuses to run in a tree with changes. `--allow-dirty` is there because the retrieval eval has just changed the result files.
 
 ## Speed of an answer
 
@@ -204,10 +204,6 @@ The integration tests run the real queue on Postgres and real Qdrant collections
 
 `tests/deploy/run.sh` tests `scripts/deploy.sh` and `scripts/caddy-site.sh` without a server. git, the two scripts and the files they write are real, in a temporary folder. `docker`, `sudo`, `curl` and `sleep` are stand-ins, so this checks what the scripts decide and not what Docker does.
 
-- A good deploy, and a rollback to an older version.
-- Refused with nothing touched: an older commit, an image of another commit, a failed pull, a lock that somebody else holds.
-- A new version that never gets healthy: the old one comes back, or exit 2 when that fails too.
-- A Caddy step that fails after a good deploy: exit 4 and no rollback.
-- `caddy-site.sh` puts the old file back when Caddy refuses the new one.
+It covers a good deploy, a rollback, and each [exit code](DEPLOYMENT.md#when-a-deploy-run-is-red): an older commit, an image of another commit, a failed pull or a lock that is taken touch nothing, a version that never gets healthy is taken back, and a Caddy step that fails does not take back a good version.
 
 What I ran on the real server is in [DEPLOYMENT.md](DEPLOYMENT.md#what-i-ran).
