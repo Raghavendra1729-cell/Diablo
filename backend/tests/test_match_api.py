@@ -343,8 +343,6 @@ def test_a_match_that_takes_too_long_ends_with_a_clear_error(client, monkeypatch
 
 
 def test_the_model_call_stops_when_the_browser_leaves(monkeypatch):
-    import contextlib
-
     from starlette.requests import Request
 
     from src.api import match
@@ -360,24 +358,20 @@ def test_the_model_call_stops_when_the_browser_leaves(monkeypatch):
             cancelled.append(True)
             raise
 
+    async def receive():
+        await started.wait()
+        return {"type": "http.disconnect"}
+
     monkeypatch.setattr(match_service, "complete_chat", endless)
+    monkeypatch.setattr(match, "PING_S", 0.01)
     monkeypatch.setattr(match.trace_service, "record_match_error", lambda ctx, code: errors.append(code))
-    request = Request(
-        {"type": "http", "method": "POST", "path": "/v1/match/stream", "headers": [], "client": ("203.0.113.5", 1)}
-    )
+    scope = {"type": "http", "method": "POST", "path": "/v1/match/stream", "headers": [], "client": ("203.0.113.5", 1)}
 
-    async def leave():
-        response = await match.match_stream(MatchRequest(text=JOB), request)
-        events = response.body_iterator
-        await events.__anext__()
-        await events.__anext__()
-        waiting = asyncio.ensure_future(events.__anext__())
-        await asyncio.wait_for(started.wait(), 2)
-        waiting.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await waiting
+    async def read():
+        response = await match.match_stream(MatchRequest(text=JOB), Request(scope, receive))
+        return [event async for event in response.body_iterator]
 
-    asyncio.run(leave())
+    asyncio.run(asyncio.wait_for(read(), 5))
     assert cancelled == [True] and errors == ["cancelled"]
 
 
