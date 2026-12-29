@@ -63,7 +63,8 @@ Nothing in the files that were found shows this.
 
 Not checked, because one check takes up to 8 points: Go; Kubernetes.
 
-Ask him about these:
+Ask him
+His files cannot show years of experience, a place of work, a start date or a salary.
 - Notice period
 - Office in Bengaluru
 
@@ -72,9 +73,9 @@ https://diablo.example/match`,
     )
   })
 
-  it('has no empty list when there is nothing to ask and everything was checked', () => {
+  it('has no empty list when the model lists nothing to ask and everything was checked', () => {
     const text = matchAsText({ message: null, points: verdicts('backed'), not_checked: [], ask: [], searched_repos: 30 }, 'x')
-    expect(text).not.toContain('Ask him')
+    expect(text).toContain('a start date or a salary.\n\nA model wrote this')
     expect(text).not.toContain('Not checked')
   })
 })

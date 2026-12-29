@@ -240,9 +240,18 @@ describe('what to do with the result', () => {
     serve()
     open()
     check()
-    const ask = await screen.findByRole('region', { name: 'Ask him about these' })
+    const ask = await screen.findByRole('region', { name: 'Ask him' })
     expect(within(ask).getAllByRole('listitem').map((li) => li.textContent)).toEqual(RESULT.ask)
     expect(within(ask).getByRole('link').getAttribute('href')).toContain('linkedin.com')
+  })
+
+  it('says what files cannot show when the model lists nothing to ask', async () => {
+    serve({ matches: [[frame('done', { ...RESULT, ask: [] })]] })
+    open()
+    check()
+    const ask = await screen.findByRole('region', { name: 'Ask him' })
+    expect(ask.textContent).toContain('His files cannot show years of experience')
+    expect(within(ask).queryByRole('list')).toBeNull()
   })
 })
 
