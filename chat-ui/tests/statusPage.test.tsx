@@ -61,6 +61,15 @@ const full: ServiceStatus = {
   webhooks: { enabled: true, last_received_at: hoursAgo(2), received_7d: 34 },
 }
 
+const MATCH = {
+  right: 30,
+  n: 35,
+  groups: { none: { right: 9, n: 10 }, ask: { right: 2, n: 5 } },
+  lookup_only: 0,
+  run_at: '2026-12-29T09:00:00Z',
+  server_version: 'abc1234',
+}
+
 const figures = (container: HTMLElement) => [...container.querySelectorAll('dd.order-1')].map((d) => d.textContent?.replace(/\u00a0/g, ' '))
 
 describe('headline numbers', () => {
@@ -155,8 +164,10 @@ describe('sections', () => {
   it('shows the job match test only when it was run', () => {
     const { container, rerender } = render(<AnswersSection status={full} />)
     expect(container.textContent).not.toContain('Job match')
-    rerender(<AnswersSection status={{ ...full, match_eval: { right: 30, n: 35, groups: {}, lookup_only: 0, run_at: '2026-12-29T09:00:00Z', server_version: 'abc1234' } }} />)
+    rerender(<AnswersSection status={{ ...full, match_eval: MATCH }} />)
     expect(screen.getByText('30 of 35')).toBeTruthy()
+    expect(container.textContent).toContain('9 of 10 things that are nowhere in his files got "No proof found".')
+    expect(container.textContent).toContain('2 of 5 things that only he can answer were listed as questions for him.')
     expect(container.textContent).toContain('One run on 29 Dec 2026, version abc1234.')
   })
 

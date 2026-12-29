@@ -31,6 +31,18 @@ function KindsOfQuestion({ test }: { test: LiveRun }) {
   )
 }
 
+// The best and the weakest side of the job match test, with its numbers.
+function matchNote({ groups, run_at, server_version }: LiveRun) {
+  const { none, ask } = groups
+  return [
+    none && `${none.right} of ${none.n} things that are nowhere in his files got "No proof found".`,
+    ask && `${ask.right} of ${ask.n} things that only he can answer were listed as questions for him.`,
+    `One run on ${fmtDay(run_at)}, version ${server_version}.`,
+  ]
+    .filter(Boolean)
+    .join(' ')
+}
+
 export function AnswersSection({ status }: { status: ServiceStatus }) {
   const { answer_eval: test, match_eval: match } = status
   if (!test) return <Section title="Answer quality" lead="No test run is stored yet." />
@@ -55,7 +67,7 @@ export function AnswersSection({ status }: { status: ServiceStatus }) {
             label="Job match: checks on made-up job descriptions"
             share={match.right / match.n}
             value={`${match.right} of ${match.n}`}
-            note={`One run on ${fmtDay(match.run_at)}, version ${match.server_version}.`}
+            note={matchNote(match)}
           />
         </ul>
       )}

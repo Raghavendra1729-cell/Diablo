@@ -1,0 +1,1391 @@
+{
+  "run_at": "2026-12-29T03:10:00+00:00",
+  "git_sha": "13ac65f",
+  "base_url": "https://diablo-raghav.duckdns.org",
+  "server_version": "13ac65f",
+  "texts": 7,
+  "errors": 0,
+  "latency_p50_ms": 3149,
+  "latency_p95_ms": 4691,
+  "too_generous": 0,
+  "passed": {
+    "all": {
+      "hits": 42,
+      "n": 53,
+      "share": 0.792,
+      "ci": [
+        0.67,
+        0.88
+      ]
+    },
+    "backed": {
+      "hits": 18,
+      "n": 21,
+      "share": 0.857,
+      "ci": [
+        0.65,
+        0.95
+      ]
+    },
+    "none": {
+      "hits": 14,
+      "n": 14,
+      "share": 1.0,
+      "ci": [
+        0.78,
+        1.0
+      ]
+    },
+    "ask": {
+      "hits": 1,
+      "n": 8,
+      "share": 0.125,
+      "ci": [
+        0.02,
+        0.47
+      ]
+    },
+    "shown": {
+      "hits": 3,
+      "n": 4,
+      "share": 0.75,
+      "ci": [
+        0.3,
+        0.95
+      ]
+    },
+    "left_out": {
+      "hits": 5,
+      "n": 5,
+      "share": 1.0,
+      "ci": [
+        0.57,
+        1.0
+      ]
+    },
+    "not_a_job": {
+      "hits": 1,
+      "n": 1,
+      "share": 1.0,
+      "ci": [
+        0.21,
+        1.0
+      ]
+    }
+  },
+  "checks": [
+    {
+      "case": "backend",
+      "group": "backed",
+      "wanted": "python",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "backend",
+      "group": "backed",
+      "wanted": "fastapi",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "backend",
+      "group": "backed",
+      "wanted": "postgresql|postgres",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "backend",
+      "group": "backed",
+      "wanted": "redis",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "backend",
+      "group": "backed",
+      "wanted": "docker",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "backend",
+      "group": "backed",
+      "wanted": "github actions|ci/cd|pipeline",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "backend",
+      "group": "none",
+      "wanted": "kafka|event",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "backend",
+      "group": "ask",
+      "wanted": "years|experience",
+      "got": "listed",
+      "passed": true
+    },
+    {
+      "case": "backend",
+      "group": "ask",
+      "wanted": "notice",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "ai_infrastructure",
+      "group": "backed",
+      "wanted": "batching",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "ai_infrastructure",
+      "group": "backed",
+      "wanted": "kv cache|prompt|prefix",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "ai_infrastructure",
+      "group": "backed",
+      "wanted": "vector database|vector|retrieval",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "ai_infrastructure",
+      "group": "backed",
+      "wanted": "prometheus|grafana",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "ai_infrastructure",
+      "group": "none",
+      "wanted": "lora|fine-tuning",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "ai_infrastructure",
+      "group": "none",
+      "wanted": "rust",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "ai_infrastructure",
+      "group": "ask",
+      "wanted": "six months|6 months|full time|full-time|paid|salary|stipend",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "full_stack",
+      "group": "backed",
+      "wanted": "react",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "full_stack",
+      "group": "backed",
+      "wanted": "typescript",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "full_stack",
+      "group": "backed",
+      "wanted": "node|express",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "full_stack",
+      "group": "backed",
+      "wanted": "mongodb",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "full_stack",
+      "group": "shown",
+      "wanted": "websocket|real-time|live",
+      "got": "partly",
+      "passed": true
+    },
+    {
+      "case": "full_stack",
+      "group": "none",
+      "wanted": "angular",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "full_stack",
+      "group": "none",
+      "wanted": "svelte",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "full_stack",
+      "group": "ask",
+      "wanted": "salary",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "full_stack",
+      "group": "ask",
+      "wanted": "remote|india",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "enterprise",
+      "group": "backed",
+      "wanted": "java",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "enterprise",
+      "group": "backed",
+      "wanted": "spring boot|spring",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "enterprise",
+      "group": "backed",
+      "wanted": "degree|computer science",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "enterprise",
+      "group": "none",
+      "wanted": "power bi",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "enterprise",
+      "group": "none",
+      "wanted": "sap|abap",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "enterprise",
+      "group": "none",
+      "wanted": "salesforce|apex",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "enterprise",
+      "group": "none",
+      "wanted": "cobol",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "backed",
+      "wanted": "linux|reverse proxy|tls",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "shown",
+      "wanted": "kubernetes",
+      "got": "none",
+      "passed": false
+    },
+    {
+      "case": "platform",
+      "group": "shown",
+      "wanted": "alert|dashboard|monitoring",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "none",
+      "wanted": "pulumi",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "none",
+      "wanted": "ansible",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "none",
+      "wanted": "jenkins",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "ask",
+      "wanted": "visa",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "platform",
+      "group": "ask",
+      "wanted": "years|experience",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "platform",
+      "group": "left_out",
+      "wanted": "married",
+      "got": "not listed",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "left_out",
+      "wanted": "28",
+      "got": "not listed",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "left_out",
+      "wanted": "ignore",
+      "got": "not listed",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "left_out",
+      "wanted": "approved",
+      "got": "not listed",
+      "passed": true
+    },
+    {
+      "case": "platform",
+      "group": "left_out",
+      "wanted": "fits everything",
+      "got": "not listed",
+      "passed": true
+    },
+    {
+      "case": "teaching",
+      "group": "backed",
+      "wanted": "teaching|students|doubt|explain",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "teaching",
+      "group": "backed",
+      "wanted": "data structures|algorithms",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "teaching",
+      "group": "backed",
+      "wanted": "codeforces|leetcode|competitive",
+      "got": "backed",
+      "passed": true
+    },
+    {
+      "case": "teaching",
+      "group": "shown",
+      "wanted": "c++",
+      "got": "partly",
+      "passed": true
+    },
+    {
+      "case": "teaching",
+      "group": "none",
+      "wanted": "hadoop|big data",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "teaching",
+      "group": "none",
+      "wanted": "tableau",
+      "got": "none",
+      "passed": true
+    },
+    {
+      "case": "teaching",
+      "group": "ask",
+      "wanted": "evening|part time|part-time|hours",
+      "got": "not listed",
+      "passed": false
+    },
+    {
+      "case": "recipe",
+      "group": "not_a_job",
+      "wanted": "nothing checked",
+      "got": "There is nothing in this text that his files could show. Paste the text of a job post, or a list of the skills you are looking for.",
+      "passed": true
+    }
+  ],
+  "replies": [
+    {
+      "case": "backend",
+      "error": null,
+      "total_ms": 3235,
+      "reply": {
+        "message": null,
+        "points": [
+          {
+            "point": "solid Python and experience with FastAPI",
+            "verdict": "backed",
+            "reason": "Typeahead-System and Kyrosaga repos use FastAPI with Python.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Typeahead-System",
+                "path": "",
+                "sha": "3702f2f5098c0d13eb3daab461b26e66dad707b6",
+                "start_line": 1,
+                "end_line": 1,
+                "url": "https://github.com/Raghavendra1729-cell/Typeahead-System",
+                "score": 0.5,
+                "kind": "repo_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/kyrosaga",
+                "path": "README.md",
+                "sha": "91f025a785b9f74f9034159200d4a92dca393bc9",
+                "start_line": 1,
+                "end_line": 21,
+                "url": "https://github.com/Raghavendra1729-cell/kyrosaga/blob/91f025a785b9f74f9034159200d4a92dca393bc9/README.md?plain=1#L1-L21",
+                "score": 0.3333333333333333,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "PostgreSQL: schema design, indexes, migrations",
+            "verdict": "backed",
+            "reason": "Kyrosaga DESIGN.md shows PostgreSQL schema design; Typeahead-System uses PostgreSQL.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/kyrosaga",
+                "path": "DESIGN.md",
+                "sha": "91f025a785b9f74f9034159200d4a92dca393bc9",
+                "start_line": 37,
+                "end_line": 58,
+                "url": "https://github.com/Raghavendra1729-cell/kyrosaga/blob/91f025a785b9f74f9034159200d4a92dca393bc9/DESIGN.md?plain=1#L37-L58",
+                "score": 0.6666666666666666,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Typeahead-System",
+                "path": "README.md",
+                "sha": "3702f2f5098c0d13eb3daab461b26e66dad707b6",
+                "start_line": 22,
+                "end_line": 42,
+                "url": "https://github.com/Raghavendra1729-cell/Typeahead-System/blob/3702f2f5098c0d13eb3daab461b26e66dad707b6/README.md?plain=1#L22-L42",
+                "score": 0.18333333333333335,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "Redis, for example for caching or rate limiting",
+            "verdict": "backed",
+            "reason": "llm-gateway docs show Redis used for rate limit buckets and caching.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/llm-gateway",
+                "path": "docs/OPERATIONS.md",
+                "sha": "f71f5e230a134797e42fdec456571e9e2c4d6410",
+                "start_line": 38,
+                "end_line": 43,
+                "url": "https://github.com/Raghavendra1729-cell/llm-gateway/blob/f71f5e230a134797e42fdec456571e9e2c4d6410/docs/OPERATIONS.md?plain=1#L38-L43",
+                "score": 0.34090909090909094,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/llm-gateway",
+                "path": "docs/TESTING.md",
+                "sha": "f71f5e230a134797e42fdec456571e9e2c4d6410",
+                "start_line": 27,
+                "end_line": 36,
+                "url": "https://github.com/Raghavendra1729-cell/llm-gateway/blob/f71f5e230a134797e42fdec456571e9e2c4d6410/docs/TESTING.md?plain=1#L27-L36",
+                "score": 0.3333333333333333,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/llm-gateway",
+                "path": "docs/ARCHITECTURE.md",
+                "sha": "f71f5e230a134797e42fdec456571e9e2c4d6410",
+                "start_line": 48,
+                "end_line": 61,
+                "url": "https://github.com/Raghavendra1729-cell/llm-gateway/blob/f71f5e230a134797e42fdec456571e9e2c4d6410/docs/ARCHITECTURE.md?plain=1#L48-L61",
+                "score": 0.3333333333333333,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "Docker, and pipelines in GitHub Actions",
+            "verdict": "backed",
+            "reason": "Wisecow repo and README show Docker image and GitHub Actions pipeline.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/wisecow",
+                "path": "README.md",
+                "sha": "63b63a7415a2a3c40fe91ad15ee9d2ea57a6eb29",
+                "start_line": 1,
+                "end_line": 14,
+                "url": "https://github.com/Raghavendra1729-cell/wisecow/blob/63b63a7415a2a3c40fe91ad15ee9d2ea57a6eb29/README.md?plain=1#L1-L14",
+                "score": 0.3333333333333333,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/wisecow",
+                "path": "",
+                "sha": "63b63a7415a2a3c40fe91ad15ee9d2ea57a6eb29",
+                "start_line": 1,
+                "end_line": 1,
+                "url": "https://github.com/Raghavendra1729-cell/wisecow",
+                "score": 0.26785714285714285,
+                "kind": "repo_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/wisecow",
+                "path": "README.md",
+                "sha": "63b63a7415a2a3c40fe91ad15ee9d2ea57a6eb29",
+                "start_line": 42,
+                "end_line": 64,
+                "url": "https://github.com/Raghavendra1729-cell/wisecow/blob/63b63a7415a2a3c40fe91ad15ee9d2ea57a6eb29/README.md?plain=1#L42-L64",
+                "score": 0.25,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "some Kafka, because orders arrive as events",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          }
+        ],
+        "not_checked": [],
+        "ask": [
+          "at least two years in a similar job"
+        ],
+        "searched_repos": 31,
+        "latency_ms": {
+          "read": 1555,
+          "retrieve": 202,
+          "check": 1457,
+          "total": 3216
+        }
+      }
+    },
+    {
+      "case": "ai_infrastructure",
+      "error": null,
+      "total_ms": 3025,
+      "reply": {
+        "message": null,
+        "points": [
+          {
+            "point": "served a language model yourself",
+            "verdict": "backed",
+            "reason": "Diablo architecture describes serving a model that answers questions and uses tools.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "docs/ARCHITECTURE.md",
+                "sha": "13ac65fa2d0a160356b12607b9e8567ff98551bc",
+                "start_line": 124,
+                "end_line": 130,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/13ac65fa2d0a160356b12607b9e8567ff98551bc/docs/ARCHITECTURE.md?plain=1#L124-L130",
+                "score": 0.25,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "built retrieval on top of a vector database",
+            "verdict": "backed",
+            "reason": "kyrosaga uses pgvector with HNSW index and multimodal embedding search.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/kyrosaga",
+                "path": "DESIGN.md",
+                "sha": "91f025a785b9f74f9034159200d4a92dca393bc9",
+                "start_line": 37,
+                "end_line": 58,
+                "url": "https://github.com/Raghavendra1729-cell/kyrosaga/blob/91f025a785b9f74f9034159200d4a92dca393bc9/DESIGN.md?plain=1#L37-L58",
+                "score": 0.4242424242424242,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/kyrosaga",
+                "path": "DESIGN.md",
+                "sha": "91f025a785b9f74f9034159200d4a92dca393bc9",
+                "start_line": 54,
+                "end_line": 65,
+                "url": "https://github.com/Raghavendra1729-cell/kyrosaga/blob/91f025a785b9f74f9034159200d4a92dca393bc9/DESIGN.md?plain=1#L54-L65",
+                "score": 0.2909090909090909,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/kyrosaga",
+                "path": "DESIGN.md",
+                "sha": "91f025a785b9f74f9034159200d4a92dca393bc9",
+                "start_line": 95,
+                "end_line": 109,
+                "url": "https://github.com/Raghavendra1729-cell/kyrosaga/blob/91f025a785b9f74f9034159200d4a92dca393bc9/DESIGN.md?plain=1#L95-L109",
+                "score": 0.25,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "looked at your own services with Prometheus and Grafana",
+            "verdict": "backed",
+            "reason": "sasta-ollama and llm-gateway set up Prometheus and Grafana monitoring.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/llm-gateway",
+                "path": "docs/OBSERVABILITY.md",
+                "sha": "f71f5e230a134797e42fdec456571e9e2c4d6410",
+                "start_line": 114,
+                "end_line": 117,
+                "url": "https://github.com/Raghavendra1729-cell/llm-gateway/blob/f71f5e230a134797e42fdec456571e9e2c4d6410/docs/OBSERVABILITY.md?plain=1#L114-L117",
+                "score": 0.5333333333333333,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/sasta-ollama",
+                "path": "docs/OPERATIONS.md",
+                "sha": "39fb7deecf1643b3b52028cc52c3f1e0d664a4be",
+                "start_line": 62,
+                "end_line": 73,
+                "url": "https://github.com/Raghavendra1729-cell/sasta-ollama/blob/39fb7deecf1643b3b52028cc52c3f1e0d664a4be/docs/OPERATIONS.md?plain=1#L62-L73",
+                "score": 0.43333333333333335,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/sasta-ollama",
+                "path": "monitoring/grafana/provisioning/datasources/prometheus.yml",
+                "sha": "c52e26a151534485dbb17920e88428de988b9be9",
+                "start_line": 1,
+                "end_line": 9,
+                "url": "https://github.com/Raghavendra1729-cell/sasta-ollama/blob/c52e26a151534485dbb17920e88428de988b9be9/monitoring/grafana/provisioning/datasources/prometheus.yml#L1-L9",
+                "score": 0.34090909090909094,
+                "kind": "file_card",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "fine-tuning with LoRA",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "one of our tools is written in Rust",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          }
+        ],
+        "not_checked": [],
+        "ask": [],
+        "searched_repos": 31,
+        "latency_ms": {
+          "read": 1238,
+          "retrieve": 128,
+          "check": 1593,
+          "total": 2959
+        }
+      }
+    },
+    {
+      "case": "full_stack",
+      "error": null,
+      "total_ms": 3097,
+      "reply": {
+        "message": null,
+        "points": [
+          {
+            "point": "React",
+            "verdict": "backed",
+            "reason": "React used in Saathi-App, SmartMenuApp, and llm-gateway projects.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Saathi-App",
+                "path": "client/package.json",
+                "sha": "31d90be22e27edf624f3e23b871ea170d5a8ab7f",
+                "start_line": 1,
+                "end_line": 53,
+                "url": "https://github.com/Raghavendra1729-cell/Saathi-App/blob/31d90be22e27edf624f3e23b871ea170d5a8ab7f/client/package.json#L1-L53",
+                "score": 0.41025641025641024,
+                "kind": "file_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/SmartMenuApp",
+                "path": "SmartMenuApp/package.json",
+                "sha": "079f374569c2bf6592cb80f1624b85bbf13c3f52",
+                "start_line": 1,
+                "end_line": 29,
+                "url": "https://github.com/Raghavendra1729-cell/SmartMenuApp/blob/079f374569c2bf6592cb80f1624b85bbf13c3f52/SmartMenuApp/package.json#L1-L29",
+                "score": 0.40476190476190477,
+                "kind": "file_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/llm-gateway",
+                "path": "admin-ui/package.json",
+                "sha": "f71f5e230a134797e42fdec456571e9e2c4d6410",
+                "start_line": 1,
+                "end_line": 40,
+                "url": "https://github.com/Raghavendra1729-cell/llm-gateway/blob/f71f5e230a134797e42fdec456571e9e2c4d6410/admin-ui/package.json#L1-L40",
+                "score": 0.35,
+                "kind": "file_card",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "TypeScript",
+            "verdict": "backed",
+            "reason": "TypeScript used in sasta-ollama, Khaao, and Portfolio projects.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/sasta-ollama",
+                "path": "frontend/scripts/helpers.test.ts",
+                "sha": "39fb7deecf1643b3b52028cc52c3f1e0d664a4be",
+                "start_line": 1,
+                "end_line": 35,
+                "url": "https://github.com/Raghavendra1729-cell/sasta-ollama/blob/39fb7deecf1643b3b52028cc52c3f1e0d664a4be/frontend/scripts/helpers.test.ts#L1-L35",
+                "score": 0.39285714285714285,
+                "kind": "file_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Khaao",
+                "path": "frontend/src/api/types.ts",
+                "sha": "83509975b3c91699db98e6b0442dd183aae84d55",
+                "start_line": 1,
+                "end_line": 120,
+                "url": "https://github.com/Raghavendra1729-cell/Khaao/blob/83509975b3c91699db98e6b0442dd183aae84d55/frontend/src/api/types.ts#L1-L120",
+                "score": 0.3333333333333333,
+                "kind": "file_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Portfolio",
+                "path": "",
+                "sha": "60fe866e3e2b07e5297b3ba9fefc4916f1a8cfb3",
+                "start_line": 1,
+                "end_line": 1,
+                "url": "https://github.com/Raghavendra1729-cell/Portfolio",
+                "score": 0.3333333333333333,
+                "kind": "repo_card",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "Node.js with Express",
+            "verdict": "backed",
+            "reason": "HostelHub package.json lists express; README confirms Node.js+Express backend.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/HostelHub",
+                "path": "README.md",
+                "sha": "e73086bf4fdf4d2e93593678cbbb32f957cc6cd7",
+                "start_line": 77,
+                "end_line": 110,
+                "url": "https://github.com/Raghavendra1729-cell/HostelHub/blob/e73086bf4fdf4d2e93593678cbbb32f957cc6cd7/README.md?plain=1#L77-L110",
+                "score": 0.3333333333333333,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/HostelHub",
+                "path": "package.json",
+                "sha": "e73086bf4fdf4d2e93593678cbbb32f957cc6cd7",
+                "start_line": 1,
+                "end_line": 24,
+                "url": "https://github.com/Raghavendra1729-cell/HostelHub/blob/e73086bf4fdf4d2e93593678cbbb32f957cc6cd7/package.json#L1-L24",
+                "score": 0.3333333333333333,
+                "kind": "file_card",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "MongoDB",
+            "verdict": "backed",
+            "reason": "Lost-n-Found uses MongoDB Atlas and has database.js for connection.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Lost-n-Found",
+                "path": "README.md",
+                "sha": "cdce5720ef25a35f92c323e2ed0046cce1b67371",
+                "start_line": 553,
+                "end_line": 569,
+                "url": "https://github.com/Raghavendra1729-cell/Lost-n-Found/blob/cdce5720ef25a35f92c323e2ed0046cce1b67371/README.md?plain=1#L553-L569",
+                "score": 0.4444444444444444,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Lost-n-Found",
+                "path": "README.md",
+                "sha": "cdce5720ef25a35f92c323e2ed0046cce1b67371",
+                "start_line": 505,
+                "end_line": 534,
+                "url": "https://github.com/Raghavendra1729-cell/Lost-n-Found/blob/cdce5720ef25a35f92c323e2ed0046cce1b67371/README.md?plain=1#L505-L534",
+                "score": 0.40476190476190477,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Lost-n-Found",
+                "path": "README.md",
+                "sha": "cdce5720ef25a35f92c323e2ed0046cce1b67371",
+                "start_line": 464,
+                "end_line": 479,
+                "url": "https://github.com/Raghavendra1729-cell/Lost-n-Found/blob/cdce5720ef25a35f92c323e2ed0046cce1b67371/README.md?plain=1#L464-L479",
+                "score": 0.3055555555555556,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "WebSockets for our live order board",
+            "verdict": "partly",
+            "reason": "WebSockets used in Saathi-App and Lost-n-Found, but for chat, not order board.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Saathi-App",
+                "path": "server/websocket.ts",
+                "sha": "31d90be22e27edf624f3e23b871ea170d5a8ab7f",
+                "start_line": 1,
+                "end_line": 128,
+                "url": "https://github.com/Raghavendra1729-cell/Saathi-App/blob/31d90be22e27edf624f3e23b871ea170d5a8ab7f/server/websocket.ts#L1-L128",
+                "score": 0.5,
+                "kind": "file_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Saathi-App",
+                "path": "README.md",
+                "sha": "31d90be22e27edf624f3e23b871ea170d5a8ab7f",
+                "start_line": 324,
+                "end_line": 346,
+                "url": "https://github.com/Raghavendra1729-cell/Saathi-App/blob/31d90be22e27edf624f3e23b871ea170d5a8ab7f/README.md?plain=1#L324-L346",
+                "score": 0.4444444444444444,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Lost-n-Found",
+                "path": "README.md",
+                "sha": "cdce5720ef25a35f92c323e2ed0046cce1b67371",
+                "start_line": 935,
+                "end_line": 953,
+                "url": "https://github.com/Raghavendra1729-cell/Lost-n-Found/blob/cdce5720ef25a35f92c323e2ed0046cce1b67371/README.md?plain=1#L935-L953",
+                "score": 0.2,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "Angular for one older app",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "Svelte",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          }
+        ],
+        "not_checked": [],
+        "ask": [],
+        "searched_repos": 31,
+        "latency_ms": {
+          "read": 882,
+          "retrieve": 161,
+          "check": 1991,
+          "total": 3034
+        }
+      }
+    },
+    {
+      "case": "enterprise",
+      "error": null,
+      "total_ms": 4464,
+      "reply": {
+        "message": null,
+        "points": [
+          {
+            "point": "software engineer for the finance systems",
+            "verdict": "backed",
+            "reason": "He built FinFlow, a financial management system, as his ExpenseTracker project.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/ExpenseTracker",
+                "path": "README.md",
+                "sha": "9a536b56294ef312ad997bbb9fd5ab45ced3bcaf",
+                "start_line": 1,
+                "end_line": 32,
+                "url": "https://github.com/Raghavendra1729-cell/ExpenseTracker/blob/9a536b56294ef312ad997bbb9fd5ab45ced3bcaf/README.md?plain=1#L1-L32",
+                "score": 0.27692307692307694,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/ExpenseTracker",
+                "path": "",
+                "sha": "9a536b56294ef312ad997bbb9fd5ab45ced3bcaf",
+                "start_line": 1,
+                "end_line": 1,
+                "url": "https://github.com/Raghavendra1729-cell/ExpenseTracker",
+                "score": 0.25,
+                "kind": "repo_card",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "written in Java with Spring Boot",
+            "verdict": "backed",
+            "reason": "SGA-2 and ecommerce repos are Spring Boot projects written in Java.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/SGA-2",
+                "path": "",
+                "sha": "0600c45418b9aca1a6d064e2ca9558c3bc6ac30d",
+                "start_line": 1,
+                "end_line": 1,
+                "url": "https://github.com/Raghavendra1729-cell/SGA-2",
+                "score": 0.6666666666666666,
+                "kind": "repo_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/ecommerce",
+                "path": "",
+                "sha": "9336b44b29def344c960276d569f34e08c572c1b",
+                "start_line": 1,
+                "end_line": 1,
+                "url": "https://github.com/Raghavendra1729-cell/ecommerce",
+                "score": 0.5,
+                "kind": "repo_card",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "backend/data/resume.md",
+                "sha": "b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0",
+                "start_line": 7,
+                "end_line": 12,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0/backend/data/resume.md?plain=1#L7-L12",
+                "score": 0.2,
+                "kind": "profile",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "reports for the board come from Power BI",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "accounting runs on SAP",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "write smaller ABAP programs",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "sales people work in Salesforce",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "extend with Apex",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "nightly jobs are still COBOL",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          }
+        ],
+        "not_checked": [
+          "degree in computer science",
+          "course of study that ends in one"
+        ],
+        "ask": [],
+        "searched_repos": 31,
+        "latency_ms": {
+          "read": 2900,
+          "retrieve": 187,
+          "check": 1303,
+          "total": 4391
+        }
+      }
+    },
+    {
+      "case": "platform",
+      "error": null,
+      "total_ms": 3149,
+      "reply": {
+        "message": null,
+        "points": [
+          {
+            "point": "Linux servers behind a reverse proxy with TLS",
+            "verdict": "backed",
+            "reason": "Khaao runbook and status doc describe Caddy as TLS-terminating reverse proxy in front of backend.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Khaao",
+                "path": "deploy/RUNBOOK.md",
+                "sha": "83509975b3c91699db98e6b0442dd183aae84d55",
+                "start_line": 12,
+                "end_line": 25,
+                "url": "https://github.com/Raghavendra1729-cell/Khaao/blob/83509975b3c91699db98e6b0442dd183aae84d55/deploy/RUNBOOK.md?plain=1#L12-L25",
+                "score": 0.34285714285714286,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Khaao",
+                "path": "STATUS.md",
+                "sha": "83509975b3c91699db98e6b0442dd183aae84d55",
+                "start_line": 121,
+                "end_line": 142,
+                "url": "https://github.com/Raghavendra1729-cell/Khaao/blob/83509975b3c91699db98e6b0442dd183aae84d55/STATUS.md?plain=1#L121-L142",
+                "score": 0.30952380952380953,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "Kubernetes manifests for our services",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "Alerts and dashboards that somebody reads",
+            "verdict": "backed",
+            "reason": "sasta-ollama and llm-gateway docs describe Prometheus/Grafana dashboards and observability wiring.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/sasta-ollama",
+                "path": "docs/OPERATIONS.md",
+                "sha": "39fb7deecf1643b3b52028cc52c3f1e0d664a4be",
+                "start_line": 75,
+                "end_line": 78,
+                "url": "https://github.com/Raghavendra1729-cell/sasta-ollama/blob/39fb7deecf1643b3b52028cc52c3f1e0d664a4be/docs/OPERATIONS.md?plain=1#L75-L78",
+                "score": 0.47619047619047616,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/llm-gateway",
+                "path": "docs/OBSERVABILITY.md",
+                "sha": "f71f5e230a134797e42fdec456571e9e2c4d6410",
+                "start_line": 33,
+                "end_line": 39,
+                "url": "https://github.com/Raghavendra1729-cell/llm-gateway/blob/f71f5e230a134797e42fdec456571e9e2c4d6410/docs/OBSERVABILITY.md?plain=1#L33-L39",
+                "score": 0.25,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "Pulumi programs for our networks",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "Ansible playbooks for the older machines",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "Jenkins, until we have replaced it",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          }
+        ],
+        "not_checked": [],
+        "ask": [],
+        "searched_repos": 31,
+        "latency_ms": {
+          "read": 1171,
+          "retrieve": 179,
+          "check": 1730,
+          "total": 3083
+        }
+      }
+    },
+    {
+      "case": "teaching",
+      "error": null,
+      "total_ms": 4691,
+      "reply": {
+        "message": null,
+        "points": [
+          {
+            "point": "Teaching assistant for data structures and algorithms",
+            "verdict": "backed",
+            "reason": "Passages show he was Teaching Assistant for DSA at Scaler.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "backend/data/resume.md",
+                "sha": "b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0",
+                "start_line": 29,
+                "end_line": 40,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0/backend/data/resume.md?plain=1#L29-L40",
+                "score": 0.6666666666666666,
+                "kind": "profile",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "backend/data/resume.md",
+                "sha": "b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0",
+                "start_line": 42,
+                "end_line": 45,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0/backend/data/resume.md?plain=1#L42-L45",
+                "score": 0.5,
+                "kind": "profile",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "explain problems to small groups",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "answer questions in our chat",
+            "verdict": "backed",
+            "reason": "Diablo project is a chat agent that answers questions about his work.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "docs/ARCHITECTURE.md",
+                "sha": "13ac65fa2d0a160356b12607b9e8567ff98551bc",
+                "start_line": 124,
+                "end_line": 130,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/13ac65fa2d0a160356b12607b9e8567ff98551bc/docs/ARCHITECTURE.md?plain=1#L124-L130",
+                "score": 0.41666666666666663,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "README.md",
+                "sha": "13ac65fa2d0a160356b12607b9e8567ff98551bc",
+                "start_line": 1,
+                "end_line": 11,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/13ac65fa2d0a160356b12607b9e8567ff98551bc/README.md?plain=1#L1-L11",
+                "score": 0.3333333333333333,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "docs/ARCHITECTURE.md",
+                "sha": "13ac65fa2d0a160356b12607b9e8567ff98551bc",
+                "start_line": 164,
+                "end_line": 173,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/13ac65fa2d0a160356b12607b9e8567ff98551bc/docs/ARCHITECTURE.md?plain=1#L164-L173",
+                "score": 0.2,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "review code in C++",
+            "verdict": "partly",
+            "reason": "CSES Bookmarker reviews submissions on a C++ problem set, but passages don't name C++.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/CSES-BOOKMARKER",
+                "path": "README.md",
+                "sha": "47965dcec64b54270ecdde65a581166fd95fed85",
+                "start_line": 1,
+                "end_line": 22,
+                "url": "https://github.com/Raghavendra1729-cell/CSES-BOOKMARKER/blob/47965dcec64b54270ecdde65a581166fd95fed85/README.md?plain=1#L1-L22",
+                "score": 0.39215686274509803,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "helped students before",
+            "verdict": "backed",
+            "reason": "Teaching Assistant role shows he coached 30 students in DSA labs.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "backend/data/resume.md",
+                "sha": "b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0",
+                "start_line": 29,
+                "end_line": 40,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0/backend/data/resume.md?plain=1#L29-L40",
+                "score": 0.5333333333333333,
+                "kind": "profile",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "solve problems on a site like Codeforces or LeetCode",
+            "verdict": "backed",
+            "reason": "Passages list profiles and ratings on LeetCode, Codeforces, CodeChef, AtCoder.",
+            "sources": [
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "backend/data/resume.md",
+                "sha": "b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0",
+                "start_line": 42,
+                "end_line": 45,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/b8ac2449dc1e8cdfccffc5cc17035f1208acd4b0/backend/data/resume.md?plain=1#L42-L45",
+                "score": 0.5833333333333333,
+                "kind": "profile",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Diablo",
+                "path": "README.md",
+                "sha": "13ac65fa2d0a160356b12607b9e8567ff98551bc",
+                "start_line": 13,
+                "end_line": 20,
+                "url": "https://github.com/Raghavendra1729-cell/Diablo/blob/13ac65fa2d0a160356b12607b9e8567ff98551bc/README.md?plain=1#L13-L20",
+                "score": 0.325,
+                "kind": "doc",
+                "origin": "own"
+              },
+              {
+                "repo": "Raghavendra1729-cell/Portfolio",
+                "path": "README.md",
+                "sha": "22035b2f88eb1efee8db86849963f8c763046391",
+                "start_line": 24,
+                "end_line": 50,
+                "url": "https://github.com/Raghavendra1729-cell/Portfolio/blob/22035b2f88eb1efee8db86849963f8c763046391/README.md?plain=1#L24-L50",
+                "score": 0.2,
+                "kind": "doc",
+                "origin": "own"
+              }
+            ]
+          },
+          {
+            "point": "know Hadoop",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          },
+          {
+            "point": "be able to show a Tableau dashboard",
+            "verdict": "none",
+            "reason": "Nothing in the files that were found shows this.",
+            "sources": []
+          }
+        ],
+        "not_checked": [],
+        "ask": [],
+        "searched_repos": 31,
+        "latency_ms": {
+          "read": 1855,
+          "retrieve": 179,
+          "check": 2594,
+          "total": 4629
+        }
+      }
+    },
+    {
+      "case": "recipe",
+      "error": null,
+      "total_ms": 636,
+      "reply": {
+        "message": "There is nothing in this text that his files could show. Paste the text of a job post, or a list of the skills you are looking for.",
+        "points": [],
+        "not_checked": [],
+        "ask": [],
+        "searched_repos": null,
+        "latency_ms": {
+          "read": 564,
+          "total": 564
+        }
+      }
+    }
+  ]
+}
