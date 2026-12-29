@@ -57,7 +57,7 @@ Prometheus, Grafana, Loki and Alertmanager run in the gateway project and watch 
 | `HttpServerErrorsHigh` | more than 5% of all requests end in a 5xx for 10 minutes |
 | `HttpSlowRequests` | the p95 of a route that does not stream is above 2 s for 10 minutes |
 
-The gateway repo has the alerts for the server, the containers and the backups. Its `uptime.yml` workflow asks both sites from GitHub every 30 minutes, and GitHub emails me when that fails.
+The gateway repo has the alerts for the server, the containers and the backups. Its `uptime.yml` workflow asks both sites from GitHub several times a day, and GitHub emails me when that fails.
 
 ### Metrics
 
@@ -82,10 +82,15 @@ No label holds a visitor id, an address, a raw path or any text of a message.
 - **A second copy** goes to my Mac with the gateway repo's `scripts/pull-backups.sh`, which compares every checksum.
 - **Qdrant needs no dump.** `scripts/first-index.sh` builds it again from GitHub. The first full index, 27 repos and 1,717 items, took a few minutes.
 - **Restore test.** `scripts/restore-test.sh` puts the newest dump into a throwaway Postgres without a network, compares the row counts with the live database and removes it again. With `--exact` they have to be equal, which is for right after a backup. I ran it on fresh dumps before the reboot of the server in December 2026.
-- **Restore for real:**
-  1. `docker compose stop diablo`
-  2. `docker compose exec -T postgres pg_restore -U diablo -d diablo --clean --if-exists < /srv/backups/diablo/<file>.dump`
-  3. `docker compose start diablo`
+- **Restore for real.** Into a new, empty database, so that nothing of the old one is left. Everything after the dump is lost:
+
+  ```bash
+  docker compose stop diablo
+  docker compose exec -T postgres dropdb -U diablo --force diablo
+  docker compose exec -T postgres createdb -U diablo diablo
+  docker compose exec -T postgres pg_restore -U diablo -d diablo < /srv/backups/diablo/<file>.dump
+  docker compose start diablo
+  ```
 
 ## Logs
 
