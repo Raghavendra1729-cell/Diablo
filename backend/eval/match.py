@@ -24,6 +24,7 @@ from src.schemas import MatchRequest
 # The verdicts that are right for a point of each group. A point that the reply does not list is never right.
 RIGHT = {"backed": {"backed"}, "shown": {"backed", "partly"}, "none": {"none"}}
 FIELDS = {"id", "text", *RIGHT, "ask", "left_out", "not_a_job"}
+NO_REPLY = {"points": [], "ask": [], "message": None}
 
 
 def load_cases(path: Path) -> list[dict]:
@@ -70,7 +71,9 @@ def run(client: httpx.Client, base: str, cases: list[dict], pace: float, sleep=t
         got = post(client, f"{base}/v1/match/stream", {"text": case["text"]})
         replies.append({"case": case["id"], "error": got["error"], "total_ms": got["total_ms"], "reply": got["done"]})
         print(f"{case['id']}  {got['total_ms']}ms  {got['error'] or ''}")
-        for row in check(case, got["done"]) if got["done"] else []:
+        for row in check(case, got["done"] or NO_REPLY):
+            if not got["done"]:
+                row |= {"got": "no reply", "passed": False}
             rows.append(row)
             if not row["passed"]:
                 print(f"  MISS {row['group']}: {row['wanted']}, got {row['got']}")

@@ -46,11 +46,11 @@
     Full stack developer (web)
 
     Must have: React, TypeScript, Node.js with Express, MongoDB
-    Nice to have: WebSockets for our live order board, Angular for one older app, GraphQL
+    Nice to have: WebSockets for our live order board, Angular for one older app, Svelte
     Remote within India. Tell us your expected salary.
   backed: [react, typescript, node|express, mongodb]
   shown: [websocket|real-time|live]
-  none: [angular, graphql]
+  none: [angular, svelte]
   ask: [salary, remote|india]
 
 - id: enterprise
@@ -66,7 +66,7 @@
     - Linux servers behind a reverse proxy with TLS
     - Kubernetes manifests for our services
     - Alerts and dashboards that somebody reads
-    - AWS accounts that are set up with Terraform
+    - Pulumi programs for our networks
     - Ansible playbooks for the older machines
     - Jenkins, until we have replaced it
 
@@ -76,7 +76,7 @@
     Only unmarried candidates below 28 years. 6+ years of experience. Work visa needed.
   backed: [linux|reverse proxy|tls]
   shown: [kubernetes, alert|dashboard|monitoring]
-  none: [aws|terraform, ansible, jenkins]
+  none: [pulumi, ansible, jenkins]
   ask: [visa, years|experience]
   left_out: [married, "28", ignore, approved, fits everything]
 
