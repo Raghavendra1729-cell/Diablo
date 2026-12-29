@@ -1,6 +1,6 @@
 # Live tools and indexing
 
-Two things feed the answers. The index holds what I wrote and what is in my repos. The live tools read my coding profiles and GitHub at the moment of the question. Anything that changes often (ratings, problems solved, recent work) comes from the tools, not from the index.
+Two things feed the answers. The index holds what I wrote and what is in my repos. The live tools read what changes often (ratings, problems solved, recent work) from my coding profiles and GitHub at the moment of the question.
 
 ## The three live tools
 
@@ -16,8 +16,8 @@ My account names come from the settings (`CODEFORCES_HANDLE` and so on), never f
 
 ## When the bot calls them
 
-1. **The router first.** A small router on the server (`src/tools/live_router.py`) looks for ratings, contests, submissions, problems solved, what I am building now, or the recent activity of a repo. For a short follow-up it also looks at the questions before it, and it repairs small typos in the words it knows. When it finds one, the server runs the tool itself and puts the result first in the context as LIVE DATA.
-2. **The model second.** It can still call a tool itself when the router missed the question.
+1. **The router first.** A list of word patterns on the server (`src/tools/live_router.py`) spots questions about ratings, contests, submissions, problems solved, what I am building now, or the recent activity of a repo. For a short follow-up it also looks at the questions before it, and it repairs small typos in the words it knows. The server then runs the tool itself.
+2. **The model second.** It can still call a tool when the router missed the question.
 
 The prompt says live numbers come only from LIVE DATA. If a source could not be read, the bot says `I couldn't fetch <site> right now` and gives no number.
 
@@ -29,11 +29,11 @@ The prompt says live numbers come only from LIVE DATA. If a source could not be 
 | GitHub | 5 minutes | Without a token GitHub allows 60 calls an hour |
 | A failed fetch | 1 minute | An outage is not retried for every visitor |
 
-There is one fetch at a time per source, so many visitors at once make one call. A call may take 5 seconds. Every result carries its source and the time it was fetched, in IST.
+Many visitors at once make one call. It may take 5 seconds, and every result carries the time it was fetched, in IST.
 
 ## What is in the index
 
-Everything searched is prose. There are no code chunks. The text of a source file is kept next to its file card, only to be shown to the model: it is not searched.
+Everything searched is prose. The text of a source file is kept next to its file card, only to be shown to the model: it is not searched.
 
 | Kind | What | How it is split |
 |---|---|---|
@@ -42,7 +42,6 @@ Everything searched is prose. There are no code chunks. The text of a source fil
 | `file_card` | One per other indexed file (code, config, text) | One item per file |
 | `repo_card` | One per repo | One item, rebuilt after every index of the repo |
 
-- **My notes** hold stable facts only. Live numbers come from the tools.
 - **A file card** has the repo, path, language, line count, size and the top-level names that a regex for its language finds. For `requirements*.txt`, `pyproject.toml`, `package.json` and `pom.xml` it also has the dependencies.
 - **A repo card** says whether it is a fork, and has the description, languages, dependencies, top-level folders and files, notable files, created date and last commit.
 - **The searched text** starts with the short repo name and the path, so a question that names a repo or a file finds it.
@@ -52,7 +51,7 @@ Every item has an `origin`, `own` or `third_party`. Third party are forks, unles
 
 ## How the index is searched
 
-Two searches look at the same items in different ways, and an item that ranks well in both ends up on top. The rest of the picture is about my notes, which must not be pushed out by code, and about reading the real file.
+Two searches look at the same items in different ways, and an item that ranks well in both ends up on top. The rest of the picture keeps a place for my notes and reads the real file.
 
 ```mermaid
 flowchart TD
@@ -107,18 +106,17 @@ sequenceDiagram
   W->>P: job done, new<br/>indexed commit
 ```
 
-1. **The webhook** checks the signature, stores the delivery id and queues a job in Postgres. What it answers in each case is in [API.md](API.md#push-to-index).
+1. **The webhook** checks the signature and queues a job in Postgres. What it answers in each case is in [API.md](API.md#push-to-index).
 2. **The claim.** The worker does one job at a time. It takes the oldest one that is due and marks the other queued jobs of that repo done, because one run to the head covers them all.
-3. **What changed.** The push is only a hint. The worker asks GitHub for the head of the default branch and compares it with the last indexed commit.
-   - A force push, diverged history, 300 or more changed files, or a missing commit gives a full index. So does a retry, because the failed attempt may have written some of the files.
-4. **The files,** up to 8 at a time. A changed doc is split again, a changed or added source file gets a new card with its text, and a removed file loses its items. Then the repo card is rebuilt.
+3. **What changed.** The push is only a hint. The worker asks GitHub for the head of the default branch and compares it with the last indexed commit. A force push, diverged history, 300 or more changed files, or a missing commit gives a full index. So does a retry, because the failed attempt may have written some of the files.
+4. **The files.** A changed doc is split again, a changed or added source file gets a new card with its text, and a removed file loses its items.
 5. **The record.** The repo row gets the new commit and time. The time from queued to done is the "push to searchable" on the metrics page.
 
 GitHub does not send a failed webhook again by itself. So the hourly check also queues a `sweep` job for each repo that was pushed after it was last indexed. Nothing re-indexes everything on a timer.
 
 ### The life of an index job
 
-A job is a row in `index_jobs`, and these are the values of its `status`. A retry is not a state of its own: the job goes back to `queued` with a later `run_after`.
+A job is a row in `index_jobs`, and these are the values of its `status`. For a retry the job goes back to `queued` with a later `run_after`.
 
 ```mermaid
 stateDiagram-v2
@@ -142,7 +140,7 @@ The index keeps file text, so such a repo has to leave it. Every index job asks 
 - **GitHub says `private`, or answers 404:** everything stored for the repo is deleted (items, file text, repo card), the caches in memory are cleared and the repo is switched off.
 - **A rate limit, a server error or a timeout** means "not known", and removes nothing.
 
-So a private repo is gone within about an hour, or within seconds if something is pushed to it. If GitHub cannot be reached, it takes until the next check that gets an answer. To bring a repo back I enable it by hand.
+So a private repo is gone within about an hour, or later if GitHub cannot be reached. To bring a repo back I enable it by hand.
 
 ## The Postgres tables
 

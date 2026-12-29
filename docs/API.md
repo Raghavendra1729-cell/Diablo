@@ -248,8 +248,6 @@ The times and files behind one answer, without any message text. 404 if the id i
 | `provider`, `fallback` | Who answered, and whether it was the direct fallback |
 | `tools` | Each tool call as `{name, ok, ms}`, with `routed: true` when the server ran it before the model call |
 
-A trace from before 27 December 2026 has only the listed chunks, without `kind` and `used`.
-
 ## Health
 
 | Route | Meaning |

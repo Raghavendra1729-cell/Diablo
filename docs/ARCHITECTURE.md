@@ -1,10 +1,10 @@
 # Architecture
 
-How Diablo answers, what happens when a part of it fails, and where it runs. What is in the index and how a push updates it is in [TOOLS_AND_INDEXING.md](TOOLS_AND_INDEXING.md), and how a commit gets onto the server is in [DEPLOYMENT.md](DEPLOYMENT.md).
+How Diablo answers, what happens when a part of it fails, and where it runs. What is in the index and how a push updates it is in [TOOLS_AND_INDEXING.md](TOOLS_AND_INDEXING.md).
 
 ## Picture
 
-Answering a question. The routes are thin: they call a service, and the service calls the part that knows how to talk to each outside system. The names on the arrows are these parts.
+Answering a question. A route calls a service, and the service calls the part that knows how to talk to each outside system. The names on the arrows are these parts.
 
 ```mermaid
 flowchart LR
@@ -101,47 +101,44 @@ sequenceDiagram
 
 ### Before the search
 
-1. **Request.** `POST /v1/chat/stream` checks the body and sends `meta` with the request id, then `status: retrieving`.
-2. **Guardrails.** A list of patterns catches common prompt injection, off-topic requests and private matters (pay, age, religion and the like). They get a fixed sentence, without a search or a model call. The history comes from the browser, so an earlier question that these patterns would refuse is left out of what the model sees, together with its reply.
-3. **Calendar questions.** A message that only asks whether a day or a time is free ("Is 4 pm free tomorrow?"), or only says it wants to book, never reaches the model. The server looks the day up in Cal.com and answers.
+1. **Guardrails.** A list of patterns catches common prompt injection, off-topic requests and private matters (pay, age, religion and the like). They get a fixed sentence, without a search or a model call. An earlier question that these patterns would refuse is left out of the history the model sees.
+2. **Calendar questions.** A message that only asks whether a day or a time is free ("Is 4 pm free tomorrow?"), or only says it wants to book, never reaches the model. The server looks the day up in Cal.com and answers.
 
 ### Finding the context
 
-4. **Live data.** `live_router` checks whether the question is about ratings and submissions (Codeforces, LeetCode, AtCoder, CodeChef) or recent GitHub work. If so, the matching tool runs while the search is running, and its result goes first in the context as `LIVE DATA`.
-5. **Follow-ups.** A short question, or one with a word such as "it" ("and its tests?"), gets the repo the conversation was about and the last two questions in front of it, for the search only. This needs no model call. A message that asks for a summary of the chat itself skips the live tools and the search.
-6. **Search.** The query is embedded twice (bge-small dense, BM25 sparse). Both searches run in Qdrant and are merged with reciprocal rank fusion, and the top 6 stay ([the search as a picture](TOOLS_AND_INDEXING.md#how-the-index-is-searched)).
+3. **Live data.** `live_router` checks whether the question is about ratings and submissions (Codeforces, LeetCode, AtCoder, CodeChef) or recent GitHub work. If so, the matching tool runs while the search is running, and its result goes first in the context as `LIVE DATA`.
+4. **Follow-ups.** A short question, or one with a word such as "it" ("and its tests?"), gets the repo the conversation was about and the last two questions in front of it, for the search only. A message that asks for a summary of the chat itself skips the live tools and the search.
+5. **Search.** The query is embedded twice (bge-small dense, BM25 sparse). Both searches run in Qdrant and are merged with reciprocal rank fusion, and the top 6 stay ([the search as a picture](TOOLS_AND_INDEXING.md#how-the-index-is-searched)).
    - The filter keeps my own work, plus items of any repo the question names.
    - If none of the 6 is from my notes, my best note takes the last place.
    - A message with three to six questions is searched one question at a time, up to 8 chunks.
-7. **Code.** The code reader takes the first two file cards and swaps each for an 80-line window of the real file at the indexed commit. It does nothing when the top item is one of my notes.
+6. **Code.** The code reader takes the first two file cards and swaps each for an 80-line window of the real file at the indexed commit. It does nothing when the top item is one of my notes.
    - The window starts at a symbol the question names, or else where most of its words appear.
    - With fewer than two cards in the results it adds cards from the repo most results come from.
-   - The text of the file is kept with the card, so this does not wait for GitHub. Only when that text is missing is the file read from raw.githubusercontent.com.
+   - The text of the file is kept with the card. Only when it is missing is the file read from GitHub.
 
 ### The answer
 
-8. **Model.** The call streams through the gateway under the alias `main`, and the text goes to the browser as `token` events. A line starting `TOOL: {json}` is held back and never shown.
+7. **Model.** The call streams through the gateway under the alias `main`, and the text goes to the browser as `token` events. A line starting `TOOL: {json}` is held back and never shown.
    - The system message is the same for every question. The date, the `<context>` block and the question go in the last user message, so the model server can reuse the cached prompt.
    - One line of the context says when each repo in it was indexed, and at which commit.
-9. **Tools.** The model can ask for one tool. The server checks the line and runs the tool, and the model answers once more, so there are at most two model calls.
+8. **Tools.** The model can ask for one tool. The server checks the line and runs the tool, and the model answers once more, so there are at most two model calls.
    - When a tool fails, the model is told so, and the prompt says to give no number then.
    - A meeting is booked only after a yes to a question that the server itself asked ([the conditions](API.md#booking)).
    - A reply that says a time is free when no lookup ran is replaced by a request to pick a day.
-10. **Sources and done.** `sources` lists the chunks of the repos and files that the answer or the question names, not everything the model was given. `done` carries the final text, what kind of reply it was and the timings ([API.md](API.md#chat)).
-11. **Trace.** Timings, sources and tool calls are saved in the background, without any message text.
+9. **Sources and done.** `sources` lists the chunks of the repos and files that the answer or the question names, not everything the model was given. `done` carries the final text, what kind of reply it was and the timings ([API.md](API.md#chat)).
+10. **Trace.** Timings, sources and tool calls are saved in the background, without any message text.
 
 ## A job description, step by step
 
 `POST /v1/match/stream` checks a pasted job description against my files. It uses the search, the model client and the event stream of the chat.
 
 1. **Read.** The `small` model lists what the text asks for. For each point it gives one to three words to look for, and says whether files can show it. Up to 8 points are checked. Up to 5 others, such as years of experience or the place, are listed as things to ask me.
-2. **Search.** Each point goes through the same search as a question. The search always finds something, so a passage stays only when it is from my own files and has one of the words of the point in it. A point keeps up to 3 passages, and every passage gets a number.
+2. **Search.** Each point goes through the same search as a question. A passage stays only when it is from my own files and has one of the words of the point in it. A point keeps up to 3 passages, and every passage gets a number.
 3. **Check.** The `main` model gets the points with their passages. It answers with a verdict, one reason and the numbers of the passages it used.
 4. **Keep what has a source.** The server drops every number that does not belong to the point. "Backed" or "partly" with no passage left becomes "No proof found", and so does a point the search found nothing for.
 
-That is two model calls, and one more when a reply is not the JSON it should be. The whole match has 60 seconds. When the visitor leaves, the model call stops.
-
-A match does not count as a chat answer. Its trace has the times and the files that were found, and nothing of the pasted text.
+That is two model calls, and one more when a reply is not the JSON it should be. The whole match has 60 seconds. Its trace has the times and the files that were found, and nothing of the pasted text.
 
 ## Voice
 
@@ -154,7 +151,7 @@ The phone line is experimental. It goes through Vapi, which turns speech into te
 
 ## Data
 
-- **Qdrant** has the index, in one collection with two named vectors: `dense` (384 numbers) and `sparse` (BM25). Each item has repo, path, commit, lines, kind, origin and text. The card of a source file also holds the text of that file, which is not searched.
+- **Qdrant** has the index, in one collection with two named vectors: `dense` (384 numbers) and `sparse` (BM25). Each item has repo, path, commit, lines, kind, origin and text ([what is in it](TOOLS_AND_INDEXING.md#what-is-in-the-index)).
 - **Postgres** has the repo list, the webhook deliveries, the index jobs and the traces ([the tables](TOOLS_AND_INDEXING.md#the-postgres-tables)).
 - **Files:** `backend/repos.yaml` (the repo list), `backend/data/` (my notes), `backend/eval/` (questions, pinned corpus, results).
 
