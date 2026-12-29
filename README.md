@@ -39,7 +39,7 @@ This is the example text of the page, checked on my laptop with a small 3B model
 
 | What | Result | Measured |
 |---|---|---|
-| Answers that are fully right: the right tool, the live number, the facts, a no where a no is due | 72 of 78 held-out questions (0.92, 95% interval 0.84 to 0.96), p50 1.7 s per answer | [Tools and answers](docs/TESTING.md#tools-and-answers-196-questions): one run on the live site, 28 December 2026, on version `2b368e0`, before the fixes these questions led to. All questions are my own |
+| Answers that are fully right: the right tool, the live number, the facts, a no where a no is due | 72 of 78 held-out questions (0.92, 95% interval 0.84 to 0.96), p50 1.7 s per answer | [Tools and answers](docs/TESTING.md#tools-and-answers-196-questions): one run on the live site, 28 December 2026, on version `2b368e0`, before the fixes these questions led to. The questions are the project's own, none come from visitors |
 | The search has a right file in its top 6 | 23 of 32 held-out questions (0.72, 95% interval 0.55 to 0.84), MRR 0.50 | [Retrieval eval](docs/TESTING.md#retrieval-eval), 15 December 2026 |
 | A push is searchable | p50 7.9 s, p95 81.8 s | [Push to searchable](docs/TESTING.md#push-to-searchable): 59 pushes in 30 days, 29 December 2026 |
 | Finding the sources for a new question, live | median 483 ms before and 69 ms after I kept the text of source files in the index | [Speed of an answer](docs/TESTING.md#speed-of-an-answer): the same 4 questions, one run before and two after |
