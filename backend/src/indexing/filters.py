@@ -31,6 +31,7 @@ INDEX_EXTENSIONS = {
     ".yml",
     ".toml",
     ".json",
+    ".tf",
 }
 INDEX_NAMES = {"dockerfile", "makefile"}
 SKIP_DIRS = {

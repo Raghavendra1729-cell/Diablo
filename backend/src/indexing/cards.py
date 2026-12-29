@@ -36,6 +36,7 @@ LANGUAGES = {
     ".yml": "YAML",
     ".toml": "TOML",
     ".json": "JSON",
+    ".tf": "Terraform",
     ".txt": "Text",
     ".md": "Markdown",
     ".mdx": "Markdown",
