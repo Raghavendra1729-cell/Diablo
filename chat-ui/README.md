@@ -20,7 +20,7 @@ The backend serves the built files in `dist/`, so the page and the API have the 
 
 The answer is the thing a recruiter came for, so it is plain serif text (Source Serif 4) without a bubble. The question sits in a dark box on the right. Under each answer is a short list of the files behind it.
 
-- **A source row** says what the source is (my notes, a repo, a file or a piece of code), the lines and the commit, and opens GitHub in a new tab. A long path loses its middle folders before it loses the file name.
+- **A source row** says what the source is (my notes, a repo, a file or a piece of code), the lines and the commit, and opens GitHub in a new tab.
 - **The rest is quiet:** Geist for the interface, Geist Mono for paths and commits, one blue (#1F3FE0), 1px borders and two radii (8px for controls, 14px for boxes). There is little motion, and none for a visitor who has turned it off in the system.
 - **Colours** are tokens in `src/index.css`, and components use only their names (`bg-surface`, `text-muted`). The same tokens have a dark set that follows the system. Text passes WCAG AA in both.
 
@@ -31,7 +31,7 @@ The answer is the thing a recruiter came for, so it is plain serif text (Source 
 - **A long paste.** The box takes any text and never cuts it. Over 2,000 characters it does not send, and offers to check the text as a job description on `/match`.
 - **Saved in the tab.** The chat is kept in `sessionStorage`, so it survives a reload. "New chat" clears it.
 - **Scrolling.** The page follows a streaming answer until the visitor scrolls up, and then shows "Jump to latest".
-- **Booking.** The form opens on the first day with free times. They are in IST, and a visitor in another time zone also sees them on their own clock. After the form is sent, the server repeats the details, and a button says yes to them. Nothing is booked before that.
+- **Booking.** The form opens on the first day with free times. They are in IST, and a visitor in another time zone also sees them on their own clock. The server repeats what the form sent, and nothing is booked before the visitor presses yes.
 - **How an answer was made.** One line under the answer has the repos searched, the sources used, the live lookups and the times. "How this was answered" opens a drawer with the time of each step and every passage the model was given.
 
 What the visitor sees when something goes wrong:
@@ -46,11 +46,9 @@ What the visitor sees when something goes wrong:
 | The answer hit the length limit | The text and a short note |
 | The server is starting | A line above the box, which stays usable |
 
-The end of a countdown is saved with the chat, so a reload keeps counting. Only the latest reply can be tried again.
-
 ## The side panel
 
-It has what Diablo can do, the examples, the links to my projects, and the phone number when `/v1/status` has one. All fixed links are in `src/lib/links.ts`. On a narrow screen the "Guide" button under the box opens the panel.
+It has what Diablo can do, the examples, links to my projects, and the phone number when `/v1/status` has one. On a narrow screen the "Guide" button under the box opens it. All fixed links are in `src/lib/links.ts`.
 
 ## The job match page
 
@@ -79,15 +77,11 @@ The requests of the metrics page run only while the tab is visible (`src/lib/pol
 
 ## Layout
 
-- `src/api/` is the only code that calls `fetch`: the event stream, chat, match, trace, calendar and status, and their types.
-- `src/lib/` has the logic without React: reading the stream, the chat message, what is kept in the tab, limits, sources, links and formatting.
-- `src/hooks/` connects the two to React: the chat stream, the job match, polling, readiness, the calendar.
-- `src/components/` has one folder each for the chat, the job match, the notices, the side panel, the trace drawer, the booking form and the metrics page.
-- `src/pages/` has the three pages.
+`src/api/` is the only code that calls `fetch`. `src/lib/` has the logic without React (reading the stream, the messages, what is kept in the tab), `src/hooks/` connects both to React, and `src/components/` has one folder for each part of the page.
 
 ## Accessibility
 
 - **Keys.** Enter sends, Shift+Enter adds a line, Escape stops an answer. Keyboard focus is a 2px outline everywhere.
-- **Dialogs.** In the trace drawer and the guide, focus moves in, Tab stays inside, Escape closes, and focus goes back to the button that opened them.
-- **Screen readers** get one live region that says the stage and then "Answer ready" or the error, and not every word as it streams.
-- **Phones.** Inputs are 16px so that phones do not zoom in, and the box keeps clear of the on-screen keyboard and the safe areas.
+- **The trace drawer and the guide** take the focus, Escape closes them, and the focus goes back to the button that opened them.
+- **Screen readers** hear the stage and then "Answer ready" or the error, not every word as it streams.
+- **Phones.** Inputs are 16px so that phones do not zoom in, and the box stays above the keyboard.
